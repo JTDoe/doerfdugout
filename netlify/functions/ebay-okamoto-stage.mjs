@@ -101,7 +101,6 @@ export default async (request) => {
       {
         ...auth,
         "Content-Type": "application/json",
-        "Accept-Language": "en-US",
         "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"
       },
       item
@@ -126,7 +125,7 @@ export default async (request) => {
     };
     const offerResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer", {
       method: "POST",
-      headers: { ...auth, "Content-Type": "application/json", "Content-Language": "en-US" },
+      headers: { ...auth, "Content-Type": "application/json" },
       body: JSON.stringify(offer)
     });
     const offerData = await readJson(offerResponse);

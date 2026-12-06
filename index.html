@@ -215,7 +215,7 @@ function persistBatch(){
 }
 let editingCardId = null;
 const cardFieldIds = ["cardName","year","set","number","team","parallel","condition","title","description","format","startingPrice","duration","weight"];
-function loadBatchCard(id){
+async function loadBatchCard(id){
   const item=batch.find(card=>card.id===id);
   if(!item) return;
   editingCardId=id;

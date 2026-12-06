@@ -16,7 +16,7 @@ function variantMarker(title, setName) {
   if(namedMarker)return namedMarker==="pink"?"pink short-print parallel":namedMarker;
   // Any serial-number notation is treated as a distinct numbered parallel
   // unless the card itself has a matching parallel specified.
-  const serialMatch=String(title||"").match(/(?:\/\s*\d{1,4}\b|\b\d{1,4}\s*\/\s*\d{1,4}\b)/);
+  // Serial numbering for this insert uses conventional short print runs; a slash followed by the year (e.g. /2026) is not a parallel indicator.\n  const serialMatch=String(title||"").match(/(?:\/\s*\d{1,3}\b|\b\d{1,3}\s*\/\s*\d{1,3}\b)/);
   if(serialMatch)return "numbered parallel ("+serialMatch[0].replace(/\s+/g,"")+" )";
   if(/\bcolor match\b/i.test(title))return "color match parallel";
   return "";

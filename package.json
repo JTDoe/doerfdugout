@@ -1,0 +1,8 @@
+{
+  "name": "doerfdugout-listing-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "netlify dev", "build": "echo \"Static app ready\"" },
+  "devDependencies": { "netlify-cli": "^23.0.0" }
+}

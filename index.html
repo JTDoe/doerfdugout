@@ -143,10 +143,18 @@ previewFile("frontFile","frontDrop","frontPreview");
 previewFile("backFile","backDrop","backPreview");
 
 async function uploadPhotoToEbay(file, side) {
-  const form = new FormData();
-  form.append("accessCode", $("appAccessCode").value);
-  form.append("image", file, file.name || side + "-card-photo");
-  const response = await fetch("/.netlify/functions/ebay-image-upload", { method: "POST", body: form });
+  const dataUrl = await fileToDataUrl(file);
+  const imageBase64 = dataUrl.split(",")[1] || "";
+  const response = await fetch("/.netlify/functions/ebay-image-upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      accessCode: $("appAccessCode").value,
+      fileName: (file.name || side + "-card-photo").replace(/\\.[^.]+$/, ".jpg"),
+      contentType: "image/jpeg",
+      imageBase64
+    })
+  });
   let data = {};
   try { data = await response.json(); } catch {}
   if (!response.ok || !data.ok || !data.imageUrl) {

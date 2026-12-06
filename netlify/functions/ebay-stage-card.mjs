@@ -118,7 +118,7 @@ export default async (request) => {
     const offerStore = getStore("doerfdugout-ebay-offers");
     const priorOffer = await offerStore.get(sku, { type: "json" });
     if (priorOffer?.offerId) {
-      const priorResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(priorOffer.offerId), { headers: auth });
+      const priorResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(priorOffer.offerId), { headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE } });
       const priorData = await readJson(priorResponse);
       if (priorResponse.ok) {
         return json(200, {
@@ -131,7 +131,7 @@ export default async (request) => {
           message: "Existing offer found and verified. No duplicate offer was created."
         });
       }
-      return json(409, { ok: false, stage: "check_existing_offer", sku, offerId: priorOffer.offerId, error: "A prior offer was recorded but eBay could not verify it. Check Seller Hub before retrying." });
+      return json(409, { ok: false, stage: "check_existing_offer", status: priorResponse.status, ebayErrors: priorData.errors || priorData, sku, offerId: priorOffer.offerId, error: "A prior offer ID is recorded, but eBay did not return its details. No new offer was created. Check Seller Hub before retrying." });
     }
     const conditionMap = {
       "Near Mint or Better": "USED_EXCELLENT",
@@ -178,7 +178,7 @@ export default async (request) => {
     };
     const offerResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer", {
       method: "POST",
-      headers: { ...auth, "Content-Type": "application/json", "Accept-Language": "en-US", "Content-Language": "en-US", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      headers: { ...auth, "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
       body: JSON.stringify(offer)
     });
     const offerData = await readJson(offerResponse);
@@ -188,7 +188,7 @@ export default async (request) => {
 
     const createdAt = new Date().toISOString();
     await offerStore.setJSON(sku, { offerId: offerData.offerId, createdAt, cardId: card.id });
-    const verifyResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offerData.offerId), { headers: auth });
+    const verifyResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offerData.offerId), { headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE } });
     const verified = await readJson(verifyResponse);
     if (!verifyResponse.ok) {
       return json(502, { ok: false, stage: "verify_offer", status: verifyResponse.status, offerId: offerData.offerId, sku, error: verified.errors?.[0]?.message || "Offer was created but could not be verified." });

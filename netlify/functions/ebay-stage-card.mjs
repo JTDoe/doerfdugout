@@ -1,0 +1,200 @@
+import { getStore } from "@netlify/blobs";
+
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const MARKETPLACE = "EBAY_US";
+const CATEGORY_ID = "261328";
+const MERCHANT_LOCATION_KEY = "doerfdugout-home-77316";
+const LISTING_POLICIES = {
+  fulfillmentPolicyId: "405963247023",
+  paymentPolicyId: "405963492023",
+  returnPolicyId: "405963248023"
+};
+
+function json(status, body) {
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+async function readJson(response) {
+  const raw = await response.text();
+  try { return raw ? JSON.parse(raw) : {}; }
+  catch { return { raw: raw.slice(0, 500) }; }
+}
+
+function clean(value, max = 5000) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function ebayImageUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && (url.hostname === "ebayimg.com" || url.hostname.endsWith(".ebayimg.com"));
+  } catch { return false; }
+}
+
+function makeAspects(card) {
+  const aspects = {
+    "Sport": ["Baseball"],
+    "Player/Athlete": [card.name],
+    "Season": [card.year],
+    "Manufacturer": ["Topps"],
+    "Set": [card.set],
+    "Team": [card.team],
+    "League": ["Major League Baseball (MLB)"],
+    "Type": ["Sports Trading Card"],
+    "Year Manufactured": [card.year],
+    "Card Size": ["Standard"],
+    "Language": ["English"],
+    "Autographed": ["No"],
+    "Original/Licensed Reprint": ["Original"]
+  };
+  if (card.number) aspects["Card Number"] = [card.number];
+  if (card.parallel) aspects["Parallel/Variety"] = [card.parallel];
+  if (/\b(RC|rookie)\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
+  return Object.fromEntries(Object.entries(aspects).filter(([, values]) => values.every(Boolean)));
+}
+
+export default async (request) => {
+  if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+  if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "Workspace access is not configured." });
+
+  try {
+    const body = await request.json();
+    if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
+
+    const card = {
+      id: clean(body.card?.id, 100),
+      name: clean(body.card?.name, 120),
+      year: clean(body.card?.year, 10),
+      set: clean(body.card?.set, 120),
+      number: clean(body.card?.number, 40),
+      team: clean(body.card?.team, 100),
+      parallel: clean(body.card?.parallel, 100),
+      title: clean(body.card?.title, 80),
+      description: clean(body.card?.description, 4000),
+      condition: clean(body.card?.condition, 40),
+      format: clean(body.card?.format, 20),
+      price: Number(body.card?.price),
+      duration: clean(body.card?.duration, 20),
+      photoUrls: body.card?.photoUrls || {}
+    };
+
+    if (!card.id || !card.name || !card.title || !card.description) {
+      return json(400, { ok: false, error: "Card ID, player/card name, title, and description are required." });
+    }
+    if (!card.year || !card.set || !card.team || !card.number) {
+      return json(400, { ok: false, error: "Complete the year, set, team, and card number before staging the offer." });
+    }
+    if (!["AUCTION", "FIXED_PRICE"].includes(card.format) || !Number.isFinite(card.price) || card.price <= 0) {
+      return json(400, { ok: false, error: "Choose a valid listing format and price." });
+    }
+    if (card.format === "AUCTION" && !["DAYS_1", "DAYS_3", "DAYS_5", "DAYS_7", "DAYS_10"].includes(card.duration)) {
+      return json(400, { ok: false, error: "Choose a supported auction duration." });
+    }
+    const imageUrls = [card.photoUrls.front, card.photoUrls.back].filter(Boolean);
+    if (!imageUrls.length || imageUrls.some(url => !ebayImageUrl(url))) {
+      return json(400, { ok: false, error: "Upload at least one photo to eBay first. Only eBay-hosted image URLs can be used." });
+    }
+
+    const skuSuffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
+    const sku = "DD-" + (skuSuffix || Date.now().toString());
+    const store = getStore("doerfdugout-secrets");
+    const saved = await store.get("ebay-oauth", { type: "json" });
+    if (!saved?.refresh_token) return json(409, { ok: false, error: "No saved eBay authorization." });
+    const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env;
+    if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET) return json(503, { ok: false, error: "eBay credentials are not configured." });
+
+    const basic = Buffer.from(EBAY_CLIENT_ID + ":" + EBAY_CLIENT_SECRET).toString("base64");
+    const tokenResponse = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
+      method: "POST",
+      headers: { Authorization: "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: saved.refresh_token })
+    });
+    const token = await readJson(tokenResponse);
+    if (!tokenResponse.ok || !token.access_token) {
+      return json(502, { ok: false, stage: "token", error: token.error || "eBay authorization refresh failed." });
+    }
+
+    const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json" };
+    const conditionMap = {
+      "Near Mint or Better": "USED_EXCELLENT",
+      "Excellent": "USED_EXCELLENT",
+      "Very Good": "USED_VERY_GOOD",
+      "Good": "USED_GOOD",
+      "Acceptable": "USED_ACCEPTABLE"
+    };
+    const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
+    const inventoryItem = {
+      availability: { shipToLocationAvailability: { quantity: 1 } },
+      condition: conditionMap[card.condition] || "USED_EXCELLENT",
+      product: {
+        title: card.title,
+        description: inventoryDescription,
+        imageUrls,
+        aspects: makeAspects(card)
+      }
+    };
+
+    const itemResponse = await fetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), {
+      method: "PUT",
+      headers: { ...auth, "Content-Type": "application/json", "Accept-Language": "en-US", "Content-Language": "en-US", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      body: JSON.stringify(inventoryItem)
+    });
+    const itemData = await readJson(itemResponse);
+    if (!itemResponse.ok && itemResponse.status !== 204) {
+      return json(502, { ok: false, stage: "inventory_item", status: itemResponse.status, errors: itemData.errors || itemData, sku });
+    }
+
+    const pricingSummary = card.format === "AUCTION"
+      ? { auctionStartPrice: { value: card.price.toFixed(2), currency: "USD" } }
+      : { price: { value: card.price.toFixed(2), currency: "USD" } };
+    const offer = {
+      sku,
+      marketplaceId: MARKETPLACE,
+      format: card.format,
+      categoryId: CATEGORY_ID,
+      listingDescription: inventoryDescription,
+      ...(card.format === "AUCTION" ? { listingDuration: card.duration } : {}),
+      pricingSummary,
+      merchantLocationKey: MERCHANT_LOCATION_KEY,
+      listingPolicies: LISTING_POLICIES
+    };
+    const offerResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer", {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json", "Accept-Language": "en-US", "Content-Language": "en-US", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      body: JSON.stringify(offer)
+    });
+    const offerData = await readJson(offerResponse);
+    if (!offerResponse.ok || !offerData.offerId) {
+      return json(502, { ok: false, stage: "create_offer", status: offerResponse.status, errors: offerData.errors || offerData, inventoryItemSaved: true, sku });
+    }
+
+    const verifyResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offerData.offerId), { headers: auth });
+    const verified = await readJson(verifyResponse);
+    if (!verifyResponse.ok) {
+      return json(502, { ok: false, stage: "verify_offer", status: verifyResponse.status, offerId: offerData.offerId, sku, error: verified.errors?.[0]?.message || "Offer was created but could not be verified." });
+    }
+
+    return json(201, {
+      ok: true,
+      staged: verified.status !== "PUBLISHED",
+      published: verified.status === "PUBLISHED",
+      verified: true,
+      sku,
+      offerId: verified.offerId,
+      status: verified.status,
+      format: verified.format,
+      marketplaceId: verified.marketplaceId,
+      listingDuration: verified.listingDuration || null,
+      price: verified.pricingSummary?.auctionStartPrice || verified.pricingSummary?.price || null,
+      imageCount: imageUrls.length,
+      createdAt: new Date().toISOString(),
+      message: verified.status === "PUBLISHED"
+        ? "WARNING: eBay reports this offer as published. Check Seller Hub immediately."
+        : "eBay offer created and verified as unpublished. No publish action was performed."
+    });
+  } catch (error) {
+    const safeMessage = String(error?.message || "Unknown error").replace(/https?:\/\/\S+/g, "[URL]").replace(/[\r\n]/g, " ").slice(0, 220);
+    console.error("Generic eBay offer staging failed", JSON.stringify({ errorName: String(error?.name || "Error"), errorMessage: safeMessage }));
+    return json(500, { ok: false, error: "Unexpected offer staging failure: " + safeMessage });
+  }
+};

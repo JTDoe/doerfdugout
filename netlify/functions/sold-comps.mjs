@@ -12,12 +12,14 @@ function hasPhrase(title, phrase) {
 function variantMarker(title, setName) {
   const t=norm(title), set=norm(setName);
   const markers=["pink foil","pink refractor","blue refractor","blue foil","orange refractor","orange foil","gold refractor","gold foil","black refractor","red refractor","green refractor","sepia","negative","mojo","prism","refractor","image variation","variation","atomic","speckle","shimmer","sonar","raywave","wave refractor","xfractor"];
-  return markers.find(marker => {
-    if(!t.includes(marker))return false;
-    // "Black Gold" is the set name, not evidence of a gold parallel.
-    if(marker==="gold foil"||marker==="gold refractor")return true;
-    return true;
-  })||"";
+  const namedMarker=markers.find(marker => t.includes(marker));
+  if(namedMarker)return namedMarker;
+  // Any serial-number notation is treated as a distinct numbered parallel
+  // unless the card itself has a matching parallel specified.
+  const serialMatch=String(title||"").match(/(?:\\/\\s*\\d{1,4}\\b|\\b\\d{1,4}\\s*\\/\\s*\\d{1,4}\\b)/);
+  if(serialMatch)return "numbered parallel ("+serialMatch[0].replace(/\\s+/g,"")+" )";
+  if(/\\bcolor match\\b/i.test(title))return "color match parallel";
+  return "";
 }
 function classify(results, card) {
   const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();

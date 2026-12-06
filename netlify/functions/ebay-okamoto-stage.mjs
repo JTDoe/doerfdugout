@@ -36,7 +36,7 @@ export default async (request) => {
     const token = await readJson(tokenResponse);
     if (!tokenResponse.ok || !token.access_token) return new Response(JSON.stringify({ ok: false, stage: "token", status: tokenResponse.status, error: token.error || "token_refresh_failed" }), { status: 502, headers });
 
-    const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json" };
+    const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US" };
     const item = {
       availability: { shipToLocationAvailability: { quantity: 1 } },
       condition: "USED_EXCELLENT",

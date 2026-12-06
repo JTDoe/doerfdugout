@@ -19,6 +19,8 @@ export default async (request) => {
     url.searchParams.set("date_from",from);
     url.searchParams.set("date_to",to);
     url.searchParams.set("max_pages","1");
+    // Details can expose accepted Best Offer amounts for collectibles; this costs 2 credits per returned page.
+    url.searchParams.set("details","1");
     const response=await fetch(url,{headers:{"x-api-key":process.env.TRAWL_API_KEY,Accept:"application/json"}});
     const data=await response.json();
     if(!response.ok){
@@ -26,8 +28,9 @@ export default async (request) => {
       return json(response.status===429?429:502,{ok:false,error:response.status===429?"The free sold-comps allowance or request rate has been reached.":"Sold comps provider returned an error. Try again later."});
     }
     const results=Array.isArray(data.results)?data.results:[];
-    const prices=results.map(x=>Number(x.sale_price)).filter(x=>Number.isFinite(x)&&x>0);
-    return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:results.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length},results:results.slice(0,50).map(x=>({title:x.title||"",price:Number(x.sale_price)||null,shipping:Number(x.shipping_price)||0,currency:x.currency||"USD",soldAt:x.date_sold||null,condition:x.condition_raw||x.condition||"",format:x.buying_format||"",link:x.item_link||"",itemId:x.item_id||""}))});
+    const effectivePrice = x => x.details?.best_offer_accepted === true && Number(x.details?.sale_price) > 0 ? Number(x.details.sale_price) : Number(x.sale_price);
+    const prices=results.map(effectivePrice).filter(x=>Number.isFinite(x)&&x>0);
+    return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:results.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length},results:results.slice(0,50).map(x=>({title:x.title||"",price:effectivePrice(x)||null,listedPrice:Number(x.sale_price)||null,bestOfferAccepted:x.details?.best_offer_accepted===true,shipping:Number(x.shipping_price)||0,currency:data.currency||"USD",soldAt:x.date_sold||null,condition:x.condition_raw||x.condition||"",format:x.buying_format||"",link:x.item_link||"",itemId:x.item_id||"",image:x.image_url||""}))});
   } catch(error) {
     console.error("DoerfDugout comps failed",String(error?.name||"Error"));
     return json(500,{ok:false,error:"Unexpected sold-comps error."});

@@ -1,8 +1,8 @@
 import { getStore } from "@netlify/blobs";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-// Netlify synchronous function request bodies are limited; leave room for multipart overhead.
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+// JSON/base64 avoids Netlify runtime multipart parsing; keep payload comfortably below body limits.
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
   "image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff",
   "image/avif", "image/heic", "image/heif", "image/webp"
@@ -24,21 +24,24 @@ export default async (request) => {
   if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "Workspace access is not configured." });
 
   try {
-    stage = "read_multipart_form";
-    const form = await request.formData();
-    if (form.get("accessCode") !== process.env.DD_APP_ACCESS_CODE) {
+    stage = "read_json_payload";
+    const body = await request.json();
+    if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) {
       return json(401, { ok: false, error: "Workspace access code is incorrect." });
     }
 
-    const file = form.get("image");
-    if (!file || typeof file.arrayBuffer !== "function") {
-      return json(400, { ok: false, error: "Choose a front or back photo to upload." });
+    const contentType = String(body.contentType || "");
+    const fileName = String(body.fileName || "card-photo").slice(0, 160);
+    const encoded = String(body.imageBase64 || "");
+    if (!ALLOWED_TYPES.has(contentType)) {
+      return json(400, { ok: false, error: "Use a supported JPG, PNG, GIF, BMP, TIFF, AVIF, HEIC, or WEBP photo." });
     }
-    if (!ALLOWED_TYPES.has(file.type)) {
-      return json(400, { ok: false, error: "Use a JPG, PNG, GIF, BMP, TIFF, AVIF, HEIC, or WEBP photo." });
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || !encoded.length) {
+      return json(400, { ok: false, error: "The photo data was empty or invalid. Please select the photo again." });
     }
-    if (!file.size || file.size > MAX_IMAGE_BYTES) {
-      return json(413, { ok: false, error: "Each photo must be no larger than 5 MB for secure upload." });
+    const bytes = Buffer.from(encoded, "base64");
+    if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) {
+      return json(413, { ok: false, error: "Each compressed photo must be no larger than 3 MB." });
     }
 
     stage = "load_saved_ebay_authorization";
@@ -62,9 +65,8 @@ export default async (request) => {
     }
 
     stage = "prepare_image_multipart";
-    const bytes = await file.arrayBuffer();
     const upload = new FormData();
-    upload.append("image", new Blob([bytes], { type: file.type }), file.name || "card-photo");
+    upload.append("image", new Blob([bytes], { type: contentType }), fileName);
     stage = "upload_image_to_ebay_media_api";
     const response = await fetch("https://apim.ebay.com/commerce/media/v1_beta/image/create_image_from_file", {
       method: "POST",
@@ -87,8 +89,8 @@ export default async (request) => {
       imageUrl: data.imageUrl,
       imageIdUri: response.headers.get("location") || null,
       expirationDate: data.expirationDate || null,
-      fileName: file.name || null,
-      size: file.size,
+      fileName,
+      size: bytes.length,
       message: "Photo uploaded to eBay Picture Services."
     });
   } catch (error) {

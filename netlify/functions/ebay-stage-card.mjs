@@ -114,7 +114,7 @@ export default async (request) => {
       return json(502, { ok: false, stage: "token", error: token.error || "eBay authorization refresh failed." });
     }
 
-    const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json" };
+    const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US" };
     const offerStore = getStore("doerfdugout-ebay-offers");
     const priorOffer = await offerStore.get(sku, { type: "json" });
     // Query eBay by SKU to find every existing offer before any retry.

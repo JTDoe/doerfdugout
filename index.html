@@ -261,7 +261,7 @@ $("findComps").addEventListener("click",async()=>{
         const strong=document.createElement("strong");strong.textContent=label+" · $"+price.toFixed(2);
         const small=document.createElement("small");small.textContent="Est. net $"+net.toFixed(2)+" · before shipping";
         button.append(strong,small);
-        button.addEventListener("click",()=>{$("statusLine").textContent=label+" target sale price: $"+price.toFixed(2)+". Auction starting bid remains unchanged at $"+Number($("startingPrice").value||0).toFixed(2)+".";});
+        button.addEventListener("click",()=>{if($("format").value==="FIXED_PRICE"){$("startingPrice").value=price.toFixed(2);syncPreview();$("statusLine").textContent=label+" Buy It Now price of $"+price.toFixed(2)+" applied to the listing. Review before saving.";}else{$("statusLine").textContent=label+" target sale price: $"+price.toFixed(2)+". Your $"+Number($("startingPrice").value||0).toFixed(2)+" auction starting bid remains unchanged. Switch Format to Buy It Now to apply this price.";}});
         choices.append(button);
       });
       guidance.append(choices);$("compsResults").append(guidance);

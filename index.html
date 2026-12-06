@@ -51,7 +51,9 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
         </div>
         
         <div class="photo-file-status"><span id="frontFileName">No front photo selected</span><span id="backFileName">No back photo selected</span></div>
-        <div class="upload-note">Photos preview locally in this browser for now. The next backend step will securely upload them and attach them to your eBay inventory record—no Imgur copy/paste workflow.</div>
+        <div class="upload-note">Photos are saved in this browser. Upload them securely to eBay before creating a listing—no Imgur or public image-hosting account.</div>
+         <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button">Test upload selected photos to eBay</button></div>
+         <div class="muted" id="photoUploadStatus" aria-live="polite">Select a front and/or back photo, then test the eBay upload.</div>
         <div class="ai-import">
           <div class="ai-import-head"><strong>AI card recognition</strong><span>Direct photo analysis</span></div>
           <p>Enter your private workspace access code, then analyze the uploaded front and back photos. Your OpenAI key stays on the server.</p>
@@ -109,6 +111,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
 <script>
 const $ = id => document.getElementById(id);
 let selectedPhotos = {front:null,back:null};
+let uploadedPhotoUrls = {front:null,back:null};
 function previewFile(inputId, dropId, previewId){
   const input=$(inputId);
   input.addEventListener("change", event => {
@@ -120,7 +123,10 @@ function previewFile(inputId, dropId, previewId){
       $("statusLine").textContent = "That file was selected, but its format ("+(file.type || "unrecognized")+") is not being recognized as an image.";
       return;
     }
-    selectedPhotos[inputId === "frontFile" ? "front" : "back"] = file;
+    const side = inputId === "frontFile" ? "front" : "back";
+    selectedPhotos[side] = file;
+    uploadedPhotoUrls[side] = null;
+    $("photoUploadStatus").textContent = "A new "+side+" photo is selected. Upload it to eBay again before creating an offer.";
     $("statusLine").textContent = "Loading photo: "+file.name+" ("+Math.round(file.size/1024)+" KB)…";
     const reader = new FileReader();
     reader.onload = () => {
@@ -135,6 +141,57 @@ function previewFile(inputId, dropId, previewId){
 }
 previewFile("frontFile","frontDrop","frontPreview");
 previewFile("backFile","backDrop","backPreview");
+
+async function uploadPhotoToEbay(file, side) {
+  const form = new FormData();
+  form.append("accessCode", $("appAccessCode").value);
+  form.append("image", file, file.name || side + "-card-photo");
+  const response = await fetch("/.netlify/functions/ebay-image-upload", { method: "POST", body: form });
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok || !data.ok || !data.imageUrl) {
+    throw new Error(data.error || "eBay photo upload failed (HTTP " + response.status + ").");
+  }
+  return data;
+}
+
+$("uploadEbayPhotos").addEventListener("click", async () => {
+  const button = $("uploadEbayPhotos");
+  const accessCode = $("appAccessCode").value.trim();
+  const files = ["front","back"].filter(side => selectedPhotos[side]);
+  if (!accessCode) {
+    $("photoUploadStatus").textContent = "Enter your workspace access code in the AI card recognition section first.";
+    return;
+  }
+  if (!files.length) {
+    $("photoUploadStatus").textContent = "Select at least one front or back photo first.";
+    return;
+  }
+  button.disabled = true;
+  const uploaded = [];
+  const failures = [];
+  try {
+    for (const side of files) {
+      $("photoUploadStatus").textContent = "Uploading " + side + " photo to eBay…";
+      try {
+        const result = await uploadPhotoToEbay(selectedPhotos[side], side);
+        uploadedPhotoUrls[side] = result.imageUrl;
+        uploaded.push(side);
+      } catch (error) {
+        uploadedPhotoUrls[side] = null;
+        failures.push(side + ": " + error.message);
+      }
+    }
+    if (uploaded.length) {
+      $("photoUploadStatus").textContent = "Uploaded to eBay: " + uploaded.join(" and ") + ". " +
+        (failures.length ? "Other upload failed — " + failures.join("; ") : "URLs are ready to save with this card in the batch.");
+    } else {
+      $("photoUploadStatus").textContent = "No photos uploaded. " + failures.join("; ");
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
 function syncPreview(){
   $("previewTitle").textContent = $("title").value;
   $("previewDescription").textContent = $("description").value;
@@ -436,7 +493,7 @@ async function loadBatchCard(id){
     persistBatch();
     renderBatch();
   }
-  currentCompsQuery=item.compsQuery||"";currentCardConfidence=item.confidence||"";currentConditionNotes=item.conditionNotes||"";const values={cardName:item.name,year:item.year,set:item.set,number:item.number,team:item.team,parallel:item.parallel,condition:item.condition,title:item.title,description:item.description,format:item.format,startingPrice:item.price,duration:item.duration,weight:item.weight};
+  currentCompsQuery=item.compsQuery||"";currentCardConfidence=item.confidence||"";currentConditionNotes=item.conditionNotes||"";uploadedPhotoUrls={front:item.photoUrls?.front||null,back:item.photoUrls?.back||null};$("photoUploadStatus").textContent=(uploadedPhotoUrls.front||uploadedPhotoUrls.back)?"Saved eBay photo URLs are available for this card.":"No eBay photo uploads saved for this card yet.";const values={cardName:item.name,year:item.year,set:item.set,number:item.number,team:item.team,parallel:item.parallel,condition:item.condition,title:item.title,description:item.description,format:item.format,startingPrice:item.price,duration:item.duration,weight:item.weight};
   cardFieldIds.forEach(field=>{if(values[field]!==undefined && values[field]!==null) $(field).value=values[field];});
   $("addToBatch").textContent="Update card in batch";
   $("cancelEdit").hidden=false;
@@ -488,7 +545,7 @@ $("addToBatch").addEventListener("click",async()=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}
-  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes};
+  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoUrls:{...uploadedPhotoUrls}};
   if(editingCardId){
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}

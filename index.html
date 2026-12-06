@@ -82,7 +82,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
             <div class="field"><label for="weight">Package weight</label><input id="weight" value="3 oz"></div>
             <div class="field full"><label for="description">Description</label><textarea id="description" placeholder="Listing description will be prepared here"></textarea></div>
           </div>
-          <div class="actions"><button class="primary" id="addToBatch" type="button">Add card to batch</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
+          <div class="actions"><button class="primary" id="addToBatch" type="button">Add card to batch</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
           <div class="notice">Safety check: this workspace is a prototype. It does not create or publish eBay listings yet. Your verified test offer remains unpublished.</div>
         </div>
@@ -145,6 +145,26 @@ function persistBatch(){
     return false;
   }
 }
+let editingCardId = null;
+const cardFieldIds = ["cardName","year","set","number","team","parallel","condition","title","description","format","startingPrice","duration","weight"];
+function loadBatchCard(id){
+  const item=batch.find(card=>card.id===id);
+  if(!item) return;
+  editingCardId=id;
+  const values={cardName:item.name,year:item.year,set:item.set,number:item.number,team:item.team,parallel:item.parallel,condition:item.condition,title:item.title,description:item.description,format:item.format,startingPrice:item.price,duration:item.duration,weight:item.weight};
+  cardFieldIds.forEach(field=>{if(values[field]!==undefined && values[field]!==null) $(field).value=values[field];});
+  $("addToBatch").textContent="Update card in batch";
+  $("cancelEdit").hidden=false;
+  syncPreview();
+  $("statusLine").textContent="Editing saved card. Make changes, then click Update card in batch.";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function stopEditing(){
+  editingCardId=null;
+  $("addToBatch").textContent="Add card to batch";
+  $("cancelEdit").hidden=true;
+}
+$("cancelEdit").addEventListener("click",()=>{stopEditing();$("statusLine").textContent="Editing cancelled. Saved queue was not changed.";});
 function renderBatch(){
   $("batchCount").textContent = batch.length + (batch.length === 1 ? " card queued" : " cards queued");
   $("batchEmpty").hidden = batch.length > 0;
@@ -154,9 +174,10 @@ function renderBatch(){
     if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
     const row=document.createElement("div"); row.className="batch-row";
     const info=document.createElement("div");
-    const name=document.createElement("div"); name.className="batch-name"; name.textContent=item.title || item.name || "Untitled card";
+    const open=document.createElement("button"); open.className="tiny-button"; open.type="button"; open.textContent=item.title || item.name || "Untitled card"; open.title="Open this card's saved details";
+    open.addEventListener("click",()=>loadBatchCard(item.id));
     const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price;
-    info.append(name,meta);
+    info.append(open,meta);
     const controls=document.createElement("div"); controls.className="batch-controls";
     const status=document.createElement("select"); status.className="batch-status"; status.setAttribute("aria-label","Status for "+(item.title || item.name || "card"));
     ["Queued","In progress","Needs review","Ready for eBay"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;status.append(option);});
@@ -171,7 +192,17 @@ $("addToBatch").addEventListener("click",()=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}
-  batch.push({id:"DD-"+Date.now()+"-"+Math.floor(Math.random()*10000),name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,status:"Queued"});
+  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value};
+  if(editingCardId){
+    const item=batch.find(card=>card.id===editingCardId);
+    if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}
+    Object.assign(item,details);
+    stopEditing();
+    const saved=persistBatch();renderBatch();
+    $("statusLine").textContent=saved ? "Card details updated and saved in this browser. Nothing was sent to eBay." : "Updated for this session, but browser storage could not save it.";
+    return;
+  }
+  batch.push({id:"DD-"+Date.now()+"-"+Math.floor(Math.random()*10000),...details,status:"Queued"});
   const saved = persistBatch();
   renderBatch();
   $("statusLine").textContent=saved ? "Card added and saved in this browser. Nothing has been sent to eBay." : "Card added for this session, but browser storage could not save it.";

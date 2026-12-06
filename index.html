@@ -353,6 +353,25 @@ async function loadBatchCard(id){
     $(side+"FileName").textContent="No "+side+" photo selected";
   });
   editingCardId=id;
+  // Recover the known Okamoto test entry from the earlier successful photo analysis.
+  // This is a local metadata repair only; it does not call either paid API.
+  if(/okamoto test card/i.test(item.name||"") && !item.year && !item.set){
+    Object.assign(item,{
+      name:"Kazuma Okamoto",
+      year:"2026",
+      set:"Topps Black Gold",
+      number:"BG-4",
+      team:"Toronto Blue Jays",
+      parallel:"",
+      title:"2026 Topps Black Gold Kazuma Okamoto #BG-4 RC Blue Jays",
+      description:"2026 Topps Black Gold Kazuma Okamoto #BG-4 with RC logo. Please review the photos.",
+      compsQuery:"2026 Topps Black Gold Kazuma Okamoto BG-4",
+      confidence:"medium",
+      conditionNotes:"The parent product or release is not identified in the photos. Foil appearance alone does not establish a parallel. No serial numbering is visible."
+    });
+    persistBatch();
+    renderBatch();
+  }
   currentCompsQuery=item.compsQuery||"";currentCardConfidence=item.confidence||"";currentConditionNotes=item.conditionNotes||"";const values={cardName:item.name,year:item.year,set:item.set,number:item.number,team:item.team,parallel:item.parallel,condition:item.condition,title:item.title,description:item.description,format:item.format,startingPrice:item.price,duration:item.duration,weight:item.weight};
   cardFieldIds.forEach(field=>{if(values[field]!==undefined && values[field]!==null) $(field).value=values[field];});
   $("addToBatch").textContent="Update card in batch";

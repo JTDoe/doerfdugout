@@ -19,10 +19,12 @@ async function readJson(response) {
 }
 
 export default async (request) => {
+  let stage = "request_validation";
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
   if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "Workspace access is not configured." });
 
   try {
+    stage = "read_multipart_form";
     const form = await request.formData();
     if (form.get("accessCode") !== process.env.DD_APP_ACCESS_CODE) {
       return json(401, { ok: false, error: "Workspace access code is incorrect." });
@@ -39,6 +41,7 @@ export default async (request) => {
       return json(413, { ok: false, error: "Each photo must be no larger than 5 MB for secure upload." });
     }
 
+    stage = "load_saved_ebay_authorization";
     const store = getStore("doerfdugout-secrets");
     const saved = await store.get("ebay-oauth", { type: "json" });
     if (!saved?.refresh_token) return json(409, { ok: false, error: "No saved eBay authorization." });
@@ -46,6 +49,7 @@ export default async (request) => {
     const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env;
     if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET) return json(503, { ok: false, error: "eBay credentials are not configured." });
 
+    stage = "refresh_ebay_access_token";
     const basic = Buffer.from(EBAY_CLIENT_ID + ":" + EBAY_CLIENT_SECRET).toString("base64");
     const tokenResponse = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
       method: "POST",
@@ -57,9 +61,11 @@ export default async (request) => {
       return json(502, { ok: false, stage: "token", error: token.error || "eBay authorization refresh failed." });
     }
 
+    stage = "prepare_image_multipart";
     const bytes = await file.arrayBuffer();
     const upload = new FormData();
     upload.append("image", new Blob([bytes], { type: file.type }), file.name || "card-photo");
+    stage = "upload_image_to_ebay_media_api";
     const response = await fetch("https://apim.ebay.com/commerce/media/v1_beta/image/create_image_from_file", {
       method: "POST",
       headers: { Authorization: "Bearer " + token.access_token, Accept: "application/json" },
@@ -86,7 +92,8 @@ export default async (request) => {
       message: "Photo uploaded to eBay Picture Services."
     });
   } catch (error) {
-    console.error("eBay photo upload failed", String(error?.name || "Error"));
-    return json(500, { ok: false, error: "Unexpected eBay photo upload failure." });
+    const safeMessage = String(error?.message || "Unknown error").replace(/https?:\\/\\/\\S+/g, "[URL]").replace(/[\\r\\n]/g, " ").slice(0, 220);
+    console.error("eBay photo upload diagnostic", JSON.stringify({ stage, errorName: String(error?.name || "Error").slice(0, 60), errorMessage: safeMessage }));
+    return json(500, { ok: false, stage, error: "Upload failed during " + stage + ": " + safeMessage });
   }
 };

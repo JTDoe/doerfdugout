@@ -154,7 +154,7 @@ export default async (request) => {
 
     const itemResponse = await fetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), {
       method: "PUT",
-      headers: { ...auth, "Content-Type": "application/json", "Accept-Language": "en-US", "Content-Language": "en-US", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      headers: { ...auth, "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
       body: JSON.stringify(inventoryItem)
     });
     const itemData = await readJson(itemResponse);

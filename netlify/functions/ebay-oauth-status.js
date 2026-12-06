@@ -2,9 +2,13 @@ import { getStore } from "@netlify/blobs";
 
 export default async () => {
   try {
-    const store = getStore("doerfdugut-secrets");
+    const store = getStore("doerfdugout-secrets");
     const saved = await store.get("ebay-oauth", { type: "json" });
-    return new Response(JSON.stringify({ connected: Boolean(saved?.refresh_token), savedAt: saved?.saved_at || null, refreshTokenExpiresIn: saved?.refresh_token_expires_in || null }), {
+    return new Response(JSON.stringify({
+      connected: Boolean(saved?.refresh_token),
+      savedAt: saved?.saved_at || null,
+      refreshTokenExpiresIn: saved?.refresh_token_expires_in || null
+    }), {
       status: 200,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });

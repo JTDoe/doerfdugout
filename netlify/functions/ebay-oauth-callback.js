@@ -1,0 +1,56 @@
+import crypto from "node:crypto";
+import { getStore } from "@netlify/blobs";
+
+function page(title, message, ok = false) {
+  const color = ok ? "#86efac" : "#fca5a5";
+  return {
+    statusCode: ok ? 200 : 400,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    body: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head><body style="background:#0b1020;color:#f8fafc;font:16px system-ui;padding:40px"><main style="max-width:640px;margin:auto"><h1>${title}</h1><p style="color:${color};line-height:1.6">${message}</p><p>You can close this tab and return to DoerfDugout.</p></main></body></html>`,
+  };
+}
+
+function validState(state) {
+  if (!state || !process.env.EBAY_CLIENT_SECRET) return false;
+  const parts = state.split(".");
+  if (parts.length !== 3) return false;
+  const [issued, nonce, signature] = parts;
+  if (!/^\d{13}$/.test(issued) || !/^[a-f0-9]{48}$/.test(nonce)) return false;
+  if (Date.now() - Number(issued) > 10 * 60 * 1000 || Number(issued) > Date.now() + 60_000) return false;
+  const payload = issued + "." + nonce;
+  const expected = crypto.createHmac("sha256", process.env.EBAY_CLIENT_SECRET).update(payload).digest("hex");
+  const a = Buffer.from(signature, "hex");
+  const b = Buffer.from(expected, "hex");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export const handler = async (event) => {
+  const params = event.queryStringParameters || {};
+  if (params.error) return page("eBay connection not completed", "eBay did not grant access. Return to DoerfDugout and try again.");
+  const code = params.code;
+  if (!code || !validState(params.state)) return page("Connection could not be verified", "The authorization response was missing a valid code or state. Start again from DoerfDugout.");
+  const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, EBAY_RUNAME } = process.env;
+  if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET || !EBAY_RUNAME) return page("Server configuration incomplete", "The eBay OAuth environment variables are not all configured.");
+  try {
+    const basic = Buffer.from(EBAY_CLIENT_ID + ":" + EBAY_CLIENT_SECRET).toString("base64");
+    const response = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
+      method: "POST",
+      headers: { Authorization: "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: EBAY_RUNAME }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.refresh_token) {
+      return page("eBay token exchange failed", "eBay did not return a refresh token. Check the RuName, Production credentials and consent scope, then try again.");
+    }
+    const store = getStore("doerfdugout-secrets");
+    await store.set("ebay-oauth", JSON.stringify({
+      refresh_token: data.refresh_token,
+      refresh_token_expires_in: data.refresh_token_expires_in,
+      saved_at: new Date().toISOString(),
+      scopes: process.env.EBAY_SCOPES || "",
+    }));
+    return page("eBay connected successfully", "Your eBay authorization was exchanged and the refresh token was saved securely in Netlify Blobs. The token was not displayed in this page.", true);
+  } catch {
+    return page("Connection error", "The server could not complete the secure token exchange or save the authorization. No credentials were displayed.");
+  }
+};

@@ -514,6 +514,7 @@ async function loadBatchCard(id){
 }
 function stopEditing(){
   editingCardId=null;
+  uploadedPhotoUrls={front:null,back:null};
   $("addToBatch").textContent="Add card to batch";
   $("cancelEdit").hidden=true;
 }
@@ -561,6 +562,7 @@ $("addToBatch").addEventListener("click",async()=>{
   batch.push({id:newId,...details,status:"Queued"});
   try { await saveCardPhotos(newId); } catch(error) { $("statusLine").textContent="Card added, but photo storage failed in this browser."; }
   selectedPhotos={front:null,back:null};
+  uploadedPhotoUrls={front:null,back:null};
   const saved = persistBatch();
   renderBatch();
   $("statusLine").textContent=saved ? "Card added and saved in this browser. Nothing has been sent to eBay." : "Card added for this session, but browser storage could not save it.";

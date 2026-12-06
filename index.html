@@ -224,19 +224,49 @@ $("analyzeCard").addEventListener("click",async()=>{
   }catch(error){$("aiImportStatus").textContent=error.message||"Could not analyze card photos.";}
   finally{button.disabled=false;button.textContent="Identify card from photos";}
 });
+const COMPS_CACHE_PREFIX="doerfdugout_sold_comps_v1:";
+const COMPS_CACHE_TTL_MS=24*60*60*1000;
+function currentCompsCacheKey(query){
+  const identity=[$("cardName").value,$("year").value,$("set").value,$("number").value,$("parallel").value,query].map(value=>String(value||"").trim().toLowerCase()).join("|");
+  return COMPS_CACHE_PREFIX+identity;
+}
+function readCachedComps(key){
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"null");
+    if(!saved||!saved.savedAt||!saved.data)return null;
+    if(Date.now()-saved.savedAt>COMPS_CACHE_TTL_MS)return null;
+    return saved;
+  }catch(error){return null;}
+}
+function saveCachedComps(key,data){
+  try{localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),data}));}
+  catch(error){$("compsStatus").textContent+=" (Results shown but browser could not cache them.)";}
+}
 $("findComps").addEventListener("click",async()=>{
   const accessCode=$("appAccessCode").value.trim();
   const query=currentCompsQuery||[$("cardName").value,$("year").value,$("set").value,$("number").value,$("parallel").value].filter(Boolean).join(" ").trim();
-  if(!accessCode){$("compsStatus").textContent="Enter your workspace access code first.";return;}
   if(query.length<4){$("compsStatus").textContent="Identify the card or enter a more specific search first.";return;}
-  const button=$("findComps");button.disabled=true;button.textContent="Searching sold listings…";
-  $("compsStatus").textContent="Searching completed eBay sales from the last 90 days. Active asking prices are not included here.";
+  const cacheKey=currentCompsCacheKey(query);
+  const cached=readCachedComps(cacheKey);
+  const forceRefresh=$("findComps").dataset.forceRefresh==="true";
+  if(!cached&&!accessCode){$("compsStatus").textContent="Enter your workspace access code first.";return;}
+  const button=$("findComps");button.disabled=true;button.textContent=cached&&!forceRefresh?"Loading saved comps…":"Searching sold listings…";
+  $("compsStatus").textContent=cached&&!forceRefresh?"Loading saved sold comps. No new Trawl search will be made.":"Searching completed eBay sales from the last 90 days. Active asking prices are not included here.";
   $("compsResults").replaceChildren();
   try{
-    const response=await fetch("/.netlify/functions/sold-comps",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,query,player:$("cardName").value,year:$("year").value,set:$("set").value,number:$("number").value,parallel:$("parallel").value})});
-    const data=await response.json();
-    if(!response.ok||!data.ok)throw new Error(data.error||"Sold-comps search failed.");
-    $("compsStatus").textContent="Search: "+data.query+" · "+data.dateFrom+" to "+data.dateTo+" · "+data.exactMatchCount+" exact-title matches from "+data.resultCount+" results. "+data.relatedMatchCount+" related, "+(data.outlierCount||0)+" price outliers, and "+(data.excludedCount||0)+" excluded listings separated.";
+    let data;
+    let savedAt=null;
+    if(cached&&!forceRefresh){data=cached.data;savedAt=cached.savedAt;}
+    else{
+      const response=await fetch("/.netlify/functions/sold-comps",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,query,player:$("cardName").value,year:$("year").value,set:$("set").value,number:$("number").value,parallel:$("parallel").value})});
+      data=await response.json();
+      if(!response.ok||!data.ok)throw new Error(data.error||"Sold-comps search failed.");
+      saveCachedComps(cacheKey,data);savedAt=Date.now();
+    }
+    $("findComps").dataset.forceRefresh="false";
+    const cachedLabel=cached&&!forceRefresh?" · Saved "+new Date(savedAt).toLocaleString()+" · cached results":" · Retrieved "+new Date(savedAt).toLocaleString();
+    $("compsStatus").textContent="Search: "+data.query+" · "+data.dateFrom+" to "+data.dateTo+" · "+data.exactMatchCount+" exact-title matches from "+data.resultCount+" results. "+data.relatedMatchCount+" related, "+(data.outlierCount||0)+" price outliers, and "+(data.excludedCount||0)+" excluded listings separated."+cachedLabel;
+    const refresh=document.createElement("button");refresh.type="button";refresh.className="secondary";refresh.textContent="Refresh Comps";refresh.style.marginTop="8px";refresh.addEventListener("click",()=>{$("findComps").dataset.forceRefresh="true";$("findComps").click();});$("compsStatus").append(document.createTextNode(" "),refresh);
     const summary=document.createElement("div");summary.className="comp-summary";
     [["Median",data.summary.median],["Average",data.summary.average],["Low",data.summary.low],["High (in-range)",data.summary.high]].forEach(([label,value])=>{
       const cell=document.createElement("div");cell.className="comp-stat";

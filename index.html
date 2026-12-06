@@ -561,9 +561,11 @@ async function stageBatchCardOnEbay(item) {
     if (!response.ok || !data.ok) {
       item.status = "Needs review";
       item.lastEbayError = data.error || data.errors?.[0]?.message || "eBay offer staging failed (HTTP " + response.status + ").";
+      const ebayDetail = data.ebayErrors ? JSON.stringify(data.ebayErrors) : (data.stage ? "Stage: " + data.stage : "");
+      const ebayStatus = data.status ? " eBay HTTP status: " + data.status + "." : "";
       persistBatch();
       renderBatch();
-      $("statusLine").textContent = "Not confirmed as sent to eBay. " + item.lastEbayError + " Your card remains in the batch for retry after review.";
+      $("statusLine").textContent = "Not confirmed as sent to eBay. " + item.lastEbayError + ebayStatus + (ebayDetail ? " " + ebayDetail : "") + " Your card remains in the batch for retry after review.";
       return;
     }
     item.offerId = data.offerId;

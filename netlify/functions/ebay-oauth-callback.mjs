@@ -15,7 +15,7 @@ function validState(state) {
   const parts = state.split(".");
   if (parts.length !== 3) return false;
   const [issued, nonce, signature] = parts;
-  if (!/^\\d{13}$/.test(issued) || !/^[a-f0-9]{48}$/.test(nonce)) return false;
+  if (!/^\d{13}$/.test(issued) || !/^[a-f0-9]{48}$/.test(nonce)) return false;
   if (Date.now() - Number(issued) > 10 * 60 * 1000 || Number(issued) > Date.now() + 60_000) return false;
   const payload = issued + "." + nonce;
   const expected = crypto.createHmac("sha256", process.env.EBAY_CLIENT_SECRET).update(payload).digest("hex");

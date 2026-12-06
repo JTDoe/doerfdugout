@@ -447,6 +447,11 @@ async function loadBatchCard(id){
     if(photos.back){showStoredPhoto(photos.back,"backDrop","backPreview");$("backFileName").textContent="Saved: "+(photos.back.name||"back photo");}
   } catch(error) { $("statusLine").textContent="Card details loaded, but saved photos could not be read in this browser."; }
   syncPreview();
+  const savedCompsQuery=currentCompsQuery||[$("cardName").value,$("year").value,$("set").value,$("number").value,$("parallel").value].filter(Boolean).join(" ").trim();
+  if(savedCompsQuery.length>=4 && readCachedComps(currentCompsCacheKey(savedCompsQuery))){
+    $("findComps").dataset.forceRefresh="false";
+    $("findComps").click();
+  }
   $("statusLine").textContent="Editing saved card. Make changes, then click Update card in batch.";
   window.scrollTo({top:0,behavior:"smooth"});
 }

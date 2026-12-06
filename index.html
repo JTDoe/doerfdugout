@@ -536,6 +536,56 @@ function stopEditing(){
   $("cancelEdit").hidden=true;
 }
 $("cancelEdit").addEventListener("click",()=>{stopEditing();$("statusLine").textContent="Editing cancelled. Saved queue was not changed.";});
+async function stageBatchCardOnEbay(item) {
+  const accessCode = $("appAccessCode").value.trim();
+  if (!accessCode) {
+    $("statusLine").textContent = "Enter your workspace access code before sending a card to eBay.";
+    return;
+  }
+  if (item.offerId) {
+    $("statusLine").textContent = "This card already has eBay offer " + item.offerId + ". It was not submitted again.";
+    return;
+  }
+  item.status = "In progress";
+  persistBatch();
+  renderBatch();
+  $("statusLine").textContent = "Creating an unpublished eBay offer for " + (item.title || item.name) + "…";
+  try {
+    const response = await fetch("/.netlify/functions/ebay-stage-card", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessCode, card: item })
+    });
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if (!response.ok || !data.ok) {
+      item.status = "Needs review";
+      item.lastEbayError = data.error || data.errors?.[0]?.message || "eBay offer staging failed (HTTP " + response.status + ").";
+      persistBatch();
+      renderBatch();
+      $("statusLine").textContent = "Not confirmed as sent to eBay. " + item.lastEbayError + " Your card remains in the batch for retry after review.";
+      return;
+    }
+    item.offerId = data.offerId;
+    item.ebaySku = data.sku;
+    item.ebayStatus = data.status;
+    item.ebayCreatedAt = data.createdAt;
+    item.ebayImageCount = data.imageCount;
+    item.status = data.published ? "Needs review" : "Ready for eBay";
+    item.lastEbayError = "";
+    persistBatch();
+    renderBatch();
+    $("statusLine").textContent = (data.published ? "WARNING: eBay reports published. " : "Successfully sent to eBay as an unpublished offer. ") +
+      "Offer ID " + data.offerId + " · Status " + data.status + " · " + new Date(data.createdAt).toLocaleString() +
+      (data.published ? ". Check Seller Hub immediately." : ". Nothing was published by DoerfDugout.");
+  } catch (error) {
+    item.status = "Needs review";
+    item.lastEbayError = error.message || "Network error while staging the offer.";
+    persistBatch();
+    renderBatch();
+    $("statusLine").textContent = "We could not confirm the eBay result. " + item.lastEbayError + " Check eBay before retrying to avoid a duplicate offer.";
+  }
+}
 function renderBatch(){
   $("batchCount").textContent = batch.length + (batch.length === 1 ? " card queued" : " cards queued");
   $("batchEmpty").hidden = batch.length > 0;
@@ -555,7 +605,14 @@ function renderBatch(){
     status.value=item.status;
     status.addEventListener("change",()=>{item.status=status.value;persistBatch();$("statusLine").textContent="Status updated to "+item.status+". Saved in this browser only; nothing was sent to eBay.";});
     const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.addEventListener("click",async()=>{const removed=batch.splice(index,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch(error){}renderBatch();});
-    controls.append(status,remove);
+    const stage = document.createElement("button");
+    stage.className = "tiny-button";
+    stage.type = "button";
+    stage.textContent = item.offerId ? "eBay offer " + item.ebayStatus : "Create eBay draft";
+    stage.disabled = Boolean(item.offerId);
+    stage.title = item.offerId ? "Offer ID " + item.offerId : "Create and verify a separate unpublished eBay offer";
+    stage.addEventListener("click",()=>stageBatchCardOnEbay(item));
+    controls.append(status,stage,remove);
     row.append(info,controls); $("batchList").append(row);
   });
 }

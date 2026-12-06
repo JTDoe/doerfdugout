@@ -2,25 +2,126 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#111827"><title>DoerfDugout Listing Assistant</title>
+<meta name="theme-color" content="#0b1020">
+<title>DoerfDugout — Listing Workspace</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#f8fafc}*{box-sizing:border-box}
-body{margin:0;min-height:100vh}main{width:min(960px,calc(100% - 32px));margin:56px auto}
-.eyebrow{color:#93c5fd;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
-h1{font-size:clamp(2rem,5vw,3.4rem);margin:12px 0}p{color:#cbd5e1;line-height:1.6}
-.panel{margin-top:28px;padding:24px;border:1px solid #334155;border-radius:16px;background:#111827}
-.status{display:inline-flex;gap:8px;align-items:center;padding:7px 11px;border-radius:999px;background:#1e293b;color:#bfdbfe;font-size:.85rem}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:22px}
-.step{padding:16px;border-radius:12px;background:#1e293b}.step strong{display:block;margin-bottom:6px}
-.step span{color:#cbd5e1;font-size:.92rem;line-height:1.5}.note{margin-top:24px;font-size:.9rem;color:#94a3b8}
-</style></head>
-<body><main><div class="eyebrow">DoerfDugout</div><h1>Listing Assistant</h1>
-<p>Prepare accurate baseball-card listings in batches, with card verification and sold-comparable research before anything is exported to eBay.</p>
-<section class="panel"><span class="status">● eBay connection setup</span><p><a href="/.netlify/functions/ebay-oauth-start" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:700">Connect eBay seller account</a></p><p class="note">Use this button only after the eBay Accepted URL and Netlify OAuth environment variables have been configured.</p>
-<div class="steps">
-<div class="step"><strong>1. Add card photos</strong><span>Front and back images, grouped into a batch.</span></div>
-<div class="step"><strong>2. Verify each card</strong><span>Confirm player, set, card number, parallel and serial numbering.</span></div>
-<div class="step"><strong>3. Research sold comps</strong><span>Separate exact sold matches from active listings and flag weak evidence.</span></div>
-<div class="step"><strong>4. Prepare eBay drafts</strong><span>Build titles, descriptions, item specifics and a validated export file.</span></div>
-</div><p class="note">No listings are published automatically. You review every card and approve every export.</p>
-</section></main></body></html>
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1020;color:#f8fafc}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#16213a 0,transparent 38%),#0b1020}
+button,input,textarea,select{font:inherit}button{cursor:pointer}
+header{height:72px;border-bottom:1px solid #25334b;background:#0b1020dd;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1440px)/2));position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.01em}.mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#2563eb,#1e40af);display:grid;place-items:center;font-size:19px}.brand small{display:block;color:#94a3b8;font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.header-right{display:flex;align-items:center;gap:12px}.connection{font-size:12px;color:#86efac;background:#123225;border:1px solid #22543d;padding:8px 11px;border-radius:30px}.avatar{width:34px;height:34px;border-radius:50%;background:#334155;display:grid;place-items:center;font-weight:700}
+main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:24px}.eyebrow{color:#93c5fd;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}.intro h1{font-size:clamp(27px,4vw,38px);margin:7px 0 5px;letter-spacing:-.035em}.intro p{color:#9fb0c8;margin:0;font-size:14px}.pill{border:1px solid #334155;color:#cbd5e1;background:#111c30;padding:9px 12px;border-radius:10px;font-size:12px;white-space:nowrap}
+.workspace{display:grid;grid-template-columns:minmax(280px,.88fr) minmax(360px,1.12fr);gap:18px;align-items:start}.panel{border:1px solid #293951;background:linear-gradient(180deg,#121d30,#101827);border-radius:17px;overflow:hidden;box-shadow:0 12px 35px #0002}.panel-head{padding:17px 19px;border-bottom:1px solid #26354b;display:flex;align-items:center;justify-content:space-between}.panel-head h2{font-size:15px;margin:0}.muted{color:#8fa1ba;font-size:12px}.panel-body{padding:18px}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.drop{min-height:190px;border:1px dashed #49617f;background:#0c1627;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;position:relative;overflow:hidden;transition:.15s}.drop:hover{border-color:#60a5fa;background:#101f35}.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}.drop .plus{font-size:28px;color:#93c5fd;margin-bottom:8px}.drop strong{font-size:13px}.drop span{font-size:11px;color:#8294ad;margin-top:5px}.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#080e18;display:none}.drop.has-image img{display:block}.drop.has-image .upload-copy{display:none}.upload-note{font-size:11px;color:#8192a9;line-height:1.5;margin:12px 1px 0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:11px;color:#a9b8cc;font-weight:700}.field input,.field textarea,.field select{width:100%;background:#0b1423;border:1px solid #30435e;color:#f8fafc;border-radius:9px;padding:10px 11px;outline:none}.field input:focus,.field textarea:focus{border-color:#60a5fa;box-shadow:0 0 0 3px #2563eb22}.field textarea{resize:vertical;min-height:88px;line-height:1.5}.field input::placeholder,.field textarea::placeholder{color:#60728c}
+.chat{display:flex;flex-direction:column;min-height:380px}.chat-log{padding:16px;display:flex;flex-direction:column;gap:12px;min-height:205px;max-height:320px;overflow:auto}.bubble{max-width:90%;border-radius:13px;padding:11px 13px;font-size:13px;line-height:1.5}.bubble.assistant{align-self:flex-start;background:#1a2a43;color:#dbeafe;border:1px solid #2c4566}.bubble.user{align-self:flex-end;background:#1d4ed8;color:white}.bubble small{display:block;font-size:10px;opacity:.68;margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.chat-compose{border-top:1px solid #26354b;padding:13px;display:flex;gap:9px;align-items:flex-end}.chat-compose textarea{flex:1;min-height:44px;max-height:110px;resize:vertical;background:#0b1423;border:1px solid #30435e;color:white;border-radius:10px;padding:11px;outline:none}.send{background:#2563eb;color:white;border:0;border-radius:10px;padding:12px 16px;font-weight:700}.send:hover,.primary:hover{background:#1d4ed8}.chat-foot{padding:0 15px 13px;color:#7f90a8;font-size:10px}
+.preview{margin-top:18px}.preview-grid{display:grid;grid-template-columns:1fr auto;gap:15px;align-items:center}.preview-title{font-weight:700;font-size:15px;line-height:1.4}.preview-desc{font-size:12px;color:#94a3b8;line-height:1.5;margin-top:6px}.price{font-size:22px;font-weight:800;color:#86efac;white-space:nowrap}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.primary,.secondary{border-radius:10px;padding:11px 15px;font-weight:700;font-size:12px}.primary{background:#2563eb;color:white;border:0}.secondary{background:#111c30;color:#dbeafe;border:1px solid #3a4d68}.statusline{font-size:11px;color:#9aabc1;margin-top:11px;line-height:1.5}.notice{border:1px solid #594a25;background:#282313;color:#f4d58d;padding:11px 13px;border-radius:10px;font-size:11px;line-height:1.5;margin-top:14px}
+@media(max-width:900px){.workspace{grid-template-columns:1fr}.chat{min-height:320px}.intro{align-items:flex-start;flex-direction:column}}
+@media(max-width:520px){header{padding:0 14px}.connection{display:none}main{padding:24px 13px}.panel-body{padding:13px}.upload-grid{gap:8px}.drop{min-height:145px}.fields{gap:9px}.field input,.field textarea{padding:9px}.preview-grid{grid-template-columns:1fr}.price{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
+  <div class="header-right"><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+</header>
+<main>
+  <div class="intro">
+    <div><div class="eyebrow">Listing studio · 01</div><h1>Build your next listing</h1><p>Upload the card, work through the details, and review everything before it becomes an eBay draft.</p></div>
+    <div class="pill">Private seller workspace · Drafts only</div>
+  </div>
+  <div class="workspace">
+    <section class="panel">
+      <div class="panel-head"><h2>1. Card photos & details</h2><span class="muted">Front + back</span></div>
+      <div class="panel-body">
+        <div class="upload-grid">
+          <label class="drop" id="frontDrop"><input id="frontFile" type="file" accept="image/*"><img id="frontPreview" alt="Front of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Upload front</strong><span>Click to choose image</span></div></label>
+          <label class="drop" id="backDrop"><input id="backFile" type="file" accept="image/*"><img id="backPreview" alt="Back of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Upload back</strong><span>Click to choose image</span></div></label>
+        </div>
+        <div class="upload-note">Photos preview locally in this browser for now. The next backend step will securely upload them and attach them to your eBay inventory record—no Imgur copy/paste workflow.</div>
+        <div class="fields">
+          <div class="field full"><label for="cardName">Player / card name</label><input id="cardName" value="Kazuma Okamoto"></div>
+          <div class="field"><label for="year">Year</label><input id="year" value="2026"></div>
+          <div class="field"><label for="set">Set / insert</label><input id="set" value="Topps Black Gold"></div>
+          <div class="field"><label for="number">Card number</label><input id="number" value="BG-4"></div>
+          <div class="field"><label for="team">Team</label><input id="team" value="Toronto Blue Jays"></div>
+          <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
+          <div class="field"><label for="condition">Condition</label><select id="condition"><option>Near Mint or Better</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Fair</option><option>Poor</option><option>Needs review</option></select></div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div class="panel chat">
+        <div class="panel-head"><h2>2. Talk through the listing</h2><span class="muted">AI listing chat</span></div>
+        <div class="chat-log" id="chatLog" aria-live="polite">
+          <div class="bubble assistant"><small>DoerfDugout assistant</small>Let's work through this card together. Tell me what you want to verify or change—title, condition, pricing, description, or listing format. I'll keep your suggestions with this listing.</div>
+          <div class="bubble user"><small>You · example</small>Keep it as a 7-day auction starting at $1.49.</div>
+        </div>
+        <form class="chat-compose" id="chatForm"><textarea id="chatInput" placeholder="Suggest a change or ask a question…" aria-label="Message about this listing"></textarea><button class="send" type="submit">Add</button></form>
+        <div class="chat-foot">Conversation notes are captured in this prototype. Live AI replies and listing-aware edits are the next integration step.</div>
+      </div>
+      <div class="panel preview">
+        <div class="panel-head"><h2>3. Listing preview</h2><span class="muted">Editable fields</span></div>
+        <div class="panel-body">
+          <div class="field"><label for="title">eBay title</label><input id="title" maxlength="80" value="2026 Topps Black Gold Kazuma Okamoto #BG-4 Blue Jays RC"></div>
+          <div class="preview-grid" style="margin-top:14px"><div><div class="preview-title" id="previewTitle">2026 Topps Black Gold Kazuma Okamoto #BG-4 Blue Jays RC</div><div class="preview-desc" id="previewDescription">2026 Topps Black Gold Kazuma Okamoto insert, card #BG-4. Toronto Blue Jays. Please review photos for card condition and details. Card pictured is the exact card you will receive.</div></div><div class="price" id="previewPrice">$1.49</div></div>
+          <div class="fields">
+            <div class="field"><label for="format">Format</label><select id="format"><option value="AUCTION">Auction</option><option value="FIXED_PRICE">Buy It Now</option></select></div>
+            <div class="field"><label for="startingPrice">Starting bid / price (USD)</label><input id="startingPrice" type="number" min="0.99" step="0.01" value="1.49"></div>
+            <div class="field"><label for="duration">Auction duration</label><select id="duration"><option value="DAYS_7">7 days</option><option value="DAYS_3">3 days</option><option value="DAYS_5">5 days</option><option value="DAYS_10">10 days</option></select></div>
+            <div class="field"><label for="weight">Package weight</label><input id="weight" value="3 oz"></div>
+            <div class="field full"><label for="description">Description</label><textarea id="description">2026 Topps Black Gold Kazuma Okamoto insert, card #BG-4. Toronto Blue Jays. Please review photos for card condition and details. Card pictured is the exact card you will receive.</textarea></div>
+          </div>
+          <div class="actions"><button class="primary" id="saveDraft" type="button">Save as eBay Draft</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
+          <div class="statusline" id="statusLine">No changes have been sent to eBay. This workspace preview is not yet connected to the draft-creation action.</div>
+          <div class="notice">Safety check: this screen does not publish listings. The verified Okamoto test offer remains UNPUBLISHED in your eBay account.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function previewFile(inputId, dropId, previewId){
+  $(inputId).addEventListener("change", event => {
+    const file = event.target.files && event.target.files[0];
+    if(!file) return;
+    if(!file.type.startsWith("image/")) { $("statusLine").textContent = "Please choose an image file."; return; }
+    const reader = new FileReader();
+    reader.onload = () => { $(previewId).src = reader.result; $(dropId).classList.add("has-image"); $("statusLine").textContent = file.name + " selected for local preview. Secure upload is the next backend step."; };
+    reader.readAsDataURL(file);
+  });
+}
+previewFile("frontFile","frontDrop","frontPreview");
+previewFile("backFile","backDrop","backPreview");
+function syncPreview(){
+  $("previewTitle").textContent = $("title").value;
+  $("previewDescription").textContent = $("description").value;
+  $("previewPrice").textContent = "$" + (Number($("startingPrice").value || 0).toFixed(2));
+}
+["title","description","startingPrice"].forEach(id => $(id).addEventListener("input",syncPreview));
+$("chatForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const value = $("chatInput").value.trim();
+  if(!value) return;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble user";
+  const label = document.createElement("small"); label.textContent = "Your suggestion";
+  const text = document.createElement("div"); text.textContent = value;
+  bubble.append(label,text); $("chatLog").appendChild(bubble); $("chatInput").value = "";
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  $("statusLine").textContent = "Suggestion added to this session. Live AI conversation will be connected in the next phase.";
+});
+$("saveNotes").addEventListener("click",()=>{
+  const notes = Array.from($("chatLog").querySelectorAll(".bubble.user")).map(x=>x.innerText).join("\n\n");
+  const blob = new Blob([notes],{type:"text/plain"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "doerfdugout-listing-notes.txt"; a.click(); URL.revokeObjectURL(a.href);
+  $("statusLine").textContent = "Conversation notes downloaded. Nothing was sent to eBay.";
+});
+$("saveDraft").addEventListener("click",()=>{
+  $("statusLine").textContent = "Draft creation is not connected to this screen yet. Your existing verified test offer remains unpublished; no changes were sent to eBay.";
+});
+syncPreview();
+</script>
+</body></html>

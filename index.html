@@ -218,12 +218,26 @@ const cardFieldIds = ["cardName","year","set","number","team","parallel","condit
 async function loadBatchCard(id){
   const item=batch.find(card=>card.id===id);
   if(!item) return;
+  // Clear the previous card's photo UI before loading this card's own files.
+  selectedPhotos={front:null,back:null};
+  ["front","back"].forEach(side=>{
+    const input=$(side+"File");
+    input.value="";
+    $(side+"Preview").removeAttribute("src");
+    $(side+"Drop").classList.remove("has-image");
+    $(side+"FileName").textContent="No "+side+" photo selected";
+  });
   editingCardId=id;
   const values={cardName:item.name,year:item.year,set:item.set,number:item.number,team:item.team,parallel:item.parallel,condition:item.condition,title:item.title,description:item.description,format:item.format,startingPrice:item.price,duration:item.duration,weight:item.weight};
   cardFieldIds.forEach(field=>{if(values[field]!==undefined && values[field]!==null) $(field).value=values[field];});
   $("addToBatch").textContent="Update card in batch";
   $("cancelEdit").hidden=false;
-  try { const photos=await loadCardPhotos(id); showStoredPhoto(photos.front,"frontDrop","frontPreview"); showStoredPhoto(photos.back,"backDrop","backPreview"); selectedPhotos={front:null,back:null}; } catch(error) { $("statusLine").textContent="Card details loaded, but saved photos could not be read in this browser."; }
+  try {
+    const photos=await loadCardPhotos(id);
+    if(editingCardId!==id) return;
+    if(photos.front){showStoredPhoto(photos.front,"frontDrop","frontPreview");$("frontFileName").textContent="Saved: "+(photos.front.name||"front photo");}
+    if(photos.back){showStoredPhoto(photos.back,"backDrop","backPreview");$("backFileName").textContent="Saved: "+(photos.back.name||"back photo");}
+  } catch(error) { $("statusLine").textContent="Card details loaded, but saved photos could not be read in this browser."; }
   syncPreview();
   $("statusLine").textContent="Editing saved card. Make changes, then click Update card in batch.";
   window.scrollTo({top:0,behavior:"smooth"});

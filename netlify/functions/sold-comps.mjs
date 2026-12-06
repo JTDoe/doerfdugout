@@ -16,9 +16,9 @@ function variantMarker(title, setName) {
   if(namedMarker)return namedMarker;
   // Any serial-number notation is treated as a distinct numbered parallel
   // unless the card itself has a matching parallel specified.
-  const serialMatch=String(title||"").match(/(?:\\/\\s*\\d{1,4}\\b|\\b\\d{1,4}\\s*\\/\\s*\\d{1,4}\\b)/);
-  if(serialMatch)return "numbered parallel ("+serialMatch[0].replace(/\\s+/g,"")+" )";
-  if(/\\bcolor match\\b/i.test(title))return "color match parallel";
+  const serialMatch=String(title||"").match(/(?:\/\s*\d{1,4}\b|\b\d{1,4}\s*\/\s*\d{1,4}\b)/);
+  if(serialMatch)return "numbered parallel ("+serialMatch[0].replace(/\s+/g,"")+" )";
+  if(/\bcolor match\b/i.test(title))return "color match parallel";
   return "";
 }
 function classify(results, card) {

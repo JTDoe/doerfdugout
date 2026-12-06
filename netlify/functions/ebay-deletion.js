@@ -1,6 +1,6 @@
-const crypto = require("node:crypto");
+import crypto from "node:crypto";
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const method = (event.httpMethod || "").toUpperCase();
 
   if (method === "GET") {
@@ -28,8 +28,8 @@ exports.handler = async (event) => {
 
   if (method === "POST") {
     // Do not retain notification payloads or buyer information.
-    // Signature verification and account-specific deletion handling will be
-    // added before enabling persistent eBay account data in this application.
+    // Signature verification and account-specific deletion handling must be
+    // implemented before treating this endpoint as production-ready.
     return { statusCode: 204, body: "" };
   }
 

@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import https from "node:https";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const sku = "DD-OKAMOTO-BG4-TEST";
@@ -7,6 +8,37 @@ const imageUrls = [
   "https://i.imgur.com/yA9t6nM.jpg",
   "https://i.imgur.com/a0lh5D8.jpg"
 ];
+
+
+function rawHttpsJson(urlString, method, headers, body) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(urlString);
+    const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
+    const req = https.request({
+      protocol: url.protocol,
+      hostname: url.hostname,
+      port: url.port || 443,
+      path: url.pathname + url.search,
+      method,
+      headers: {
+        ...headers,
+        ...(payload ? { "Content-Length": String(payload.length) } : {})
+      }
+    }, (res) => {
+      let raw = "";
+      res.setEncoding("utf8");
+      res.on("data", chunk => raw += chunk);
+      res.on("end", () => {
+        let data = {};
+        try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw: raw.slice(0, 500) }; }
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, data, responseHeaders: res.headers });
+      });
+    });
+    req.on("error", reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
 
 async function readJson(response) {
   const raw = await response.text();
@@ -63,12 +95,18 @@ export default async (request) => {
         }
       }
     };
-    const itemResponse = await fetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), {
-      method: "PUT",
-      headers: { ...auth, "Content-Type": "application/json" },
-      body: JSON.stringify(item)
-    });
-    const itemData = await readJson(itemResponse);
+    const itemResponse = await rawHttpsJson(
+      "https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku),
+      "PUT",
+      {
+        ...auth,
+        "Content-Type": "application/json",
+        "Accept-Language": "en-US",
+        "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"
+      },
+      item
+    );
+    const itemData = itemResponse.data;
     if (!itemResponse.ok && itemResponse.status !== 204) return new Response(JSON.stringify({ ok: false, stage: "inventory_item", status: itemResponse.status, errors: itemData.errors || itemData }), { status: 502, headers });
 
     const offer = {

@@ -49,7 +49,7 @@ export default async (request, context) => {
       refresh_token: data.refresh_token,
       refresh_token_expires_in: data.refresh_token_expires_in,
       saved_at: new Date().toISOString(),
-      scopes: process.env.EBAY_SCOPES || "",
+      scopes: "https://api.ebay.com/oauth/api_scope/sell.inventory https://api.ebay.com/oauth/api_scope/sell.account",
     }));
     return page("eBay connected successfully", "Your eBay authorization was exchanged and the refresh token was saved securely in Netlify Blobs. The token was not displayed in this page.", true);
   } catch (error) {

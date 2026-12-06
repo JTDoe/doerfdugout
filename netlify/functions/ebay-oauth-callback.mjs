@@ -3,11 +3,7 @@ import { getStore } from "@netlify/blobs";
 
 function page(title, message, ok = false) {
   const color = ok ? "#86efac" : "#fca5a5";
-  return {
-    statusCode: ok ? 200 : 400,
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
-    body: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head><body style="background:#0b1020;color:#f8fafc;font:16px system-ui;padding:40px"><main style="max-width:640px;margin:auto"><h1>${title}</h1><p style="color:${color};line-height:1.6">${message}</p><p>You can close this tab and return to DoerfDugout.</p></main></body></html>`,
-  };
+  return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head><body style="background:#0b1020;color:#f8fafc;font:16px system-ui;padding:40px"><main style="max-width:640px;margin:auto"><h1>${title}</h1><p style="color:${color};line-height:1.6">${message}</p><p>You can close this tab and return to DoerfDugout.</p></main></body></html>`, { status: ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
 function validState(state) {
@@ -24,11 +20,11 @@ function validState(state) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-export const handler = async (event) => {
-  const params = event.queryStringParameters || {};
-  if (params.error) return page("eBay connection not completed", "eBay did not grant access. Return to DoerfDugout and try again.");
-  const code = params.code;
-  if (!code || !validState(params.state)) return page("Connection could not be verified", "The authorization response was missing a valid code or state. Start again from DoerfDugout.");
+export default async (request, context) => {
+  const params = new URL(request.url).searchParams;
+  if (params.has("error")) return page("eBay connection not completed", "eBay did not grant access. Return to DoerfDugout and try again.");
+  const code = params.get("code");
+  if (!code || !validState(params.get("state"))) return page("Connection could not be verified", "The authorization response was missing a valid code or state. Start again from DoerfDugout.");
   const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, EBAY_RUNAME } = process.env;
   if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET || !EBAY_RUNAME) return page("Server configuration incomplete", "One or more required eBay OAuth environment variables are missing.");
   let stage = "eBay token exchange";

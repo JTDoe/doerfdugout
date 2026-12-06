@@ -55,11 +55,9 @@ function makeAspects(card) {
 
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
-  if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "Workspace access is not configured." });
 
   try {
     const body = await request.json();
-    if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
 
     const card = {
       id: clean(body.card?.id, 100),

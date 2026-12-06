@@ -71,8 +71,17 @@ export default async (request) => {
     const normalized=rawResults.map(x=>({title:x.title||"",price:effectivePrice(x)||null,listedPrice:Number(x.sale_price)||null,bestOfferAccepted:x.details?.best_offer_accepted===true,shipping:Number(x.shipping_price)||0,currency:data.currency||"USD",soldAt:x.date_sold||null,condition:x.condition_raw||x.condition||"",format:x.buying_format||"",link:x.item_link||"",itemId:x.item_id||"",image:x.image_url||""}));
     const card={player:String(body.player||""),year:String(body.year||""),set:String(body.set||""),number:String(body.number||""),parallel:String(body.parallel||"")};
     const classified=classify(normalized,card);
-    const prices=classified.exact.map(x=>Number(x.price)).filter(x=>Number.isFinite(x)&&x>0);
-    return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:rawResults.length,exactMatchCount:classified.exact.length,relatedMatchCount:classified.related.length,excludedCount:classified.excluded.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length},results:classified.exact.slice(0,50),relatedResults:classified.related.slice(0,30),excludedResults:classified.excluded.slice(0,20)});
+    const sorted=classified.exact.filter(x=>Number.isFinite(Number(x.price))&&Number(x.price)>0).sort((a,b)=>Number(a.price)-Number(b.price));
+    const vals=sorted.map(x=>Number(x.price));
+    const quantile=(arr,q)=>{if(!arr.length)return null;const pos=(arr.length-1)*q,base=Math.floor(pos),rest=pos-base;return arr[base+1]!==undefined?arr[base]+rest*(arr[base+1]-arr[base]):arr[base];};
+    const q1=quantile(vals,.25),q3=quantile(vals,.75),iqr=q1===null||q3===null?null:q3-q1;
+    const upperFence=iqr===null?null:q3+1.5*iqr;
+    const lowerFence=iqr===null?null:Math.max(0,q1-1.5*iqr);
+    const outliers=sorted.length>=4?sorted.filter(x=>Number(x.price)>upperFence||Number(x.price)<lowerFence):[];
+    const outlierIds=new Set(outliers.map(x=>x.itemId||x.link||x.title));
+    const core=sorted.filter(x=>!outlierIds.has(x.itemId||x.link||x.title));
+    const prices=core.map(x=>Number(x.price));
+    return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:rawResults.length,exactMatchCount:classified.exact.length,relatedMatchCount:classified.related.length,excludedCount:classified.excluded.length,outlierCount:outliers.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length,method:outliers.length?"Tukey IQR outlier filter":"No statistical outliers identified",upperFence},results:core.slice(0,50),outlierResults:outliers.slice(0,30),relatedResults:classified.related.slice(0,30),excludedResults:classified.excluded.slice(0,20)});
   } catch(error) {
     console.error("DoerfDugout comps failed",String(error?.name||"Error"));
     return json(500,{ok:false,error:"Unexpected sold-comps error."});

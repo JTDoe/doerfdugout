@@ -94,13 +94,24 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
 const $ = id => document.getElementById(id);
 let selectedPhotos = {front:null,back:null};
 function previewFile(inputId, dropId, previewId){
-  $(inputId).addEventListener("change", event => {
+  const input=$(inputId);
+  input.addEventListener("change", event => {
     const file = event.target.files && event.target.files[0];
-    if(!file) return;
-    if(!file.type.startsWith("image/")) { $("statusLine").textContent = "Please choose an image file."; return; }
+    if(!file) { $("statusLine").textContent="No photo was selected."; return; }
+    if(!file.type || !file.type.startsWith("image/")) {
+      $("statusLine").textContent = "That file was selected, but its format ("+(file.type || "unrecognized")+") is not being recognized as an image.";
+      return;
+    }
     selectedPhotos[inputId === "frontFile" ? "front" : "back"] = file;
+    $("statusLine").textContent = "Loading photo: "+file.name+" ("+Math.round(file.size/1024)+" KB)…";
     const reader = new FileReader();
-    reader.onload = () => { $(previewId).src = reader.result; $(dropId).classList.add("has-image"); $("statusLine").textContent = file.name + " selected for local preview. Secure upload is the next backend step."; };
+    reader.onload = () => {
+      const preview=$(previewId);
+      preview.onload=()=>{$(dropId).classList.add("has-image");$("statusLine").textContent=file.name+" loaded. It will be saved with the card when you add or update it.";};
+      preview.onerror=()=>{$("statusLine").textContent="The file was selected, but this browser could not display it. Try a JPG or PNG copy.";};
+      preview.src = reader.result;
+    };
+    reader.onerror = () => {$("statusLine").textContent="The browser could not read that photo. Try another image file.";};
     reader.readAsDataURL(file);
   });
 }

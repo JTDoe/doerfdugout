@@ -13,10 +13,10 @@ function variantMarker(title, setName) {
   const t=norm(title), set=norm(setName);
   const markers=["pink foil","pink refractor","pink parallel","pink","blue refractor","blue foil","orange refractor","orange foil","orange parallel","orange","gold refractor","gold foil","black refractor","red refractor","green refractor","sepia","negative","mojo","prism","refractor","image variation","variation","atomic","speckle","shimmer","sonar","raywave","wave refractor","xfractor"];
   const namedMarker=markers.find(marker => t.includes(marker));
-  if(namedMarker)return namedMarker;
+  if(namedMarker)return namedMarker==="pink"?"pink short-print parallel":namedMarker;
   // Any serial-number notation is treated as a distinct numbered parallel
   // unless the card itself has a matching parallel specified.
-  const serialMatch=String(title||"").match(/(?:\/\s*\d{1,3}\b|\b\d{1,3}\s*\/\s*\d{1,3}\b)/);
+  const serialMatch=String(title||"").match(/(?:\/\s*\d{1,4}\b|\b\d{1,4}\s*\/\s*\d{1,4}\b)/);
   if(serialMatch)return "numbered parallel ("+serialMatch[0].replace(/\s+/g,"")+" )";
   if(/\bcolor match\b/i.test(title))return "color match parallel";
   return "";

@@ -82,7 +82,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
             <div class="field"><label for="weight">Package weight</label><input id="weight" value="3 oz"></div>
             <div class="field full"><label for="description">Description</label><textarea id="description" placeholder="Listing description will be prepared here"></textarea></div>
           </div>
-          <div class="actions"><button class="primary" id="addToBatch" type="button">Add card to batch</button><button class="secondary" id="saveDraft" type="button" disabled title="eBay submission is not connected yet">Save as eBay Draft</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
+          <div class="actions"><button class="primary" id="addToBatch" type="button">Add card to batch</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
           <div class="notice">Safety check: this workspace is a prototype. It does not create or publish eBay listings yet. Your verified test offer remains unpublished.</div>
         </div>
@@ -171,9 +171,6 @@ $("addToBatch").addEventListener("click",()=>{
 });
 $("clearBatch").addEventListener("click",()=>{batch=[];persistBatch();renderBatch();$("statusLine").textContent="Browser queue cleared. Nothing was sent to eBay.";});
 renderBatch();
-$("saveDraft").addEventListener("click",()=>{
-  $("statusLine").textContent = "Draft creation is not connected to this screen yet. Your existing verified test offer remains unpublished; no changes were sent to eBay.";
-});
 syncPreview();
 </script>
 </body></html>

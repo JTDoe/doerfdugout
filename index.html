@@ -37,7 +37,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
     <div class="panel-body">
       <div class="batch-empty" id="batchEmpty">Your cards will appear here as you add them. Each card stays a separate eBay listing.</div>
       <div class="batch-list" id="batchList" hidden></div>
-      <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear session queue</button><span class="muted">Session preview only — not saved or sent to eBay yet.</span></div>
+      <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear session queue</button><span class="muted">Saved in this browser · not sent to eBay</span></div>
     </div>
   </section>
   <div class="workspace">
@@ -128,7 +128,23 @@ $("saveNotes").addEventListener("click",()=>{
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "doerfdugout-listing-notes.txt"; a.click(); URL.revokeObjectURL(a.href);
   $("statusLine").textContent = "Conversation notes downloaded. Nothing was sent to eBay.";
 });
-const batch = [];
+const BATCH_STORAGE_KEY = "doerfdugout_batch_v1";
+let batch = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(BATCH_STORAGE_KEY) || "[]");
+  if(Array.isArray(saved)) batch = saved.filter(item => item && typeof item === "object");
+} catch(error) {
+  batch = [];
+}
+function persistBatch(){
+  try {
+    localStorage.setItem(BATCH_STORAGE_KEY, JSON.stringify(batch));
+    return true;
+  } catch(error) {
+    $("statusLine").textContent = "Could not save the queue in this browser. Check available site storage.";
+    return false;
+  }
+}
 function renderBatch(){
   $("batchCount").textContent = batch.length + (batch.length === 1 ? " card queued" : " cards queued");
   $("batchEmpty").hidden = batch.length > 0;
@@ -138,9 +154,9 @@ function renderBatch(){
     const row=document.createElement("div"); row.className="batch-row";
     const info=document.createElement("div");
     const name=document.createElement("div"); name.className="batch-name"; name.textContent=item.title || item.name || "Untitled card";
-    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Workspace only · "+item.format+" · $"+item.price;
+    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price+" · "+(item.status || "Queued");
     info.append(name,meta);
-    const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.addEventListener("click",()=>{batch.splice(index,1);renderBatch();});
+    const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.addEventListener("click",()=>{batch.splice(index,1);persistBatch();renderBatch();});
     row.append(info,remove); $("batchList").append(row);
   });
 }
@@ -148,11 +164,13 @@ $("addToBatch").addEventListener("click",()=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}
-  batch.push({name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value});
+  batch.push({id:"DD-"+Date.now()+"-"+Math.floor(Math.random()*10000),name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,status:"Queued"});
+  const saved = persistBatch();
   renderBatch();
-  $("statusLine").textContent="Added to this browser session's batch queue. Nothing has been sent to eBay.";
+  $("statusLine").textContent=saved ? "Card added and saved in this browser. Nothing has been sent to eBay." : "Card added for this session, but browser storage could not save it.";
 });
-$("clearBatch").addEventListener("click",()=>{batch.length=0;renderBatch();$("statusLine").textContent="Session batch queue cleared. Nothing was sent to eBay.";});
+$("clearBatch").addEventListener("click",()=>{batch=[];persistBatch();renderBatch();$("statusLine").textContent="Browser queue cleared. Nothing was sent to eBay.";});
+renderBatch();
 $("saveDraft").addEventListener("click",()=>{
   $("statusLine").textContent = "Draft creation is not connected to this screen yet. Your existing verified test offer remains unpublished; no changes were sent to eBay.";
 });

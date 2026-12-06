@@ -158,8 +158,27 @@ let currentConditionNotes = "";
 function fileToDataUrl(file){
   return new Promise((resolve,reject)=>{
     const reader=new FileReader();
-    reader.onload=()=>resolve(reader.result);
-    reader.onerror=()=>reject(new Error("Could not read the selected photo."));
+    reader.onerror=()=>reject(new Error("Safari could not read the selected photo. Try saving it as a JPG and selecting it again."));
+    reader.onload=()=>{
+      const image=new Image();
+      image.onerror=()=>reject(new Error("The selected photo could not be decoded. Please use a JPG or PNG."));
+      image.onload=()=>{
+        try{
+          const maxEdge=1600;
+          const scale=Math.min(1,maxEdge/Math.max(image.naturalWidth,image.naturalHeight));
+          const canvas=document.createElement("canvas");
+          canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+          canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+          const context=canvas.getContext("2d");
+          if(!context)throw new Error("Photo compression is unavailable in this browser.");
+          context.drawImage(image,0,0,canvas.width,canvas.height);
+          const compressed=canvas.toDataURL("image/jpeg",0.78);
+          if(!compressed||compressed.length<100)throw new Error("Safari could not prepare this photo for upload.");
+          resolve(compressed);
+        }catch(error){reject(error);}
+      };
+      image.src=reader.result;
+    };
     reader.readAsDataURL(file);
   });
 }
@@ -172,7 +191,7 @@ $("analyzeCard").addEventListener("click",async()=>{
   const accessCode=$("appAccessCode").value.trim();
   if(!accessCode){$("aiImportStatus").textContent="Enter your workspace access code first.";return;}
   const button=$("analyzeCard");button.disabled=true;button.textContent="Analyzing photos…";
-  $("aiImportStatus").textContent="Reading card photos and checking the printed details. This can take a little time.";
+  $("aiImportStatus").textContent="Preparing smaller, secure photo copies for analysis, then checking the printed details.";
   try{
     const photos=await getCurrentCardPhotos();
     if(!photos.front&&!photos.back)throw new Error("Choose at least one card photo first.");

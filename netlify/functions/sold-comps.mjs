@@ -1,6 +1,42 @@
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 function json(status, body) { return new Response(JSON.stringify(body), { status, headers }); }
 function median(values) { const a=[...values].sort((x,y)=>x-y); if(!a.length)return null; const m=Math.floor(a.length/2); return a.length%2?a[m]:(a[m-1]+a[m])/2; }
+function norm(value) { return String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," "); }
+function hasPhrase(title, phrase) {
+  const t=norm(title), p=norm(phrase);
+  if(!p)return true;
+  if(t.includes(p))return true;
+  const compactT=t.replace(/ /g,""), compactP=p.replace(/ /g,"");
+  return compactP.length>=3 && compactT.includes(compactP);
+}
+function variantMarker(title, setName) {
+  const t=norm(title), set=norm(setName);
+  const markers=["pink foil","pink refractor","blue refractor","blue foil","orange refractor","orange foil","gold refractor","gold foil","black refractor","red refractor","green refractor","sepia","negative","mojo","prism","refractor","image variation","variation","atomic","speckle","shimmer","sonar","raywave","wave refractor","xfractor"];
+  return markers.find(marker => {
+    if(!t.includes(marker))return false;
+    // "Black Gold" is the set name, not evidence of a gold parallel.
+    if(marker==="gold foil"||marker==="gold refractor")return true;
+    return true;
+  })||"";
+}
+function classify(results, card) {
+  const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();
+  const exact=[], related=[], rejected=[];
+  for(const item of results){
+    const title=item.title||"";
+    const playerOk=player && hasPhrase(title,player);
+    const yearOk=year && hasPhrase(title,year);
+    const setOk=setName && hasPhrase(title,setName);
+    const numberOk=number && hasPhrase(title,number);
+    const marker=variantMarker(title,setName);
+    const parallelOk=parallel ? hasPhrase(title,parallel) : !marker;
+    const matched=[playerOk,yearOk,setOk,numberOk].filter(Boolean).length;
+    if(playerOk&&yearOk&&setOk&&numberOk&&parallelOk) exact.push(item);
+    else if(matched>=2 || (playerOk&&numberOk)) related.push({...item,matchNotes:[!playerOk?"Player not confirmed":"",!yearOk?"Year not confirmed":"",!setOk?"Set not confirmed":"",!numberOk?"Card number not confirmed":"",parallel&&!parallelOk?"Parallel not confirmed":(!parallel&&marker?"Possible parallel/variation: "+marker:"")].filter(Boolean)});
+    else rejected.push(item);
+  }
+  return {exact,related,rejected};
+}
 
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok:false, error:"Method not allowed" });
@@ -27,10 +63,13 @@ export default async (request) => {
       console.error("Trawl sold comps failed",response.status);
       return json(response.status===429?429:502,{ok:false,error:response.status===429?"The free sold-comps allowance or request rate has been reached.":"Sold comps provider returned an error. Try again later."});
     }
-    const results=Array.isArray(data.results)?data.results:[];
+    const rawResults=Array.isArray(data.results)?data.results:[];
     const effectivePrice = x => x.details?.best_offer_accepted === true && Number(x.details?.sale_price) > 0 ? Number(x.details.sale_price) : Number(x.sale_price);
-    const prices=results.map(effectivePrice).filter(x=>Number.isFinite(x)&&x>0);
-    return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:results.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length},results:results.slice(0,50).map(x=>({title:x.title||"",price:effectivePrice(x)||null,listedPrice:Number(x.sale_price)||null,bestOfferAccepted:x.details?.best_offer_accepted===true,shipping:Number(x.shipping_price)||0,currency:data.currency||"USD",soldAt:x.date_sold||null,condition:x.condition_raw||x.condition||"",format:x.buying_format||"",link:x.item_link||"",itemId:x.item_id||"",image:x.image_url||""}))});
+    const normalized=rawResults.map(x=>({title:x.title||"",price:effectivePrice(x)||null,listedPrice:Number(x.sale_price)||null,bestOfferAccepted:x.details?.best_offer_accepted===true,shipping:Number(x.shipping_price)||0,currency:data.currency||"USD",soldAt:x.date_sold||null,condition:x.condition_raw||x.condition||"",format:x.buying_format||"",link:x.item_link||"",itemId:x.item_id||"",image:x.image_url||""}));
+    const card={player:String(body.player||""),year:String(body.year||""),set:String(body.set||""),number:String(body.number||""),parallel:String(body.parallel||"")};
+    const classified=classify(normalized,card);
+    const prices=classified.exact.map(x=>Number(x.price)).filter(x=>Number.isFinite(x)&&x>0);
+    return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:rawResults.length,exactMatchCount:classified.exact.length,relatedMatchCount:classified.related.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length},results:classified.exact.slice(0,50),relatedResults:classified.related.slice(0,30)});
   } catch(error) {
     console.error("DoerfDugout comps failed",String(error?.name||"Error"));
     return json(500,{ok:false,error:"Unexpected sold-comps error."});

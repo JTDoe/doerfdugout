@@ -117,7 +117,9 @@ export default async (request) => {
       categoryId: "261328",
       listingDescription: item.product.description,
       listingDuration: "DAYS_7",
-      auctionStartPrice: { value: "1.49", currency: "USD" },
+      pricingSummary: {
+        auctionStartPrice: { value: "1.49", currency: "USD" }
+      },
       merchantLocationKey,
       listingPolicies: {
         fulfillmentPolicyId: "405963247023",

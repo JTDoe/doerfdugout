@@ -149,7 +149,6 @@ async function uploadPhotoToEbay(file, side) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      accessCode: $("appAccessCode").value,
       fileName: (file.name || side + "-card-photo").replace(/\\.[^.]+$/, ".jpg"),
       contentType: "image/jpeg",
       imageBase64
@@ -165,11 +164,6 @@ async function uploadPhotoToEbay(file, side) {
 
 $("uploadEbayPhotos").addEventListener("click", async () => {
   const button = $("uploadEbayPhotos");
-  const accessCode = $("appAccessCode").value.trim();
-  if (!accessCode) {
-    $("photoUploadStatus").textContent = "Enter your workspace access code in the AI card recognition section first.";
-    return;
-  }
   button.disabled = true;
   const uploaded = [];
   const failures = [];
@@ -264,7 +258,7 @@ async function getCurrentCardPhotos(){
 }
 $("analyzeCard").addEventListener("click",async()=>{
   const accessCode=$("appAccessCode").value.trim();
-  if(!accessCode){$("aiImportStatus").textContent="Enter your workspace access code first.";return;}
+  if(!accessCode){$("aiAccessCodeField").hidden=false;$("appAccessCode").focus();$("aiImportStatus").textContent="Enter your workspace access code to use AI card identification.";return;}
   const button=$("analyzeCard");button.disabled=true;button.textContent="Analyzing photos…";
   $("aiImportStatus").textContent="Preparing smaller, secure photo copies for analysis, then checking the printed details.";
   try{
@@ -537,11 +531,6 @@ function stopEditing(){
 }
 $("cancelEdit").addEventListener("click",()=>{stopEditing();$("statusLine").textContent="Editing cancelled. Saved queue was not changed.";});
 async function stageBatchCardOnEbay(item) {
-  const accessCode = $("appAccessCode").value.trim();
-  if (!accessCode) {
-    $("statusLine").textContent = "Enter your workspace access code before sending a card to eBay.";
-    return;
-  }
   if (item.offerId) {
     $("statusLine").textContent = "This card already has eBay offer " + item.offerId + ". It was not submitted again.";
     return;
@@ -554,7 +543,7 @@ async function stageBatchCardOnEbay(item) {
     const response = await fetch("/.netlify/functions/ebay-stage-card", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accessCode, card: item })
+      body: JSON.stringify({ card: item })
     });
     let data = {};
     try { data = await response.json(); } catch {}

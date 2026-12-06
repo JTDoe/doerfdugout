@@ -41,13 +41,13 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
         </div>
         <div class="upload-note">Photos preview locally in this browser for now. The next backend step will securely upload them and attach them to your eBay inventory record—no Imgur copy/paste workflow.</div>
         <div class="fields">
-          <div class="field full"><label for="cardName">Player / card name</label><input id="cardName" value="Kazuma Okamoto"></div>
-          <div class="field"><label for="year">Year</label><input id="year" value="2026"></div>
-          <div class="field"><label for="set">Set / insert</label><input id="set" value="Topps Black Gold"></div>
-          <div class="field"><label for="number">Card number</label><input id="number" value="BG-4"></div>
-          <div class="field"><label for="team">Team</label><input id="team" value="Toronto Blue Jays"></div>
+          <div class="field full"><label for="cardName">Player / card name</label><input id="cardName" placeholder="Identified after card upload"></div>
+          <div class="field"><label for="year">Year</label><input id="year" placeholder="Year"></div>
+          <div class="field"><label for="set">Set / insert</label><input id="set" placeholder="Set or insert"></div>
+          <div class="field"><label for="number">Card number</label><input id="number" placeholder="Card number"></div>
+          <div class="field"><label for="team">Team</label><input id="team" placeholder="Team"></div>
           <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
-          <div class="field"><label for="condition">Condition</label><select id="condition"><option>Near Mint or Better</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Fair</option><option>Poor</option><option>Needs review</option></select></div>
+          <div class="field"><label for="condition">Condition</label><select id="condition"><option selected>Needs review</option><option>Near Mint or Better</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Fair</option><option>Poor</option></select></div>
         </div>
       </div>
     </section>
@@ -55,8 +55,8 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
       <div class="panel chat">
         <div class="panel-head"><h2>2. Talk through the listing</h2><span class="muted">AI listing chat</span></div>
         <div class="chat-log" id="chatLog" aria-live="polite">
-          <div class="bubble assistant"><small>DoerfDugout assistant</small>Let's work through this card together. Tell me what you want to verify or change—title, condition, pricing, description, or listing format. I'll keep your suggestions with this listing.</div>
-          <div class="bubble user"><small>You · example</small>Keep it as a 7-day auction starting at $1.49.</div>
+          <div class="bubble assistant"><small>DoerfDugout assistant</small>Upload a card to start a new listing. This conversation will be dedicated to that card.</div>
+          
         </div>
         <form class="chat-compose" id="chatForm"><textarea id="chatInput" placeholder="Suggest a change or ask a question…" aria-label="Message about this listing"></textarea><button class="send" type="submit">Add</button></form>
         <div class="chat-foot">Conversation notes are captured in this prototype. Live AI replies and listing-aware edits are the next integration step.</div>
@@ -64,18 +64,18 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
       <div class="panel preview">
         <div class="panel-head"><h2>3. Listing preview</h2><span class="muted">Editable fields</span></div>
         <div class="panel-body">
-          <div class="field"><label for="title">eBay title</label><input id="title" maxlength="80" value="2026 Topps Black Gold Kazuma Okamoto #BG-4 Blue Jays RC"></div>
-          <div class="preview-grid" style="margin-top:14px"><div><div class="preview-title" id="previewTitle">2026 Topps Black Gold Kazuma Okamoto #BG-4 Blue Jays RC</div><div class="preview-desc" id="previewDescription">2026 Topps Black Gold Kazuma Okamoto insert, card #BG-4. Toronto Blue Jays. Please review photos for card condition and details. Card pictured is the exact card you will receive.</div></div><div class="price" id="previewPrice">$1.49</div></div>
+          <div class="field"><label for="title">eBay title</label><input id="title" maxlength="80" placeholder="Card title will appear here"></div>
+          <div class="preview-grid" style="margin-top:14px"><div><div class="preview-title" id="previewTitle">Your listing title will appear here</div><div class="preview-desc" id="previewDescription">Your description will appear here after card details are added.</div></div><div class="price" id="previewPrice">$1.49</div></div>
           <div class="fields">
             <div class="field"><label for="format">Format</label><select id="format"><option value="AUCTION">Auction</option><option value="FIXED_PRICE">Buy It Now</option></select></div>
             <div class="field"><label for="startingPrice">Starting bid / price (USD)</label><input id="startingPrice" type="number" min="0.99" step="0.01" value="1.49"></div>
             <div class="field"><label for="duration">Auction duration</label><select id="duration"><option value="DAYS_7">7 days</option><option value="DAYS_3">3 days</option><option value="DAYS_5">5 days</option><option value="DAYS_10">10 days</option></select></div>
             <div class="field"><label for="weight">Package weight</label><input id="weight" value="3 oz"></div>
-            <div class="field full"><label for="description">Description</label><textarea id="description">2026 Topps Black Gold Kazuma Okamoto insert, card #BG-4. Toronto Blue Jays. Please review photos for card condition and details. Card pictured is the exact card you will receive.</textarea></div>
+            <div class="field full"><label for="description">Description</label><textarea id="description" placeholder="Listing description will be prepared here"></textarea></div>
           </div>
           <div class="actions"><button class="primary" id="saveDraft" type="button">Save as eBay Draft</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
-          <div class="statusline" id="statusLine">No changes have been sent to eBay. This workspace preview is not yet connected to the draft-creation action.</div>
-          <div class="notice">Safety check: this screen does not publish listings. The verified Okamoto test offer remains UNPUBLISHED in your eBay account.</div>
+          <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
+          <div class="notice">Safety check: this workspace is a prototype. It does not create or publish eBay listings yet. Your verified test offer remains unpublished.</div>
         </div>
       </div>
     </section>

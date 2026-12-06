@@ -207,6 +207,15 @@ $("analyzeCard").addEventListener("click",async()=>{
     currentCompsQuery=String(card.compsQuery||"").trim();
     currentCardConfidence=String(card.confidence||"");
     currentConditionNotes=String(card.conditionNotes||"");
+    // Persist AI recognition immediately when re-analyzing an existing saved card.
+    if(editingCardId){
+      const savedCard=batch.find(item=>item.id===editingCardId);
+      if(savedCard){
+        Object.assign(savedCard,{name:$("cardName").value,title:$("title").value,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes});
+        persistBatch();
+        renderBatch();
+      }
+    }
     syncPreview();
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
     $("aiImportStatus").textContent="Identified "+count+" fields · Confidence: "+(currentCardConfidence||"not supplied")+". "+(uncertainty.length?"Needs review: "+uncertainty.join(" · "):"Check the photos and confirm all details before saving.")+(result.usage?" API tokens: "+(result.usage.total_tokens||"reported"):"");
@@ -226,7 +235,7 @@ $("findComps").addEventListener("click",async()=>{
     const response=await fetch("/.netlify/functions/sold-comps",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,query,player:$("cardName").value,year:$("year").value,set:$("set").value,number:$("number").value,parallel:$("parallel").value})});
     const data=await response.json();
     if(!response.ok||!data.ok)throw new Error(data.error||"Sold-comps search failed.");
-    $("compsStatus").textContent="Search: "+data.query+" · "+data.dateFrom+" to "+data.dateTo+" · "+data.exactMatchCount+" exact-title matches from "+data.resultCount+" results. "+data.relatedMatchCount+" related listings separated.";
+    $("compsStatus").textContent="Search: "+data.query+" · "+data.dateFrom+" to "+data.dateTo+" · "+data.exactMatchCount+" exact-title matches from "+data.resultCount+" results. "+data.relatedMatchCount+" related listings and "+(data.excludedCount||0)+" excluded listings separated.";
     const summary=document.createElement("div");summary.className="comp-summary";
     [["Median",data.summary.median],["Average",data.summary.average],["Low",data.summary.low],["High",data.summary.high]].forEach(([label,value])=>{
       const cell=document.createElement("div");cell.className="comp-stat";

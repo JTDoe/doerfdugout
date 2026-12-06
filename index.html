@@ -102,7 +102,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
           </div>
           <div class="actions"><button class="primary" id="addToBatch" type="button">Add card to batch</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
-          <div class="notice">Safety check: this workspace is a prototype. It does not create or publish eBay listings yet. Your verified test offer remains unpublished.</div>
+          <div class="notice">Safety check: Create eBay draft makes a separate unpublished offer. DoerfDugout never publishes it; review and publish batches manually in Seller Hub.</div>
         </div>
       </div>
     </section>
@@ -597,7 +597,7 @@ function renderBatch(){
     const info=document.createElement("div");
     const open=document.createElement("button"); open.className="tiny-button"; open.type="button"; open.textContent=item.title || item.name || "Untitled card"; open.title="Open this card's saved details";
     open.addEventListener("click",()=>loadBatchCard(item.id));
-    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price;
+    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price+(item.offerId?" · eBay offer "+item.offerId+" ("+item.ebayStatus+")":"");
     info.append(open,meta);
     const controls=document.createElement("div"); controls.className="batch-controls";
     const status=document.createElement("select"); status.className="batch-status"; status.setAttribute("aria-label","Status for "+(item.title || item.name || "card"));

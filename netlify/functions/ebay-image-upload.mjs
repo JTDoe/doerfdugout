@@ -1,7 +1,8 @@
 import { getStore } from "@netlify/blobs";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+// Netlify synchronous function request bodies are limited; leave room for multipart overhead.
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
   "image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff",
   "image/avif", "image/heic", "image/heif", "image/webp"
@@ -35,7 +36,7 @@ export default async (request) => {
       return json(400, { ok: false, error: "Use a JPG, PNG, GIF, BMP, TIFF, AVIF, HEIC, or WEBP photo." });
     }
     if (!file.size || file.size > MAX_IMAGE_BYTES) {
-      return json(413, { ok: false, error: "Each photo must be no larger than 12 MB." });
+      return json(413, { ok: false, error: "Each photo must be no larger than 5 MB for secure upload." });
     }
 
     const store = getStore("doerfdugout-secrets");

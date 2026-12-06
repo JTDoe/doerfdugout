@@ -92,11 +92,13 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
 </main>
 <script>
 const $ = id => document.getElementById(id);
+let selectedPhotos = {front:null,back:null};
 function previewFile(inputId, dropId, previewId){
   $(inputId).addEventListener("change", event => {
     const file = event.target.files && event.target.files[0];
     if(!file) return;
     if(!file.type.startsWith("image/")) { $("statusLine").textContent = "Please choose an image file."; return; }
+    selectedPhotos[inputId === "frontFile" ? "front" : "back"] = file;
     const reader = new FileReader();
     reader.onload = () => { $(previewId).src = reader.result; $(dropId).classList.add("has-image"); $("statusLine").textContent = file.name + " selected for local preview. Secure upload is the next backend step."; };
     reader.readAsDataURL(file);
@@ -128,6 +130,57 @@ $("saveNotes").addEventListener("click",()=>{
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "doerfdugout-listing-notes.txt"; a.click(); URL.revokeObjectURL(a.href);
   $("statusLine").textContent = "Conversation notes downloaded. Nothing was sent to eBay.";
 });
+const PHOTO_DB_NAME="doerfdugout_photos";
+const PHOTO_STORE="cardPhotos";
+function openPhotoDB(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open(PHOTO_DB_NAME,1);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(PHOTO_STORE))request.result.createObjectStore(PHOTO_STORE);};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
+async function saveCardPhotos(cardId){
+  const db=await openPhotoDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(PHOTO_STORE,"readwrite");
+    const store=tx.objectStore(PHOTO_STORE);
+    const request=store.get(cardId);
+    request.onsuccess=()=>{
+      const prior=request.result||{};
+      const next={...prior};
+      if(selectedPhotos.front)next.front=selectedPhotos.front;
+      if(selectedPhotos.back)next.back=selectedPhotos.back;
+      store.put(next,cardId);
+    };
+    tx.oncomplete=()=>{db.close();resolve(true);};
+    tx.onerror=()=>{db.close();reject(tx.error);};
+  });
+}
+async function loadCardPhotos(cardId){
+  const db=await openPhotoDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(PHOTO_STORE,"readonly");
+    const request=tx.objectStore(PHOTO_STORE).get(cardId);
+    request.onsuccess=()=>{db.close();resolve(request.result||{});};
+    request.onerror=()=>{db.close();reject(request.error);};
+  });
+}
+async function deleteCardPhotos(cardId){
+  const db=await openPhotoDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(PHOTO_STORE,"readwrite");
+    tx.objectStore(PHOTO_STORE).delete(cardId);
+    tx.oncomplete=()=>{db.close();resolve();};
+    tx.onerror=()=>{db.close();reject(tx.error);};
+  });
+}
+function showStoredPhoto(file,dropId,previewId){
+  if(!file)return;
+  $(previewId).src=URL.createObjectURL(file);
+  $(dropId).classList.add("has-image");
+}
+
 const BATCH_STORAGE_KEY = "doerfdugout_batch_v1";
 let batch = [];
 try {
@@ -155,6 +208,7 @@ function loadBatchCard(id){
   cardFieldIds.forEach(field=>{if(values[field]!==undefined && values[field]!==null) $(field).value=values[field];});
   $("addToBatch").textContent="Update card in batch";
   $("cancelEdit").hidden=false;
+  try { const photos=await loadCardPhotos(id); showStoredPhoto(photos.front,"frontDrop","frontPreview"); showStoredPhoto(photos.back,"backDrop","backPreview"); selectedPhotos={front:null,back:null}; } catch(error) { $("statusLine").textContent="Card details loaded, but saved photos could not be read in this browser."; }
   syncPreview();
   $("statusLine").textContent="Editing saved card. Make changes, then click Update card in batch.";
   window.scrollTo({top:0,behavior:"smooth"});
@@ -183,7 +237,7 @@ function renderBatch(){
     ["Queued","In progress","Needs review","Ready for eBay"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;status.append(option);});
     status.value=item.status;
     status.addEventListener("change",()=>{item.status=status.value;persistBatch();$("statusLine").textContent="Status updated to "+item.status+". Saved in this browser only; nothing was sent to eBay.";});
-    const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.addEventListener("click",()=>{batch.splice(index,1);persistBatch();renderBatch();});
+    const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.addEventListener("click",async()=>{const removed=batch.splice(index,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch(error){}renderBatch();});
     controls.append(status,remove);
     row.append(info,controls); $("batchList").append(row);
   });
@@ -197,12 +251,17 @@ $("addToBatch").addEventListener("click",()=>{
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}
     Object.assign(item,details);
+    try { await saveCardPhotos(item.id); } catch(error) { $("statusLine").textContent="Details updated, but photo storage failed in this browser."; }
+    selectedPhotos={front:null,back:null};
     stopEditing();
     const saved=persistBatch();renderBatch();
     $("statusLine").textContent=saved ? "Card details updated and saved in this browser. Nothing was sent to eBay." : "Updated for this session, but browser storage could not save it.";
     return;
   }
-  batch.push({id:"DD-"+Date.now()+"-"+Math.floor(Math.random()*10000),...details,status:"Queued"});
+  const newId="DD-"+Date.now()+"-"+Math.floor(Math.random()*10000);
+  batch.push({id:newId,...details,status:"Queued"});
+  try { await saveCardPhotos(newId); } catch(error) { $("statusLine").textContent="Card added, but photo storage failed in this browser."; }
+  selectedPhotos={front:null,back:null};
   const saved = persistBatch();
   renderBatch();
   $("statusLine").textContent=saved ? "Card added and saved in this browser. Nothing has been sent to eBay." : "Card added for this session, but browser storage could not save it.";

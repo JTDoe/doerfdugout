@@ -1,0 +1,43 @@
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+
+function json(status, body) {
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+export default async (request) => {
+  if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+  try {
+    if (!process.env.OPENAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) {
+      return json(503, { ok: false, error: "AI service is not configured yet. Add the required secure Netlify environment variables first." });
+    }
+    const body = await request.json();
+    if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
+    const images = [body.frontImage, body.backImage].filter(Boolean);
+    if (!images.length || images.some(x => typeof x !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(x))) {
+      return json(400, { ok: false, error: "Upload a JPG, PNG, or WEBP front and/or back photo first." });
+    }
+    if (images.some(x => x.length > 8 * 1024 * 1024)) return json(413, { ok: false, error: "Each photo must be smaller than 6 MB. Resize it and try again." });
+
+    const prompt = `You are the card-identification assistant for DoerfDugout, a baseball-card seller. Identify the exact card from the attached front/back photos. Be conservative and never invent details. Read printed text, player, team, year, manufacturer, set/insert, card number, parallel/variation, rookie status and visible serial numbering only when supported by the images. Distinguish a true parallel from a base card or insert. If uncertain, return an empty string and explain why in uncertainties. Do not grade the card or claim a numeric grade. For condition, only report visible observations (corners, edges, surface, centering, print lines, glare/obstructions); set conditionRecommendation to "Needs review" and make clear that photos cannot establish a professional grade. Draft an eBay title under 80 characters using only verified facts. Description should be concise and mention that buyers should review photos. Provide a sold-comps search query using the most identifying reliable words (player, year, set, card number; include parallel only if confidently identified). Return ONLY valid JSON with keys: cardName, year, set, number, team, parallel, rookie, serialNumber, conditionRecommendation, conditionNotes, title, description, compsQuery, confidence ("high"|"medium"|"low"), uncertainties (array of strings). Use empty strings when unknown. No price recommendation at this stage.`;
+
+    const content = [{ type: "input_text", text: prompt }];
+    images.forEach(image_url => content.push({ type: "input_image", image_url, detail: "high" }));
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gpt-6.1-terra", input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 1400 })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      console.error("OpenAI card analysis failed", response.status, result?.error?.type || "api_error");
+      return json(502, { ok: false, error: response.status === 429 ? "OpenAI rate limit or account quota reached. Check API billing and try later." : "Card analysis could not be completed. Check the API account and try again." });
+    }
+    const outputText = (result.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
+    let card;
+    try { card = JSON.parse(outputText); } catch { return json(502, { ok: false, error: "The AI returned an unreadable result. Please retry with clearer photos." }); }
+    return json(200, { ok: true, model: "gpt-6.1-terra", usage: result.usage || null, card });
+  } catch (error) {
+    console.error("DoerfDugout analysis failed", String(error?.name || "Error"));
+    return json(500, { ok: false, error: "Unexpected card-analysis error." });
+  }
+};

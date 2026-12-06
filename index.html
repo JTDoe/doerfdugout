@@ -242,7 +242,7 @@ function renderBatch(){
     row.append(info,controls); $("batchList").append(row);
   });
 }
-$("addToBatch").addEventListener("click",()=>{
+$("addToBatch").addEventListener("click",async()=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}

@@ -1,7 +1,7 @@
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 function json(status, body) { return new Response(JSON.stringify(body), { status, headers }); }
 function median(values) { const a=[...values].sort((x,y)=>x-y); if(!a.length)return null; const m=Math.floor(a.length/2); return a.length%2?a[m]:(a[m-1]+a[m])/2; }
-function norm(value) { return String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," "); }
+function norm(value) { return String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," "); }
 function hasPhrase(title, phrase) {
   const t=norm(title), p=norm(phrase);
   if(!p)return true;
@@ -21,7 +21,8 @@ function variantMarker(title, setName) {
 }
 function classify(results, card) {
   const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();
-  const exact=[], related=[], rejected=[];
+  const exact=[], related=[], excluded=[], rejected=[];
+  const disqualifiers=[/\\b(?:psa|bgs|sgc|cgc|graded|slabbed)\\b/i,/\\b(?:lot of|card lot|bundle|complete set|team set)\\b/i,/\\b(?:autograph|autographed|on card auto|relic|patch card)\\b/i];
   for(const item of results){
     const title=item.title||"";
     const playerOk=player && hasPhrase(title,player);
@@ -31,11 +32,13 @@ function classify(results, card) {
     const marker=variantMarker(title,setName);
     const parallelOk=parallel ? hasPhrase(title,parallel) : !marker;
     const matched=[playerOk,yearOk,setOk,numberOk].filter(Boolean).length;
+    const exclusion=disqualifiers.find(pattern=>pattern.test(title));
+    if(exclusion){excluded.push({...item,excludeReason:"Graded, lot, autograph or memorabilia listing"});continue;}
     if(playerOk&&yearOk&&setOk&&numberOk&&parallelOk) exact.push(item);
     else if(matched>=2 || (playerOk&&numberOk)) related.push({...item,matchNotes:[!playerOk?"Player not confirmed":"",!yearOk?"Year not confirmed":"",!setOk?"Set not confirmed":"",!numberOk?"Card number not confirmed":"",parallel&&!parallelOk?"Parallel not confirmed":(!parallel&&marker?"Possible parallel/variation: "+marker:"")].filter(Boolean)});
     else rejected.push(item);
   }
-  return {exact,related,rejected};
+  return {exact,related,excluded,rejected};
 }
 
 export default async (request) => {
@@ -69,7 +72,7 @@ export default async (request) => {
     const card={player:String(body.player||""),year:String(body.year||""),set:String(body.set||""),number:String(body.number||""),parallel:String(body.parallel||"")};
     const classified=classify(normalized,card);
     const prices=classified.exact.map(x=>Number(x.price)).filter(x=>Number.isFinite(x)&&x>0);
-    return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:rawResults.length,exactMatchCount:classified.exact.length,relatedMatchCount:classified.related.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length},results:classified.exact.slice(0,50),relatedResults:classified.related.slice(0,30)});
+    return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:rawResults.length,exactMatchCount:classified.exact.length,relatedMatchCount:classified.related.length,excludedCount:classified.excluded.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length},results:classified.exact.slice(0,50),relatedResults:classified.related.slice(0,30),excludedResults:classified.excluded.slice(0,20)});
   } catch(error) {
     console.error("DoerfDugout comps failed",String(error?.name||"Error"));
     return json(500,{ok:false,error:"Unexpected sold-comps error."});

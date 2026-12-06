@@ -45,6 +45,7 @@ function classify(results, card) {
 
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok:false, error:"Method not allowed" });
+  let stage="configuration";
   try {
     if (!process.env.TRAWL_API_KEY || !process.env.DD_APP_ACCESS_CODE) return json(503, { ok:false, error:"Sold-comps service is not configured yet. Add the required secure Netlify environment variables first." });
     const body=await request.json();
@@ -62,12 +63,20 @@ export default async (request) => {
     url.searchParams.set("max_pages","1");
     // Details can expose accepted Best Offer amounts for collectibles; this costs 2 credits per returned page.
     url.searchParams.set("details","1");
+    stage="provider request";
     const response=await fetch(url,{headers:{"x-api-key":process.env.TRAWL_API_KEY,Accept:"application/json"}});
-    const data=await response.json();
+    stage="provider response";
+    const responseText=await response.text();
+    let data;
+    try { data=JSON.parse(responseText); } catch(parseError) {
+      console.error("Trawl sold comps returned non-JSON",response.status,responseText.slice(0,300));
+      return json(502,{ok:false,error:"Sold comps provider returned an unreadable response. No pricing data was calculated."});
+    }
     if(!response.ok){
       console.error("Trawl sold comps failed",response.status);
       return json(response.status===429?429:502,{ok:false,error:response.status===429?"The free sold-comps allowance or request rate has been reached.":"Sold comps provider returned an error. Try again later."});
     }
+    stage="classifying sold results";
     const rawResults=Array.isArray(data.results)?data.results:[];
     const effectivePrice = x => x.details?.best_offer_accepted === true && Number(x.details?.sale_price) > 0 ? Number(x.details.sale_price) : Number(x.sale_price);
     const normalized=rawResults.map(x=>({title:x.title||"",price:effectivePrice(x)||null,listedPrice:Number(x.sale_price)||null,bestOfferAccepted:x.details?.best_offer_accepted===true,shipping:Number(x.shipping_price)||0,currency:data.currency||"USD",soldAt:x.date_sold||null,condition:x.condition_raw||x.condition||"",format:x.buying_format||"",link:x.item_link||"",itemId:x.item_id||"",image:x.image_url||""}));
@@ -85,7 +94,7 @@ export default async (request) => {
     const prices=core.map(x=>Number(x.price));
     return json(200,{ok:true,query,windowDays:90,dateFrom:from,dateTo:to,resultCount:rawResults.length,exactMatchCount:classified.exact.length,relatedMatchCount:classified.related.length,excludedCount:classified.excluded.length,outlierCount:outliers.length,creditsCharged:data.credits_charged??null,providerRemaining:data.rate_limit_remaining??null,summary:{median:median(prices),average:prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null,low:prices.length?Math.min(...prices):null,high:prices.length?Math.max(...prices):null,priceCount:prices.length,method:outliers.length?"Tukey IQR outlier filter":"No statistical outliers identified",upperFence},results:core.slice(0,50),outlierResults:outliers.slice(0,30),relatedResults:classified.related.slice(0,30),excludedResults:classified.excluded.slice(0,20)});
   } catch(error) {
-    console.error("DoerfDugout comps failed",String(error?.name||"Error"));
-    return json(500,{ok:false,error:"Unexpected sold-comps error."});
+    console.error("DoerfDugout comps failed",stage,String(error?.name||"Error"),String(error?.message||error).slice(0,500));
+    return json(500,{ok:false,error:"Sold-comps failed during "+stage+". Please do not retry repeatedly; send this message so the issue can be checked."});
   }
 };

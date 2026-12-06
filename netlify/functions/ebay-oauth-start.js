@@ -17,7 +17,7 @@ export const handler = async () => {
   url.searchParams.set("client_id", EBAY_CLIENT_ID);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("redirect_uri", EBAY_RUNAME);
-  url.searchParams.set("scope", EBAY_SCOPES);
+  url.searchParams.set("scope", "https://api.ebay.com/oauth/api_scope/sell.inventory https://api.ebay.com/oauth/api_scope/sell.account");
   url.searchParams.set("state", state);
   url.searchParams.set("prompt", "login");
   return { statusCode: 302, headers: { Location: url.toString(), "Cache-Control": "no-store" }, body: "" };

@@ -9,8 +9,11 @@ async function readJson(response) {
 }
 
 export default async (request) => {
+  if (request.method === "GET") {
+    return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>DoerfDugout location setup</title></head><body style="font:16px system-ui;background:#0b1020;color:#f8fafc;padding:32px"><main style="max-width:620px;margin:auto"><h1>Create DoerfDugout shipping location?</h1><p>This adds one enabled warehouse location to your eBay seller account using ZIP code 77316, United States. It does not publish a listing or change your existing policies.</p><form method="post"><button style="padding:12px 18px;font-size:16px">Create shipping location</button></form></main></body></html>`, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
   if (request.method !== "POST") {
-    return new Response(JSON.stringify({ ok: false, error: "POST required" }), { status: 405, headers });
+    return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), { status: 405, headers });
   }
 
   try {

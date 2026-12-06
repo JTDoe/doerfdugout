@@ -249,7 +249,7 @@ $("findComps").addEventListener("click",async()=>{
     if(Number(data.summary.priceCount)>=3 && Number.isFinite(Number(data.summary.median)) && Number(data.summary.median)>0){
       const medianPrice=Number(data.summary.median);
       const guidance=document.createElement("div");guidance.className="price-guidance";
-      const heading=document.createElement("h4");heading.textContent="Suggested pricing from matched sold comps";heading.style.margin="14px 0 6px";heading.style.fontSize="12px";
+      const heading=document.createElement("h4");heading.textContent="Estimated target sale prices from matched sold comps";heading.style.margin="14px 0 6px";heading.style.fontSize="12px";
       const disclaimer=document.createElement("p");disclaimer.className="muted";disclaimer.textContent="Estimates only: based on the in-range sold median. Net estimate assumes 13.25% + $0.30 selling fees, before shipping, supplies, card cost, or any account-specific fee differences.";
       guidance.append(heading,disclaimer);
       const options=[["Quick sale",0.85],["Market",1],["Patient sale",1.15]];
@@ -261,7 +261,7 @@ $("findComps").addEventListener("click",async()=>{
         const strong=document.createElement("strong");strong.textContent=label+" · $"+price.toFixed(2);
         const small=document.createElement("small");small.textContent="Est. net $"+net.toFixed(2)+" · before shipping";
         button.append(strong,small);
-        button.addEventListener("click",()=>{$("startingPrice").value=price.toFixed(2);syncPreview();$("statusLine").textContent=label+" price of $"+price.toFixed(2)+" applied to the listing. Review before saving.";});
+        button.addEventListener("click",()=>{$("statusLine").textContent=label+" target sale price: $"+price.toFixed(2)+". Auction starting bid remains unchanged at $"+Number($("startingPrice").value||0).toFixed(2)+".";});
         choices.append(button);
       });
       guidance.append(choices);$("compsResults").append(guidance);

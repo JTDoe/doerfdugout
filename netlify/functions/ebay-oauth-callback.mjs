@@ -57,7 +57,7 @@ export const handler = async (event) => {
     }));
     return page("eBay connected successfully", "Your eBay authorization was exchanged and the refresh token was saved securely in Netlify Blobs. The token was not displayed in this page.", true);
   } catch (error) {
-    const safeMessage = String(error?.message || "unknown error").replace(/https?:\\/\\/\\S+/g, "[URL]").replace(/[\\r\\n]/g, " ").slice(0, 180);
+    const safeMessage = String(error?.message || "unknown error").replace(/https?:\/\/\S+/g, "[URL]").replace(/[\r\n]/g, " ").slice(0, 180);
     console.error("OAuth diagnostic", JSON.stringify({ stage, errorName: String(error?.name || "Error").slice(0, 60), errorMessage: safeMessage }));
     return page("Connection error", stage === "secure token storage"
       ? "eBay issued the authorization tokens, but secure storage failed. Check the Netlify function logs for the safe storage diagnostic."

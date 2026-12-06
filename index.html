@@ -158,23 +158,32 @@ async function uploadPhotoToEbay(file, side) {
 $("uploadEbayPhotos").addEventListener("click", async () => {
   const button = $("uploadEbayPhotos");
   const accessCode = $("appAccessCode").value.trim();
-  const files = ["front","back"].filter(side => selectedPhotos[side]);
   if (!accessCode) {
     $("photoUploadStatus").textContent = "Enter your workspace access code in the AI card recognition section first.";
-    return;
-  }
-  if (!files.length) {
-    $("photoUploadStatus").textContent = "Select at least one front or back photo first.";
     return;
   }
   button.disabled = true;
   const uploaded = [];
   const failures = [];
   try {
+    // Prefer newly selected files; otherwise recover the saved photos for the card being edited.
+    let photosToUpload = {...selectedPhotos};
+    if (!photosToUpload.front && !photosToUpload.back && editingCardId) {
+      try { photosToUpload = await loadCardPhotos(editingCardId); }
+      catch (error) {
+        $("photoUploadStatus").textContent = "Could not read this card's saved photos from browser storage.";
+        return;
+      }
+    }
+    const files = ["front","back"].filter(side => photosToUpload[side]);
+    if (!files.length) {
+      $("photoUploadStatus").textContent = "No front or back photo is available. Select a photo or open a saved card from the batch first.";
+      return;
+    }
     for (const side of files) {
-      $("photoUploadStatus").textContent = "Uploading " + side + " photo to eBay…";
+      $("photoUploadStatus").textContent = "Uploading saved " + side + " photo to eBay…";
       try {
-        const result = await uploadPhotoToEbay(selectedPhotos[side], side);
+        const result = await uploadPhotoToEbay(photosToUpload[side], side);
         uploadedPhotoUrls[side] = result.imageUrl;
         uploaded.push(side);
       } catch (error) {
@@ -184,7 +193,7 @@ $("uploadEbayPhotos").addEventListener("click", async () => {
     }
     if (uploaded.length) {
       $("photoUploadStatus").textContent = "Uploaded to eBay: " + uploaded.join(" and ") + ". " +
-        (failures.length ? "Other upload failed — " + failures.join("; ") : "URLs are ready to save with this card in the batch.");
+        (failures.length ? "Other upload failed — " + failures.join("; ") : "URLs are ready to save with this card in the batch. Click Update card in batch to keep them.");
     } else {
       $("photoUploadStatus").textContent = "No photos uploaded. " + failures.join("; ");
     }

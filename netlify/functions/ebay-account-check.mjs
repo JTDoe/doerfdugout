@@ -15,19 +15,20 @@ export default async () => {
       return new Response(JSON.stringify({ ok: false, error: "No saved eBay authorization" }), { status: 409, headers });
     }
 
-    const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, EBAY_SCOPES } = process.env;
+    const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env;
     if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET) {
       return new Response(JSON.stringify({ ok: false, error: "Missing eBay credentials" }), { status: 500, headers });
     }
 
+    // A refresh token inherits the scopes granted during user consent.
+    // Omitting scope avoids accidentally narrowing or mismatching that grant.
     const basic = Buffer.from(EBAY_CLIENT_ID + ":" + EBAY_CLIENT_SECRET).toString("base64");
     const tokenResponse = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
       method: "POST",
       headers: { Authorization: "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "refresh_token",
-        refresh_token: saved.refresh_token,
-        ...(EBAY_SCOPES ? { scope: EBAY_SCOPES } : {})
+        refresh_token: saved.refresh_token
       })
     });
     const token = await readJson(tokenResponse);
@@ -73,7 +74,7 @@ export default async () => {
     return new Response(JSON.stringify({
       ok,
       checkedAt: new Date().toISOString(),
-      scopesRequested: EBAY_SCOPES || null,
+      grantedScopesStoredAtAuthorization: saved.scopes || null,
       results
     }), { status: ok ? 200 : 207, headers });
   } catch (error) {

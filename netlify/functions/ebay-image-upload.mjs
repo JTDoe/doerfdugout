@@ -92,7 +92,7 @@ export default async (request) => {
       message: "Photo uploaded to eBay Picture Services."
     });
   } catch (error) {
-    const safeMessage = String(error?.message || "Unknown error").replace(/https?:\\/\\/\\S+/g, "[URL]").replace(/[\\r\\n]/g, " ").slice(0, 220);
+    const safeMessage = String(error?.message || "Unknown error").replace(/https?:\/\/\S+/g, "[URL]").replace(/[\r\n]/g, " ").slice(0, 220);
     console.error("eBay photo upload diagnostic", JSON.stringify({ stage, errorName: String(error?.name || "Error").slice(0, 60), errorMessage: safeMessage }));
     return json(500, { ok: false, stage, error: "Upload failed during " + stage + ": " + safeMessage });
   }

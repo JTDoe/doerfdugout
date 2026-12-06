@@ -115,6 +115,24 @@ export default async (request) => {
     }
 
     const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json" };
+    const offerStore = getStore("doerfdugout-ebay-offers");
+    const priorOffer = await offerStore.get(sku, { type: "json" });
+    if (priorOffer?.offerId) {
+      const priorResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(priorOffer.offerId), { headers: auth });
+      const priorData = await readJson(priorResponse);
+      if (priorResponse.ok) {
+        return json(200, {
+          ok: true, staged: priorData.status !== "PUBLISHED", published: priorData.status === "PUBLISHED",
+          verified: true, reused: true, sku, offerId: priorData.offerId, status: priorData.status,
+          format: priorData.format, marketplaceId: priorData.marketplaceId,
+          listingDuration: priorData.listingDuration || null,
+          price: priorData.pricingSummary?.auctionStartPrice || priorData.pricingSummary?.price || null,
+          imageCount: imageUrls.length, createdAt: priorOffer.createdAt,
+          message: "Existing offer found and verified. No duplicate offer was created."
+        });
+      }
+      return json(409, { ok: false, stage: "check_existing_offer", sku, offerId: priorOffer.offerId, error: "A prior offer was recorded but eBay could not verify it. Check Seller Hub before retrying." });
+    }
     const conditionMap = {
       "Near Mint or Better": "USED_EXCELLENT",
       "Excellent": "USED_EXCELLENT",
@@ -168,6 +186,8 @@ export default async (request) => {
       return json(502, { ok: false, stage: "create_offer", status: offerResponse.status, errors: offerData.errors || offerData, inventoryItemSaved: true, sku });
     }
 
+    const createdAt = new Date().toISOString();
+    await offerStore.setJSON(sku, { offerId: offerData.offerId, createdAt, cardId: card.id });
     const verifyResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offerData.offerId), { headers: auth });
     const verified = await readJson(verifyResponse);
     if (!verifyResponse.ok) {
@@ -187,7 +207,7 @@ export default async (request) => {
       listingDuration: verified.listingDuration || null,
       price: verified.pricingSummary?.auctionStartPrice || verified.pricingSummary?.price || null,
       imageCount: imageUrls.length,
-      createdAt: new Date().toISOString(),
+      createdAt,
       message: verified.status === "PUBLISHED"
         ? "WARNING: eBay reports this offer as published. Check Seller Hub immediately."
         : "eBay offer created and verified as unpublished. No publish action was performed."

@@ -1,6 +1,33 @@
 import { getStore } from "@netlify/blobs";
+import https from "node:https";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+
+
+function rawHttpsGet(urlString, headers) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(urlString);
+    const req = https.request({
+      protocol: url.protocol,
+      hostname: url.hostname,
+      port: url.port || 443,
+      path: url.pathname + url.search,
+      method: "GET",
+      headers
+    }, (res) => {
+      let raw = "";
+      res.setEncoding("utf8");
+      res.on("data", chunk => raw += chunk);
+      res.on("end", () => {
+        let data = {};
+        try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw: raw.slice(0, 500) }; }
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, data });
+      });
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
 
 async function readJson(response) {
   const raw = await response.text();
@@ -23,10 +50,14 @@ export default async () => {
     const token = await readJson(tokenResponse);
     if (!tokenResponse.ok || !token.access_token) return new Response(JSON.stringify({ ok: false, stage: "token", status: tokenResponse.status, error: token.error || "token_refresh_failed" }), { status: 502, headers });
 
-    const response = await fetch("https://api.ebay.com/sell/inventory/v1/offer/395306107011", {
-      headers: { Authorization: "Bearer " + token.access_token, Accept: "application/json" }
+    const response = await rawHttpsGet("https://api.ebay.com/sell/inventory/v1/offer/395306107011", {
+      Authorization: "Bearer " + token.access_token,
+      Accept: "application/json",
+      "Accept-Language": "en-US",
+      "Content-Language": "en-US",
+      "X-EBAY-C-MARKETPLACE-ID": "EBAY_US"
     });
-    const data = await readJson(response);
+    const data = response.data;
     if (!response.ok) return new Response(JSON.stringify({ ok: false, stage: "get_offer", status: response.status, errors: data.errors || data }), { status: 502, headers });
 
     return new Response(JSON.stringify({

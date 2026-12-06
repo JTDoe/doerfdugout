@@ -223,10 +223,10 @@ $("findComps").addEventListener("click",async()=>{
   $("compsStatus").textContent="Searching completed eBay sales from the last 90 days. Active asking prices are not included here.";
   $("compsResults").replaceChildren();
   try{
-    const response=await fetch("/.netlify/functions/sold-comps",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,query})});
+    const response=await fetch("/.netlify/functions/sold-comps",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,query,player:$("cardName").value,year:$("year").value,set:$("set").value,number:$("number").value,parallel:$("parallel").value})});
     const data=await response.json();
     if(!response.ok||!data.ok)throw new Error(data.error||"Sold-comps search failed.");
-    $("compsStatus").textContent="Search: "+data.query+" · "+data.dateFrom+" to "+data.dateTo+" · "+data.resultCount+" matching sales.";
+    $("compsStatus").textContent="Search: "+data.query+" · "+data.dateFrom+" to "+data.dateTo+" · "+data.exactMatchCount+" exact-title matches from "+data.resultCount+" results. "+data.relatedMatchCount+" related listings separated.";
     const summary=document.createElement("div");summary.className="comp-summary";
     [["Median",data.summary.median],["Average",data.summary.average],["Low",data.summary.low],["High",data.summary.high]].forEach(([label,value])=>{
       const cell=document.createElement("div");cell.className="comp-stat";
@@ -235,14 +235,23 @@ $("findComps").addEventListener("click",async()=>{
       cell.append(b,span);summary.append(cell);
     });
     $("compsResults").append(summary);
-    const note=document.createElement("p");note.className="muted";note.textContent="These are title-query matches, not yet AI-verified exact parallels or condition matches. Review each result before using the summary as a price."; $("compsResults").append(note);
+    const note=document.createElement("p");note.className="muted";note.textContent="Summary uses only titles matching player, year, set, card number and requested parallel. This is a conservative title filter, not proof of identical condition or authenticity. Review every sale before pricing."; $("compsResults").append(note);
     data.results.forEach(item=>{
       const row=document.createElement("div");row.className="comp-row";
       const a=document.createElement("a");a.href=item.link||"#";a.target="_blank";a.rel="noopener noreferrer";a.textContent=item.title||"Untitled sold listing";
       const detail=document.createElement("small");detail.textContent="$"+Number(item.price||0).toFixed(2)+" sale"+(item.shipping?" + $"+Number(item.shipping).toFixed(2)+" shipping":"")+" · "+(item.soldAt?new Date(item.soldAt).toLocaleDateString():"date unavailable")+" · "+(item.condition||"condition not stated");
       row.append(a,detail);$("compsResults").append(row);
     });
-    if(!data.results.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No matching sales were returned in this 90-day window. Try a broader card query."; $("compsResults").append(empty);}
+    if(!data.results.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No exact-title matches passed all identity checks. No market value is calculated. Review related listings below or try a more precise query."; $("compsResults").append(empty);}
+    if(data.relatedResults&&data.relatedResults.length){
+      const heading=document.createElement("h4");heading.textContent="Related listings — excluded from pricing";heading.style.margin="16px 0 6px";heading.style.fontSize="12px";$("compsResults").append(heading);
+      data.relatedResults.forEach(item=>{
+        const row=document.createElement("div");row.className="comp-row";
+        const a=document.createElement("a");a.href=item.link||"#";a.target="_blank";a.rel="noopener noreferrer";a.textContent=item.title||"Related sold listing";
+        const detail=document.createElement("small");detail.textContent="$"+Number(item.price||0).toFixed(2)+" sale · "+(item.soldAt?new Date(item.soldAt).toLocaleDateString():"date unavailable")+" · "+(item.matchNotes||[]).join("; ");
+        row.append(a,detail);$("compsResults").append(row);
+      });
+    }
   }catch(error){$("compsStatus").textContent=error.message||"Could not retrieve sold comps.";}
   finally{button.disabled=false;button.textContent="Find matching sold cards";}
 });

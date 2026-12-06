@@ -117,21 +117,39 @@ export default async (request) => {
     const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json" };
     const offerStore = getStore("doerfdugout-ebay-offers");
     const priorOffer = await offerStore.get(sku, { type: "json" });
+    // Query eBay by SKU to find every existing offer before any retry.
+    const offersUrl = "https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE;
+    const offersResponse = await fetch(offersUrl, { headers: auth });
+    const offersData = await readJson(offersResponse);
+    if (!offersResponse.ok) {
+      return json(502, {
+        ok: false, stage: "search_offers_by_sku", status: offersResponse.status,
+        ebayErrors: offersData.errors || offersData, sku,
+        recordedOfferId: priorOffer?.offerId || null,
+        error: "eBay could not search offers for this SKU. No new offer was created."
+      });
+    }
+    const matchingOffers = Array.isArray(offersData.offers) ? offersData.offers : [];
+    if (matchingOffers.length) {
+      const found = matchingOffers[0];
+      const createdAt = priorOffer?.createdAt || new Date().toISOString();
+      await offerStore.setJSON(sku, { offerId: found.offerId, createdAt, cardId: card.id });
+      return json(200, {
+        ok: true, staged: found.status !== "PUBLISHED", published: found.status === "PUBLISHED",
+        verified: true, reused: true, sku, offerId: found.offerId, status: found.status,
+        format: found.format, marketplaceId: found.marketplaceId,
+        listingDuration: found.listingDuration || null,
+        price: found.pricingSummary?.auctionStartPrice || found.pricingSummary?.price || null,
+        imageCount: imageUrls.length, createdAt,
+        message: "Existing offer located by SKU and verified. No duplicate offer was created."
+      });
+    }
     if (priorOffer?.offerId) {
-      const priorResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(priorOffer.offerId), { headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE } });
-      const priorData = await readJson(priorResponse);
-      if (priorResponse.ok) {
-        return json(200, {
-          ok: true, staged: priorData.status !== "PUBLISHED", published: priorData.status === "PUBLISHED",
-          verified: true, reused: true, sku, offerId: priorData.offerId, status: priorData.status,
-          format: priorData.format, marketplaceId: priorData.marketplaceId,
-          listingDuration: priorData.listingDuration || null,
-          price: priorData.pricingSummary?.auctionStartPrice || priorData.pricingSummary?.price || null,
-          imageCount: imageUrls.length, createdAt: priorOffer.createdAt,
-          message: "Existing offer found and verified. No duplicate offer was created."
-        });
-      }
-      return json(409, { ok: false, stage: "check_existing_offer", status: priorResponse.status, ebayErrors: priorData.errors || priorData, sku, offerId: priorOffer.offerId, error: "A prior offer ID is recorded, but eBay did not return its details. No new offer was created. Check Seller Hub before retrying." });
+      return json(409, {
+        ok: false, stage: "offer_not_found_by_sku", status: offersResponse.status,
+        sku, recordedOfferId: priorOffer.offerId,
+        error: "No offer was returned for this SKU, although a prior Offer ID is recorded. No new offer was created; investigate before retrying."
+      });
     }
     const conditionMap = {
       "Near Mint or Better": "USED_EXCELLENT",

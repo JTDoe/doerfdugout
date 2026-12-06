@@ -21,14 +21,10 @@ async function readJson(response) {
 export default async (request) => {
   let stage = "request_validation";
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
-  if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "Workspace access is not configured." });
 
   try {
     stage = "read_json_payload";
     const body = await request.json();
-    if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) {
-      return json(401, { ok: false, error: "Workspace access code is incorrect." });
-    }
 
     const contentType = String(body.contentType || "");
     const fileName = String(body.fileName || "card-photo").slice(0, 160);

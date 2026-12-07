@@ -99,6 +99,14 @@ export default async (request) => {
           lastModified: order.lastModifiedDate || null,
           lineItemTotal: money(line.lineItemCost),
           orderTotal: money(order.pricingSummary?.total),
+          shippingFulfillments: (Array.isArray(order.shippingFulfillments) ? order.shippingFulfillments : []).map(item => ({
+            shippedDate: item.shippedDate || null,
+            shippingServiceCode: item.shippingServiceCode || null,
+            shippingServiceName: item.shippingServiceName || null,
+            carrierCode: item.shipmentTrackingNumber ? (item.shippingCarrierCode || null) : null,
+            trackingNumber: item.shipmentTrackingNumber || null,
+            lineItems: Array.isArray(item.lineItems) ? item.lineItems.map(entry => ({ lineItemId: entry.lineItemId || null, quantity: entry.quantity || null })) : []
+          })),
           syncedAt
         };
         await salesStore.setJSON(key, sale);

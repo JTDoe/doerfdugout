@@ -1646,7 +1646,7 @@ function renderBatch(){
     if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
     const row=document.createElement("div");row.className="batch-row";
     const info=document.createElement("div");
-    const open=document.createElement("button");open.className="tiny-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Open this card's saved details";open.addEventListener("click",()=>loadBatchCard(item.id));
+    const open=document.createElement("button");open.className="tiny-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Open this card's saved details";open.addEventListener("click",()=>{document.querySelector('.top-nav a[href="#workspace"]')?.click();loadBatchCard(item.id);$("statusLine").textContent="Opened "+(item.title||item.name||"card")+". Review the photos and details in the listing editor.";});
     const meta=document.createElement("div");meta.className="batch-meta";
     meta.textContent="Draft · Not sent to eBay · "+item.format+" · $"+item.price+(item.scheduledDate?" · "+prettyScheduleDate(item.scheduledDate):" · Not scheduled")+(item.researchTier?" · Research: "+item.researchTier:"")+(item.marketSignal?.summary?.median!=null?" · Median comps $"+Number(item.marketSignal.summary.median).toFixed(2):"");
     info.append(open,meta);

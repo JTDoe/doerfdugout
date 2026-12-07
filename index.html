@@ -59,7 +59,11 @@ main{max-width:1320px;padding:30px 24px 64px;gap:18px}
 .drop{background:#0b1524;border-color:#3b5473;border-radius:14px}.drop:hover{background:#11213a;border-color:#75aaff}
 .studio-tools,.ai-import{background:#0b1627;border-color:#2c405a;border-radius:12px}
 #claimsAccessCodeField{max-width:420px!important}#claimsSyncStatus{max-width:100%;overflow-wrap:anywhere}
-#claimsList .batch-row{align-items:flex-start}#claimsList .batch-controls{min-width:210px;justify-content:flex-end}
+#claimsList .batch-row{align-items:flex-start}
+#salesTracker .sales-list-details .batch-list{max-height:360px;overflow-y:auto;overscroll-behavior:contain;padding-right:5px}
+#salesTracker .sales-list-details .batch-list::-webkit-scrollbar{width:7px}
+#salesTracker .sales-list-details .batch-list::-webkit-scrollbar-thumb{background:#30435e;border-radius:8px}
+#salesTracker .claims-settings{margin:10px 0 14px}#claimsList .batch-controls{min-width:210px;justify-content:flex-end}
 .notice{border-radius:11px}
 main>.workspace,main>#offers,main>#salesTracker,main>#expensesTracker{width:100%}
 main[data-view="listing"]>#offers,main[data-view="listing"]>#salesTracker,main[data-view="listing"]>#expensesTracker{display:none}
@@ -1230,7 +1234,7 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
   }catch(error){status.textContent="Setup not completed: "+(error.message||"network error");}
   finally{button.disabled=false;}
 });
-if (document.getElementById("claimsList")) refreshClaims();
+// Claims load when the Sales view is opened, not on every page load.
 
 // Focused section navigation: keep the workspace compact instead of stacking every tool.
 (function(){
@@ -1254,6 +1258,7 @@ if (document.getElementById("claimsList")) refreshClaims();
       else link.removeAttribute("aria-current");
     });
     if(updateHash)history.replaceState(null,"","#"+page.id);
+    if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
     window.scrollTo({top:0,behavior:"smooth"});
   }
   links.forEach((link,index)=>link.addEventListener("click",event=>{

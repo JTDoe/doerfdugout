@@ -42,32 +42,31 @@ async function appAccessToken() {
   if (!response.ok || !data.access_token) throw new Error("Could not obtain eBay application token.");
   return data.access_token;
 }
-async function verifyNotification(rawBody, signatureHeader) {
+async function verifyNotification(notificationBody, signatureHeader) {
   if (!signatureHeader) return false;
   let signature;
-  try { signature = JSON.parse(Buffer.from(signatureHeader, "base64").toString("utf8")); }
+  try { signature = JSON.parse(Buffer.from(signatureHeader, "base64").toString("ascii")); }
   catch { return false; }
   if (!signature?.kid || !signature?.signature) return false;
+
   const token = await appAccessToken();
   const keyResponse = await fetch(API_BASE + "/commerce/notification/v1/public_key/" + encodeURIComponent(signature.kid), {
     headers: { Authorization: "Bearer " + token, Accept: "application/json" }
   });
   const keyData = await readJson(keyResponse);
-  if (!keyResponse.ok || !keyData.key) return false;
-  // eBay returns a PEM public key whose base64 body may be on one line.
-  // OpenSSL requires line breaks after the BEGIN marker and before END.
-  const pem = keyData.key
-    .replace(/-----BEGIN PUBLIC KEY-----\s*/, "-----BEGIN PUBLIC KEY-----\n")
-    .replace(/\s*-----END PUBLIC KEY-----/, "\n-----END PUBLIC KEY-----");
-  // eBay's Node listener SDK serializes the parsed JSON object before verify.
-  // Use the runtime-supported SHA-256 digest from the ECC signature header.
-  const digest = String(signature.digest || "SHA256").toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (String(signature.alg || "").toLowerCase() !== "ecdsa") return false;
-  if (!["sha256", "sha1"].includes(digest)) return false;
-  const verifier = crypto.createVerify(digest);
-  verifier.update(rawBody);
+  if (!keyResponse.ok || !keyData.key) {
+    throw new Error("eBay public-key lookup failed (HTTP " + keyResponse.status + ").");
+  }
+
+  // Match eBay's official Event Notification Node.js SDK:
+  // format its PEM key, serialize the parsed JSON payload, and verify with ssl3-sha1.
+  const pem = String(keyData.key)
+    .replace(/-----BEGIN PUBLIC KEY-----/, "-----BEGIN PUBLIC KEY-----\\n")
+    .replace(/-----END PUBLIC KEY-----/, "\\n-----END PUBLIC KEY-----");
+  const verifier = crypto.createVerify("ssl3-sha1");
+  verifier.update(JSON.stringify(notificationBody));
   verifier.end();
-  return verifier.verify({ key: pem, format: "pem", type: "spki" }, signature.signature, "base64");
+  return verifier.verify(pem, signature.signature, "base64");
 }
 function firstString(...values) {
   return values.find(value => typeof value === "string" && value.trim()) || "";
@@ -168,7 +167,7 @@ export default async request => {
     await healthStore.setJSON("_notification-health", arrival);
     let signatureValid = false;
     try {
-      signatureValid = await verifyNotification(rawBody, signature);
+      signatureValid = await verifyNotification(body, signature);
     } catch (verificationError) {
       await healthStore.setJSON("_notification-health", {
         ...arrival,

@@ -74,19 +74,28 @@ export default async request => {
       : crypto.randomBytes(32).toString("hex");
     if (!destination) {
       await notificationStore.setJSON("setup", { ...prior, endpoint, verificationToken, alertEmail: EMAIL, setupStartedAt: new Date().toISOString() });
-      destination = await call("/destination", applicationToken, "POST", {
+      const created = await call("/destination", applicationToken, "POST", {
         name: "DoerfDugout eBay inquiry alerts",
         status: "ENABLED",
         deliveryConfig: { endpoint, verificationToken }
       });
+      // eBay's create-destination response may not include a destination resource body.
+      // Re-read the destination collection after creation to obtain its assigned ID.
+      const refreshed = await call("/destination", applicationToken);
+      const refreshedItems = refreshed.destinations || refreshed.destination || [];
+      const candidates = Array.isArray(refreshedItems) ? refreshedItems : [];
+      destination = candidates.find(item => item.deliveryConfig?.endpoint === endpoint)
+        || (created.destinationId || created.id ? created : null);
     }
 
     const topicData = await call("/topic/" + encodeURIComponent(TOPIC), applicationToken);
     const payloadOptions = topicData.supportedPayloads || [];
     const payload = payloadOptions.find(item => item.format === "JSON" && item.deliveryProtocol === "HTTPS") || payloadOptions[0];
     if (!payload) throw new Error("eBay did not return a supported payload format for ORDER_INQUIRY_ACTIVITY.");
-    const destinationId = destination.destinationId;
-    if (!destinationId) throw new Error("eBay did not return a destination ID.");
+    const destinationId = destination?.destinationId || destination?.id || destination?.destination?.destinationId;
+    if (!destinationId) {
+      throw new Error("eBay accepted the destination request but the follow-up destination list did not include its ID. The destination may already exist; retrying setup will look it up again.");
+    }
 
     const subscriptions = await call("/subscription", sellerToken);
     let subscription = (subscriptions.subscriptions || []).find(item => item.topicId === TOPIC && item.destinationId === destinationId && item.status === "ENABLED");

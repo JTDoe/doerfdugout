@@ -24,12 +24,13 @@ function safeJob(job) {
   const scheduledAt = new Date(job?.scheduledAt);
   if (!id || !clean(card.name, 120) || !clean(card.title, 80) || !clean(card.description, 4000)) throw new Error("A card is missing its ID, player, title, or description.");
   if (!clean(card.year, 10) || !clean(card.set, 120) || !clean(card.number, 40) || !clean(card.team, 100)) throw new Error("Complete year, set, team, and card number before confirming the schedule.");
+  if (!["Near Mint or Better","Excellent","Very Good","Good","Acceptable"].includes(clean(card.condition,40))) throw new Error("Confirm a supported card condition before scheduling.");
   if (!["AUCTION", "FIXED_PRICE"].includes(format) || !Number.isFinite(price) || price <= 0) throw new Error("A card has an invalid listing format or price.");
   if (format === "AUCTION" && clean(card.duration || "DAYS_7", 20) !== "DAYS_7") throw new Error("DoerfDugout bulk auctions must use the approved 7-day duration.");
   if (!Number.isFinite(scheduledAt.getTime())) throw new Error("A card has an invalid scheduled publishing time.");
   const photoUrls = card.photoUrls || {};
   const urls = [photoUrls.front, photoUrls.back].filter(Boolean);
-  if (!urls.length || urls.some(url => !validImage(url))) throw new Error("Upload each approved card's photos to eBay before confirming the schedule.");
+  if (!validImage(photoUrls.front) || !validImage(photoUrls.back)) throw new Error("Both front and back photos must be uploaded to eBay before confirming the schedule.");
   return {
     id, card: {
       id, name: clean(card.name, 120), year: clean(card.year, 10), set: clean(card.set, 120),

@@ -136,7 +136,7 @@ export default async () => {
       await queueStore.setJSON(entry.key, { ...job, status: "publishing", lockedAt: new Date().toISOString() }, { onlyIfMatch: loaded.etag });
       due.push({ key: entry.key, job: { ...job, status: "publishing", lockedAt: new Date().toISOString() } });
     } catch {}
-    if (due.length >= 8) break;
+    if (due.length >= 10) break;
   }
   if (!due.length) return;
   let auth;

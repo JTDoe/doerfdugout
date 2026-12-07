@@ -1017,7 +1017,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     const result=await response.json();
     if(!response.ok||!result.ok)throw new Error(result.error||"Card analysis failed.");
     const card=result.card||{};
-    const mapping={cardName:"cardName",year:"year",set:"set",number:"number",team:"team",parallel:"parallel",title:"title",description:"description"};
+    const mapping={cardName:"cardName",year:"year",set:"set",number:"number",team:"team",parallel:"parallel",title:"title"};
     let count=0;
     Object.entries(mapping).forEach(([source,target])=>{if(card[source]!==undefined&&card[source]!==null&&String(card[source]).trim()!==""){$(target).value=String(card[source]);count++;}});
     currentCompsQuery=String(card.compsQuery||"").trim();
@@ -1036,6 +1036,8 @@ $("analyzeCard").addEventListener("click",async()=>{
     syncPreview();
     $("cardDetails").open=true;
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
+    $("description").value=buildBuyerDescription({title:$("title").value,name:$("cardName").value});
+    if(editingCardId){const saved=batch.find(entry=>entry.id===editingCardId);if(saved){saved.description=$("description").value;saved.aiDiscussionNotes=uncertainty;persistBatch();}}
     $("aiImportStatus").textContent="Card identification complete · "+(currentCardConfidence||"Confidence not available")+". "+(uncertainty.length?"Please check: "+uncertainty.join(" · "):"Review the card details and photos before saving.");
     $("statusLine").textContent="AI identification complete. Verify the card identity and listing details. Condition is not a required manual step.";
     updateListingProgress();
@@ -1414,7 +1416,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    const name=String(card.cardName||"").trim();
    const title=String(card.title||"").trim()||name||"Baseball card — needs identification";
    const item={
-    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"Near Mint or Better",description:String(card.description||"Please review photos for exact card details."),
+    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"Near Mint or Better",description:buildBuyerDescription({title,name}),aiDiscussionNotes:[...uncertainties],
     format:"Auction",price:"1.49",duration:"7",weight:"3",compsQuery:String(card.compsQuery||"").trim(),confidence:String(card.confidence||group.confidence||"low"),
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
     researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true,bulkOrderId
@@ -1507,7 +1509,13 @@ async function loadBatchCard(id){
   });
   editingCardId=id;
   listingChatHistory=[];
-  $("chatLog").innerHTML='<div class="bubble assistant"><small>DoerfDugout assistant</small>We are now working on this card. Ask me for listing edits or suggestions.</div>';
+  const discussionNotes=getAiDiscussionNotes(item);
+  const discussionIntro=discussionNotes.length?"I flagged a few details that need clarification before this card is ready. These notes are for our discussion only and will never be added to the eBay description.\\n\\n"+discussionNotes.map(note=>"• "+note).join("\\n")+"\\n\\nAsk me about any of these and I can help review the card details.":"We are now working on this card. Ask me for listing edits or suggestions.";
+  $("chatLog").innerHTML="";
+  const introBubble=document.createElement("div");introBubble.className="bubble assistant";
+  const introLabel=document.createElement("small");introLabel.textContent="DoerfDugout assistant";
+  const introText=document.createElement("div");introText.textContent=discussionIntro;
+  introBubble.append(introLabel,introText);$("chatLog").appendChild(introBubble);
   // Recover the known Okamoto test entry from the earlier successful photo analysis.
   // This is a local metadata repair only; it does not call either paid API.
   if(/okamoto test card/i.test(item.name||"") && !item.year && !item.set){
@@ -2086,6 +2094,14 @@ $("scheduleMode")?.addEventListener("change",()=>{schedulePrefs.mode=$("schedule
 $("fillSchedule")?.addEventListener("click",()=>{let count=0;batch.filter(item=>isActiveQueueCard(item)&&!item.scheduledDate).forEach(item=>{assignCardSchedule(item,"standard");count++;});persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=count?count+" unassigned card(s) added to the next available daily slots.":"All active cards already have a date.";});
 $("releaseToday")?.addEventListener("click",()=>{const release=batch.filter(item=>isActiveQueueCard(item));if(!release.length){$("scheduleStatus").textContent="There are no unsent cards to release.";return;}const today=localDateKey();release.forEach(item=>{item.scheduleType="priority";item.scheduledDate=today;item.scheduledEndDate=shiftDateKey(today,7);});schedulePrefs.mode="priority";$("scheduleMode").value="priority";saveSchedulePrefs();persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=release.length+" unsent card(s) moved to today's priority release queue. This changes the plan only; it does not publish them.";});
 
+function buildBuyerDescription(card){
+  const title=String(card?.title||card?.name||card?.cardName||"Baseball card").trim();
+  return "You will receive the exact card shown in the photos. Please see the photos for the item included.";
+}
+function getAiDiscussionNotes(item){
+  const notes=[...(Array.isArray(item?.reviewReasons)?item.reviewReasons:[]),item?.researchReason,item?.conditionNotes].map(value=>String(value||"").trim()).filter(Boolean);
+  return [...new Set(notes)].filter(note=>!/^front or back photo assignment/i.test(note));
+}
 function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain){
   const reasons=[];
   const add=(message)=>{if(!reasons.includes(message))reasons.push(message);};

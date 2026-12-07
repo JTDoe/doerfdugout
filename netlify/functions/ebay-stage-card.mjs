@@ -44,7 +44,6 @@ function makeAspects(card) {
     "Year Manufactured": [card.year],
     "Card Size": ["Standard"],
     "Language": ["English"],
-    "Autographed": ["No"],
     "Original/Licensed Reprint": ["Original"]
   };
   if (card.number) aspects["Card Number"] = [card.number];

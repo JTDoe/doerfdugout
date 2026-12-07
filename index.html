@@ -1074,6 +1074,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    status.textContent="Preparing card "+(groupIndex+1)+" of "+processedGroups.length+" for your queue…";
   }
   persistBatch();renderBatch();
+  resetNewCardForm();
   let searched=0,skipped=0,failed=0;
   for(const entry of created){
    const item=entry.item;

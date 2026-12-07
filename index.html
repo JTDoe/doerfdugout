@@ -1131,6 +1131,7 @@ $("findComps").addEventListener("click",async()=>{
     // Price guidance is advisory and separate from the user's default $1.49 auction start.
     if(Number(data.summary.priceCount)>=3 && Number.isFinite(Number(data.summary.median)) && Number(data.summary.median)>0){
       const medianPrice=Number(data.summary.median);
+      if(medianPrice<5){$("format").value="AUCTION";$("startingPrice").value="1.49";syncPreview();$("statusLine").textContent="Median sold price is under $5. Auction format and the $1.49 starting bid were applied automatically.";} 
       const guidance=document.createElement("div");guidance.className="price-guidance";
       const heading=document.createElement("h4");heading.textContent="Estimated target sale prices from matched sold comps";heading.style.margin="14px 0 6px";heading.style.fontSize="12px";
       const disclaimer=document.createElement("p");disclaimer.className="muted";disclaimer.textContent="Estimates only: based on the in-range sold median. Net estimate assumes 13.25% + $0.30 selling fees, before shipping, supplies, card cost, or any account-specific fee differences.";
@@ -1467,7 +1468,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
     const compData=await compResponse.json();
     if(!compResponse.ok||!compData.ok)throw new Error(compData.error||"Sold search failed");
     item.marketSignal={level:item.researchTier,creditsCharged:compData.creditsCharged,summary:compData.summary||null,exactMatchCount:compData.exactMatchCount||0,resultCount:compData.resultCount||0,checkedAt:new Date().toISOString()};
-    if(Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){item.price=Number(compData.summary.median).toFixed(2);item.priceBasis="Suggested from 90-day exact sold median; review before staging";}
+    if(Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){const median=Number(compData.summary.median);if(median<5){item.format="AUCTION";item.price="1.49";item.duration=item.duration||"DAYS_7";item.priceBasis="Median sold price under $5; default $1.49 auction start";}else{item.price=median.toFixed(2);item.priceBasis="Suggested from 90-day exact sold median; review before staging";}}
     else{item.status="Needs review";item.reviewReasons.push("Fewer than 3 exact priced sold comps; confirm price manually");}
     searched++;
    }catch(error){item.marketSignal={level:item.researchTier,error:String(error.message||"Sold search unavailable")};item.status="Needs review";item.reviewReasons.push("Sold comps lookup failed");failed++;}

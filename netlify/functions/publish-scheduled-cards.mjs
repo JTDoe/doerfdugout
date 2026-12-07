@@ -5,7 +5,7 @@ const CATEGORY_ID = "261328";
 const MERCHANT_LOCATION_KEY = "doerfdugout-home-77316";
 const LISTING_POLICIES = {
   fulfillmentPolicyId: "405963247023",
-  paymentPolicyId: "405963492023",
+  paymentPolicyId: "405963249023",
   returnPolicyId: "405963248023"
 };
 

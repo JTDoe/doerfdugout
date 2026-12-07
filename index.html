@@ -645,6 +645,13 @@ function renderSales(){
   });
 }
 renderSales();
+fetch("/.netlify/functions/ebay-sales-sync").then(r=>r.json()).then(data=>{
+  if(!data.ok)return;
+  salesRecords=data.sales||[];
+  localStorage.setItem(SALES_CACHE_KEY,JSON.stringify(salesRecords));
+  renderSales();
+  $("salesSyncStatus").textContent=data.syncedAt?"Last automatic/manual sync "+new Date(data.syncedAt).toLocaleString()+".":"Sales tracking is ready; waiting for first sync.";
+}).catch(()=>{});
 $("syncSales").addEventListener("click",async()=>{
   const button=$("syncSales");button.disabled=true;$("salesSyncStatus").textContent="Checking recent eBay orders…";
   try{

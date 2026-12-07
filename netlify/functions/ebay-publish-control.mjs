@@ -1,0 +1,75 @@
+import { getStore } from "@netlify/blobs";
+
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const MARKETPLACE = "EBAY_US";
+const LOCATION = "doerfdugout-home-77316";
+const POLICIES = {
+  fulfillmentPolicyId: "405963247023",
+  paymentPolicyId: "405963492023",
+  returnPolicyId: "405963248023"
+};
+function json(status, body) { return new Response(JSON.stringify(body), { status, headers }); }
+async function readJson(response) {
+  const raw = await response.text();
+  try { return raw ? JSON.parse(raw) : {}; } catch { return { raw: raw.slice(0, 300) }; }
+}
+async function getAuth() {
+  const store = getStore("doerfdugout-secrets");
+  const saved = await store.get("ebay-oauth", { type: "json" });
+  if (!saved?.refresh_token) throw new Error("No saved eBay authorization. Connect eBay first.");
+  const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env;
+  if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET) throw new Error("eBay API credentials are not configured in Netlify.");
+  const basic = Buffer.from(EBAY_CLIENT_ID + ":" + EBAY_CLIENT_SECRET).toString("base64");
+  const response = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
+    method: "POST",
+    headers: { Authorization: "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: saved.refresh_token })
+  });
+  const token = await readJson(response);
+  if (!response.ok || !token.access_token) throw new Error(token.error || "eBay authorization refresh failed.");
+  return { Authorization: "Bearer " + token.access_token, Accept: "application/json" };
+}
+async function check(auth, label, url, id) {
+  const response = await fetch(url, { headers: auth });
+  const data = await readJson(response);
+  if (!response.ok) return { name: label, ok: false, status: response.status, detail: data.errors?.[0]?.message || data.error || "eBay check failed." };
+  if (id) {
+    const rows = data[Object.keys(data).find(key => Array.isArray(data[key]))] || [];
+    const found = rows.some(row => String(row[Object.keys(row).find(key => /PolicyId$/.test(key))] || row.policyId || "") === id);
+    return { name: label, ok: found, detail: found ? "Configured policy found." : "Configured policy ID was not returned by eBay." };
+  }
+  return { name: label, ok: true, detail: "eBay returned this resource successfully." };
+}
+export default async (request) => {
+  if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+  try {
+    if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "DD_APP_ACCESS_CODE is not configured." });
+    const body = await request.json();
+    if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
+    const store = getStore("doerfdugout-publish-control");
+    const current = await store.get("settings", { type: "json" }) || { enabled: false };
+    if (body.action === "status") return json(200, { ok: true, enabled: current.enabled === true, updatedAt: current.updatedAt || null });
+    if (body.action === "disable") {
+      await store.setJSON("settings", { enabled: false, updatedAt: new Date().toISOString(), changedBy: "workspace" });
+      return json(200, { ok: true, enabled: false, message: "Automatic publishing is disabled. Existing scheduled jobs are retained." });
+    }
+    if (body.action === "enable") {
+      if (current.preflightPassed !== true) return json(409, { ok: false, error: "Run a successful eBay preflight before enabling publishing." });
+      await store.setJSON("settings", { ...current, enabled: true, updatedAt: new Date().toISOString() });
+      return json(200, { ok: true, enabled: true, message: "Automatic publishing is enabled." });
+    }
+    if (body.action !== "preflight") return json(400, { ok: false, error: "Choose preflight, enable, disable, or status." });
+    const auth = await getAuth();
+    const checks = await Promise.all([
+      check(auth, "Fulfillment policy", "https://api.ebay.com/sell/account/v1/fulfillment_policy?marketplace_id=" + MARKETPLACE, POLICIES.fulfillmentPolicyId),
+      check(auth, "Payment policy", "https://api.ebay.com/sell/account/v1/payment_policy?marketplace_id=" + MARKETPLACE, POLICIES.paymentPolicyId),
+      check(auth, "Return policy", "https://api.ebay.com/sell/account/v1/return_policy?marketplace_id=" + MARKETPLACE, POLICIES.returnPolicyId),
+      check(auth, "Merchant location", "https://api.ebay.com/sell/inventory/v1/location/" + encodeURIComponent(LOCATION))
+    ]);
+    const passed = checks.every(item => item.ok);
+    await store.setJSON("settings", { enabled: false, preflightPassed: passed, checks, preflightAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    return json(200, { ok: true, passed, enabled: false, checks, message: passed ? "Account-level checks passed. Publishing remains disabled until you explicitly enable it." : "One or more account-level checks failed. Publishing remains disabled." });
+  } catch (error) {
+    return json(502, { ok: false, enabled: false, error: String(error.message || "eBay preflight failed.").slice(0, 300) });
+  }
+};

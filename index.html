@@ -698,9 +698,9 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
             <div class="field"><label for="weight">Package weight</label><input id="weight" value="3 oz"></div>
             <div class="field full"><label for="description">Description</label><textarea id="description" placeholder="Listing description will be prepared here"></textarea></div>
           </div>
-          <div class="actions"><button class="primary" id="addToBatch" type="button">Save listing</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
+          <div class="actions"><button class="primary" id="addToBatch" type="button">Save draft</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
-          <div class="notice">Safety check: Stage eBay offer creates an unpublished eBay Inventory API offer. It may not appear in Seller Hub Drafts. DoerfDugout does not publish offers.</div>
+          <div class="notice">Saving keeps this card as a draft in DoerfDugout. It does not make the listing live on eBay. You can review it in Your listings before choosing when to publish.</div>
         </div>
       </div>
       <details class="assistant-drawer">
@@ -866,7 +866,7 @@ $("chatForm").addEventListener("submit", async event => {
     const answerLabel=document.createElement("small");answerLabel.textContent="DoerfDugout assistant";
     const answerText=document.createElement("div");answerText.textContent=data.reply;
     answer.append(answerLabel,answerText);$("chatLog").appendChild(answer);
-    if(Object.keys(data.updates||{}).length)$("statusLine").textContent="The assistant updated the requested listing fields. Review them, then click "+(editingCardId?"Update card in batch":"Add card to batch")+" to save.";
+    if(Object.keys(data.updates||{}).length)$("statusLine").textContent="The assistant updated the requested listing fields. Review them, then click "+(editingCardId?"Update draft":"Save draft")+" to save.";
     else $("statusLine").textContent="AI assistant replied. No listing fields were changed.";
   }catch(error){
     const answer=document.createElement("div");answer.className="bubble assistant";
@@ -962,7 +962,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     syncPreview();
     $("cardDetails").open=true;
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
-    $("aiImportStatus").textContent="Identified "+count+" fields · Confidence: "+(currentCardConfidence||"not supplied")+". "+(uncertainty.length?"Needs review: "+uncertainty.join(" · "):"Check the photos and confirm all details before saving.")+(result.usage?" API tokens: "+(result.usage.total_tokens||"reported"):"");
+    $("aiImportStatus").textContent="Card identification complete · "+(currentCardConfidence||"Confidence not available")+". "+(uncertainty.length?"Please check: "+uncertainty.join(" · "):"Review the card details and photos before saving.");
     $("statusLine").textContent="AI identification complete. Verify every field; condition is only a photo-based observation.";
     updateListingProgress();
     // Automatically run the sold-comps lookup after successful identification.
@@ -2022,7 +2022,7 @@ $("addToBatch").addEventListener("click",async()=>{
       document.querySelector('.top-nav a[href="#offers"]')?.click();
       requestAnimationFrame(()=>{const row=document.querySelector('[data-card-id="'+CSS.escape(item.id)+'"]');row?.scrollIntoView({behavior:"smooth",block:"center"});});
     }
-    $("statusLine").textContent=saved ? "Card details updated and saved. Nothing was sent to eBay." : "Updated for this session, but browser storage could not save it.";
+    $("statusLine").textContent=saved ? "Draft updated in DoerfDugout. It is not live on eBay." : "Updated for this session, but browser storage could not save it.";
     updateListingProgress();
     return;
   }
@@ -2037,7 +2037,7 @@ $("addToBatch").addEventListener("click",async()=>{
   if(saved && photosSaved){
     if(currentBulkGroup){const completedGroup=currentBulkGroup;bulkIntake=bulkIntake.filter(item=>(item.group||"Ungrouped")!==completedGroup);currentBulkGroup=null;try{await saveBulkIntake();renderBulkIntake();}catch(error){$("bulkIntakeStatus").textContent="Card saved to batch, but its intake photos remain queued because the intake update could not be saved.";}}
     resetNewCardForm();
-    $("statusLine").textContent="Card saved to batch with its photos. Ready for the next card. Nothing has been sent to eBay.";
+    $("statusLine").textContent="Draft saved with its photos. You can find it under Your listings. It is not live on eBay.";
   }else{
     $("statusLine").textContent=saved
       ? "Card details are in the batch, but photo storage failed. Your form was kept so you can retry the photos."

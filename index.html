@@ -82,6 +82,31 @@ main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-v
 .claims-settings .muted{line-height:1.5}
 #claimsAccessCodeField{max-width:420px!important}
 @media(max-width:620px){.claims-settings>summary{align-items:flex-start;flex-direction:column;gap:4px}}
+
+/* Streamlined listing workflow */
+.listing-workflow{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:12px 15px;border:1px solid #243852;border-radius:13px;background:#0b1626}
+.workflow-step{display:flex;align-items:center;gap:8px;color:#9aacc4;white-space:nowrap;font-size:11px}
+.workflow-step span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#172a43;color:#9fc5ff;font-size:10px;font-weight:800}
+.workflow-step.active{color:#e7f0ff}.workflow-step.active span{background:#1d4ed8;color:white}
+.workflow-line{height:1px;flex:1;background:#2a3e59;min-width:12px}
+.photo-settings,.workflow-tools,.card-details,.assistant-drawer{margin-top:12px;border:1px solid #293e59;border-radius:12px;background:#0b1626;overflow:hidden}
+.photo-settings>summary,.workflow-tools>summary,.card-details>summary,.assistant-drawer>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;padding:12px 13px;cursor:pointer}
+.photo-settings>summary::-webkit-details-marker,.workflow-tools>summary::-webkit-details-marker,.card-details>summary::-webkit-details-marker,.assistant-drawer>summary::-webkit-details-marker{display:none}
+.photo-settings>summary>span:first-child,.workflow-tools>summary>span:first-child,.card-details>summary>span:first-child,.assistant-drawer>summary>span:first-child{display:flex;flex-direction:column;gap:3px}
+.photo-settings summary strong,.workflow-tools summary strong,.card-details summary strong,.assistant-drawer summary strong{font-size:11px;color:#dbeafe}
+.photo-settings summary small,.workflow-tools summary small,.card-details summary small,.assistant-drawer summary small{font-size:10px;color:#8fa3bd;font-weight:400}
+.tools-state{font-size:10px;color:#8fbaff;white-space:nowrap}
+.photo-settings[open]>summary,.workflow-tools[open]>summary,.card-details[open]>summary,.assistant-drawer[open]>summary{border-bottom:1px solid #253851}
+.photo-settings-body,.workflow-tools-body,.card-details-body,.assistant-drawer-body{padding:12px}
+.photo-settings .studio-tools{margin:0;border:0;background:transparent;padding:2px}
+.workflow-tools .ai-import{margin:0 0 10px}.workflow-tools .ai-import:last-child{margin-bottom:0}
+.card-details .fields{margin-top:0}
+.listing-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.listing-side .preview{margin-top:0}
+.assistant-drawer .chat{min-height:300px;border:0;box-shadow:none;background:transparent}
+.assistant-drawer .chat-log{min-height:150px}
+.listing-side .preview .panel-body{padding:17px}
+@media(max-width:700px){.listing-workflow{gap:6px;padding:10px;overflow-x:auto}.workflow-step{font-size:10px;gap:5px}.workflow-step span{width:21px;height:21px}.workflow-line{min-width:7px}.photo-settings>summary,.workflow-tools>summary,.card-details>summary,.assistant-drawer>summary{padding:11px}}
 </style>
 </head>
 <body>
@@ -168,6 +193,12 @@ main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-v
       <div class="batch-list" id="expenseList"><div class="batch-empty">No expenses recorded yet.</div></div>
     </div>
   </section>
+    <div class="listing-workflow" aria-label="Listing workflow">
+      <div class="workflow-step active"><span>01</span><b>Add photos</b></div><div class="workflow-line"></div>
+      <div class="workflow-step"><span>02</span><b>Identify card</b></div><div class="workflow-line"></div>
+      <div class="workflow-step"><span>03</span><b>Review listing</b></div><div class="workflow-line"></div>
+      <div class="workflow-step"><span>04</span><b>Stage offer</b></div>
+    </div>
   <div class="workspace" id="workspace">
     <section class="panel">
       <div class="panel-head"><h2>1. Card photos & details</h2><span class="muted">Front + back</span></div>
@@ -178,44 +209,52 @@ main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-v
         </div>
         
         <div class="photo-file-status"><span id="frontFileName">No front photo selected</span><span id="backFileName">No back photo selected</span></div>
-        <div class="studio-tools"><div><strong style="font-size:12px">Photo Studio</strong><div class="studio-label">One consistent treatment for front and back</div></div><div class="studio-switch"><button type="button" id="photoNatural" aria-pressed="true">Natural</button><button type="button" id="photoEnhanced" aria-pressed="false">Enhanced</button></div><div class="studio-note" id="photoStudioNote">Natural is selected. Original photos are preserved unchanged.</div></div>
+        <details class="photo-settings">
+          <summary><span><strong>Photo Studio</strong><small>Natural or gentle enhancement</small></span><span class="tools-state">Optional</span></summary>
+          <div class="photo-settings-body">
+          <div class="studio-tools"><div><strong style="font-size:12px">Photo Studio</strong><div class="studio-label">One consistent treatment for front and back</div></div><div class="studio-switch"><button type="button" id="photoNatural" aria-pressed="true">Natural</button><button type="button" id="photoEnhanced" aria-pressed="false">Enhanced</button></div><div class="studio-note" id="photoStudioNote">Natural is selected. Original photos are preserved unchanged.</div></div>
+  
+          </div>
+        </details>
         <div class="upload-note">Photos are saved in this browser. Upload them securely to eBay before creating a listing—no Imgur or public image-hosting account.</div>
          <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button">Upload photos to eBay</button></div>
          <div class="muted" id="photoUploadStatus" aria-live="polite">Select a front and/or back photo, then test the eBay upload.</div>
-        <div class="ai-import">
-          <div class="ai-import-head"><strong>AI card recognition</strong><span>Direct photo analysis</span></div>
-          <p>Enter your workspace access code only when using AI card identification, the AI listing assistant, or a fresh sold-comps search. Your OpenAI key stays on the server.</p>
-          <div class="field" id="aiAccessCodeField" hidden><label for="appAccessCode">Workspace access code (AI features and comps)</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter access code when prompted"></div>
-          <div class="ai-import-actions"><button class="primary" id="analyzeCard" type="button">Identify card from photos</button></div>
-          <div class="muted" id="aiImportStatus" aria-live="polite">AI results will fill the card fields. You review everything before saving.</div>
-        </div>
-        <div class="ai-import" id="compsPanel">
-          <div class="ai-import-head"><strong>90-day sold comps</strong><span>Accuracy-first matching</span></div>
-          <div class="ai-import-actions"><button class="secondary" id="findComps" type="button">Find matching sold cards</button></div>
-          <div class="muted" id="compsStatus" aria-live="polite">Sold prices will be shown separately from active asking prices.</div>
-          <div id="compsResults"></div>
-        </div>
-        <div class="fields">
-          <div class="field full"><label for="cardName">Player / card name</label><input id="cardName" placeholder="Identified after card upload"></div>
-          <div class="field"><label for="year">Year</label><input id="year" placeholder="Year"></div>
-          <div class="field"><label for="set">Set / insert</label><input id="set" placeholder="Set or insert"></div>
-          <div class="field"><label for="number">Card number</label><input id="number" placeholder="Card number"></div>
-          <div class="field"><label for="team">Team</label><input id="team" placeholder="Team"></div>
-          <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
-          <div class="field"><label for="condition">Condition</label><select id="condition"><option selected>Needs review</option><option>Near Mint or Better</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Fair</option><option>Poor</option></select></div>
-        </div>
+        <details class="workflow-tools" id="researchTools">
+          <summary><span><strong>Research tools</strong><small>AI card recognition · 90-day sold comps</small></span><span class="tools-state">Optional</span></summary>
+          <div class="workflow-tools-body">
+          <div class="ai-import">
+            <div class="ai-import-head"><strong>AI card recognition</strong><span>Direct photo analysis</span></div>
+            <p>Enter your workspace access code only when using AI card identification, the AI listing assistant, or a fresh sold-comps search. Your OpenAI key stays on the server.</p>
+            <div class="field" id="aiAccessCodeField" hidden><label for="appAccessCode">Workspace access code (AI features and comps)</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter access code when prompted"></div>
+            <div class="ai-import-actions"><button class="primary" id="analyzeCard" type="button">Identify card from photos</button></div>
+            <div class="muted" id="aiImportStatus" aria-live="polite">AI results will fill the card fields. You review everything before saving.</div>
+          </div>
+          <div class="ai-import" id="compsPanel">
+            <div class="ai-import-head"><strong>90-day sold comps</strong><span>Accuracy-first matching</span></div>
+            <div class="ai-import-actions"><button class="secondary" id="findComps" type="button">Find matching sold cards</button></div>
+            <div class="muted" id="compsStatus" aria-live="polite">Sold prices will be shown separately from active asking prices.</div>
+            <div id="compsResults"></div>
+          </div>
+          </div>
+        </details>
+
+        <details class="card-details" id="cardDetails">
+          <summary><span><strong>Card details</strong><small>Review identification and condition before staging</small></span><span class="tools-state">Edit details</span></summary>
+          <div class="card-details-body">
+          <div class="fields">
+            <div class="field full"><label for="cardName">Player / card name</label><input id="cardName" placeholder="Identified after card upload"></div>
+            <div class="field"><label for="year">Year</label><input id="year" placeholder="Year"></div>
+            <div class="field"><label for="set">Set / insert</label><input id="set" placeholder="Set or insert"></div>
+            <div class="field"><label for="number">Card number</label><input id="number" placeholder="Card number"></div>
+            <div class="field"><label for="team">Team</label><input id="team" placeholder="Team"></div>
+            <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
+            <div class="field"><label for="condition">Condition</label><select id="condition"><option selected>Needs review</option><option>Near Mint or Better</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Fair</option><option>Poor</option></select></div>
+          </div>
+          </div>
+        </details>
       </div>
     </section>
-    <section>
-      <div class="panel chat">
-        <div class="panel-head"><h2>2. AI listing assistant</h2><span class="muted">Card-specific help</span></div>
-        <div class="chat-log" id="chatLog" aria-live="polite">
-          <div class="bubble assistant"><small>DoerfDugout assistant</small>Upload a card to start a new listing. This conversation will be dedicated to that card.</div>
-          
-        </div>
-        <form class="chat-compose" id="chatForm"><textarea id="chatInput" placeholder="Suggest a change or ask a question…" aria-label="Message about this listing"></textarea><button class="send" type="submit">Ask</button></form>
-        <div class="chat-foot">Ask for title or description edits, listing suggestions, or help with this card. AI usage is protected by your workspace code and monthly limit.</div>
-      </div>
+    <section class="listing-side">
       <div class="panel preview">
         <div class="panel-head"><h2>3. Listing preview</h2><span class="muted">Editable fields</span></div>
         <div class="panel-body">
@@ -233,6 +272,20 @@ main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-v
           <div class="notice">Safety check: Stage eBay offer creates an unpublished eBay Inventory API offer. It may not appear in Seller Hub Drafts. DoerfDugout does not publish offers.</div>
         </div>
       </div>
+      <details class="assistant-drawer">
+        <summary><span><strong>AI listing assistant</strong><small>Ask for title, description, or listing suggestions</small></span><span class="tools-state">Open assistant</span></summary>
+        <div class="assistant-drawer-body">
+          <div class="panel chat">
+        <div class="panel-head"><h2>2. AI listing assistant</h2><span class="muted">Card-specific help</span></div>
+        <div class="chat-log" id="chatLog" aria-live="polite">
+          <div class="bubble assistant"><small>DoerfDugout assistant</small>Upload a card to start a new listing. This conversation will be dedicated to that card.</div>
+          
+        </div>
+        <form class="chat-compose" id="chatForm"><textarea id="chatInput" placeholder="Suggest a change or ask a question…" aria-label="Message about this listing"></textarea><button class="send" type="submit">Ask</button></form>
+        <div class="chat-foot">Ask for title or description edits, listing suggestions, or help with this card. AI usage is protected by your workspace code and monthly limit.</div>
+          </div>
+        </div>
+      </details>
     </section>
   </div>
 </main>

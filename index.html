@@ -239,7 +239,7 @@ a{color:#91c4ff}
 <body>
 <header>
   <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
-  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">List a card</a><a href="#offers">Offers</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">List a card</a><a href="#offers">Drafts &amp; listings</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
 </header>
 <main>
   <div class="intro">
@@ -269,14 +269,26 @@ a{color:#91c4ff}
     </div>
   </section>
   <section class="panel batch-panel" id="offers">
-    <div class="panel-head"><h2>Batch &amp; staged offers</h2><span class="batch-count" id="batchCount">0 cards queued</span></div>
+    <div class="panel-head"><h2>Drafts &amp; listings</h2><span class="batch-count" id="batchCount">0 drafts</span></div>
     <div class="panel-body">
-      <p class="muted" style="margin:0 0 12px">Unpublished Inventory API offers are tracked here. They may not appear in Seller Hub Drafts. Keep this queue until each offer is managed.</p>
-      <div class="panel-head" style="padding:0 0 8px;border:0"><h3 style="font-size:12px;margin:0">Staged eBay offers</h3><span class="batch-count" id="stagedOfferCount">0 offers</span></div>
-      <div class="batch-list" id="stagedOfferList" style="margin-bottom:14px"><div class="batch-empty">No eBay offers have been staged yet.</div></div>
-      <div class="batch-empty" id="batchEmpty">Your cards will appear here as you add them. Each card stays a separate eBay listing.</div>
+      <p class="muted" style="margin:0 0 14px">Follow each card from a saved draft to an eBay draft and, once published, a live listing. Sending a card to eBay does not publish it.</p>
+      <div class="comp-summary" id="listingQueueSummary">
+        <div class="comp-stat"><b id="localDraftCount">0</b><span>Drafts · only in DoerfDugout</span></div>
+        <div class="comp-stat"><b id="ebayDraftCount">0</b><span>eBay drafts · unpublished</span></div>
+        <div class="comp-stat"><b id="liveListingCount">0</b><span>Live listings · published</span></div>
+        <div class="comp-stat"><b id="reviewCardCount">0</b><span>Need your review</span></div>
+      </div>
+      <div class="panel-head" style="padding:12px 0 8px;border:0"><h3 style="font-size:13px;margin:0">Drafts</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
+      <p class="muted" style="margin:0 0 9px">Saved in this browser only. These cards have not been sent to eBay.</p>
+      <div class="batch-empty" id="batchEmpty">No drafts yet. Add or import cards to start your queue.</div>
       <div class="batch-list" id="batchList" hidden></div>
-      <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear unsent cards</button><span class="muted">Unsent cards stay in this browser · staged offers are protected</span></div>
+      <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear drafts not sent to eBay</button><span class="muted">Cards already sent to eBay are kept separate and protected.</span></div>
+      <div class="panel-head" style="padding:20px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">eBay drafts</h3><span class="batch-count" id="stagedOfferCount">0 cards</span></div>
+      <p class="muted" style="margin:0 0 9px">Sent to eBay, but not published. Buyers cannot see these yet.</p>
+      <div class="batch-list" id="stagedOfferList" style="margin-bottom:14px"><div class="batch-empty">No eBay drafts yet.</div></div>
+      <div class="panel-head" style="padding:20px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">Live listings</h3><span class="batch-count" id="liveListingLabel">0 cards</span></div>
+      <p class="muted" style="margin:0 0 9px">Published on eBay and visible to buyers.</p>
+      <div class="batch-list" id="liveListingList"><div class="batch-empty">No live listings confirmed yet.</div></div>
     </div>
   </section>
   <section class="panel batch-panel" id="salesTracker"><div class="panel-body">      <div class="panel-head sales-anchor" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
@@ -1420,52 +1432,57 @@ async function refreshServerStagedOffers(){
 }
 function renderBatch(){
   const stagedMap=new Map(serverStagedOffers.map(offer=>[offer.offerId,{...offer,ebayStatus:offer.status,title:offer.title||("eBay SKU "+offer.sku)}]));
-  batch.filter(item=>item.offerId).forEach(item=>stagedMap.set(item.offerId,item));
-  const staged=[...stagedMap.values()];
-  $("stagedOfferCount").textContent = staged.length + (staged.length === 1 ? " offer" : " offers");
-  $("stagedOfferList").innerHTML = "";
-  if (!staged.length) {
-    const empty = document.createElement("div"); empty.className = "batch-empty"; empty.textContent = "No eBay offers have been staged yet."; $("stagedOfferList").append(empty);
-  } else {
-    staged.forEach(item => {
-      const row = document.createElement("div"); row.className = "batch-row";
-      const info = document.createElement("div");
-      const name = document.createElement("div"); name.className = "batch-name"; name.textContent = item.title || item.name || "Untitled card";
-      const meta = document.createElement("div"); meta.className = "batch-meta"; meta.textContent = "Offer ID " + item.offerId + " · " + (item.ebayStatus || "Status not recorded") + " · " + ((item.ebayCreatedAt || item.createdAt) ? new Date(item.ebayCreatedAt || item.createdAt).toLocaleString() : "Time unavailable");
-      const details = document.createElement("div"); details.className = "batch-meta"; details.textContent = item.format ? item.format + " · $" + Number(item.price || 0).toFixed(2) : (item.sku || "Inventory API offer");
-      info.append(name, meta, details);
-      const status = document.createElement("span"); status.className = "batch-status"; status.textContent = item.ebayStatus || item.status || "Unknown";
-      row.append(info, status); $("stagedOfferList").append(row);
+  batch.filter(item=>item.offerId).forEach(item=>stagedMap.set(item.offerId,{...item,ebayStatus:item.ebayStatus||item.status}));
+  const allEbay=[...stagedMap.values()];
+  const live=allEbay.filter(item=>String(item.ebayStatus||item.status||"").toUpperCase()==="PUBLISHED");
+  const ebayDrafts=allEbay.filter(item=>String(item.ebayStatus||item.status||"").toUpperCase()!=="PUBLISHED");
+  const drafts=batch.filter(item=>!item.offerId);
+  const needsReview=drafts.filter(item=>item.status==="Needs review");
+  $("batchCount").textContent=drafts.length+(drafts.length===1?" draft":" drafts");
+  $("localDraftCount").textContent=String(drafts.length);
+  $("localDraftLabel").textContent=drafts.length+(drafts.length===1?" card":" cards");
+  $("ebayDraftCount").textContent=String(ebayDrafts.length);
+  $("stagedOfferCount").textContent=ebayDrafts.length+(ebayDrafts.length===1?" card":" cards");
+  $("liveListingCount").textContent=String(live.length);
+  $("liveListingLabel").textContent=live.length+(live.length===1?" card":" cards");
+  $("reviewCardCount").textContent=String(needsReview.length);
+  $("batchEmpty").hidden=drafts.length>0;
+  $("batchList").hidden=drafts.length===0;
+  $("batchList").innerHTML="";
+  drafts.forEach(item=>{
+    if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
+    const row=document.createElement("div");row.className="batch-row";
+    const info=document.createElement("div");
+    const open=document.createElement("button");open.className="tiny-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Open this card's saved details";open.addEventListener("click",()=>loadBatchCard(item.id));
+    const meta=document.createElement("div");meta.className="batch-meta";
+    meta.textContent="Draft · Not sent to eBay · "+item.format+" · $"+item.price+(item.scheduledDate?" · "+prettyScheduleDate(item.scheduledDate):" · Not scheduled")+(item.researchTier?" · Research: "+item.researchTier:"")+(item.marketSignal?.summary?.median!=null?" · Median comps $"+Number(item.marketSignal.summary.median).toFixed(2):"");
+    info.append(open,meta);
+    const controls=document.createElement("div");controls.className="batch-controls";
+    if(item.status==="Needs review"){
+      const review=document.createElement("span");review.className="batch-status";review.textContent="Needs review";review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
+    }else{
+      const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Ready for eBay"?"Ready to send":"Draft";controls.append(status);
+    }
+    const send=document.createElement("button");send.className="tiny-button";send.type="button";send.textContent=item.status==="Needs review"?"Review card":"Send to eBay";send.addEventListener("click",()=>item.status==="Needs review"?loadBatchCard(item.id):stageBatchCardOnEbay(item));
+    const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});
+    controls.append(send,remove);row.append(info,controls);$("batchList").append(row);
+  });
+  function renderEbayRows(items,target,emptyText,isLive){
+    target.innerHTML="";
+    if(!items.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent=emptyText;target.append(empty);return;}
+    items.forEach(item=>{
+      const row=document.createElement("div");row.className="batch-row";
+      const info=document.createElement("div");
+      const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||item.name||("eBay SKU "+item.sku);
+      const meta=document.createElement("div");meta.className="batch-meta";
+      meta.textContent=(isLive?"Published on eBay":"Saved on eBay · Not published")+" · "+(item.format||"Listing")+(item.price!=null?" · $"+Number(item.price).toFixed(2):"")+(item.offerId?" · eBay reference "+item.offerId:"");
+      info.append(name,meta);
+      const status=document.createElement("span");status.className="batch-status";status.textContent=isLive?"LIVE ON EBAY":"EBAY DRAFT";
+      row.append(info,status);target.append(row);
     });
   }
-  $("batchCount").textContent = batch.length + (batch.length === 1 ? " card queued" : " cards queued");
-  $("batchEmpty").hidden = batch.length > 0;
-  $("batchList").hidden = batch.length === 0;
-  $("batchList").innerHTML = "";
-  batch.forEach((item,index)=>{
-    if(!["Queued","In progress","Needs review","Ready for eBay","Sold","Paid","Shipped","Cancelled"].includes(item.status)) item.status="Queued";
-    const row=document.createElement("div"); row.className="batch-row";
-    const info=document.createElement("div");
-    const open=document.createElement("button"); open.className="tiny-button"; open.type="button"; open.textContent=item.title || item.name || "Untitled card"; open.title="Open this card's saved details";
-    open.addEventListener("click",()=>loadBatchCard(item.id));
-    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price+(item.scheduledDate?" · "+prettyScheduleDate(item.scheduledDate):" · Not scheduled")+(item.researchTier?" · Research: "+item.researchTier:"")+(item.reviewReasons?.length?" · Review: "+item.reviewReasons.slice(0,2).join("; "):"")+(item.marketSignal?.summary?.median!=null?" · Median comps $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.offerId?" · eBay offer "+item.offerId+" ("+item.ebayStatus+")":"")+(item.soldOrderId?" · Order "+item.soldOrderId:"");
-    info.append(open,meta);
-    const controls=document.createElement("div"); controls.className="batch-controls";
-    const status=document.createElement("select"); status.className="batch-status"; status.setAttribute("aria-label","Status for "+(item.title || item.name || "card"));
-    ["Queued","In progress","Needs review","Ready for eBay","Sold","Paid","Shipped","Cancelled"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;status.append(option);});
-    status.value=item.status;
-    status.addEventListener("change",()=>{item.status=status.value;persistBatch();$("statusLine").textContent="Status updated to "+item.status+". Saved in this browser only; nothing was sent to eBay.";});
-    const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.disabled=Boolean(item.offerId); remove.title=item.offerId?"Keep this card in the queue so its staged eBay offer remains tracked.":"Remove this unsent card"; remove.addEventListener("click",async()=>{const removed=batch.splice(index,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch(error){}renderBatch();});
-    const stage = document.createElement("button");
-    stage.className = "tiny-button";
-    stage.type = "button";
-    stage.textContent = item.offerId ? "eBay offer " + item.ebayStatus : "Stage eBay offer";
-    stage.disabled = Boolean(item.offerId);
-    stage.title = item.offerId ? "Offer ID " + item.offerId : "Create and verify a separate unpublished eBay offer";
-    stage.addEventListener("click",()=>stageBatchCardOnEbay(item));
-    controls.append(status,stage,remove);
-    row.append(info,controls); $("batchList").append(row);
-  });
+  renderEbayRows(ebayDrafts,$("stagedOfferList"),"No eBay drafts yet. Use Send to eBay on a local draft to create one.",false);
+  renderEbayRows(live,$("liveListingList"),"No live listings confirmed yet. A listing appears here only after eBay reports it as published.",true);
   renderSchedule();
 }
 
@@ -1731,7 +1748,7 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
   const links=[...document.querySelectorAll(".top-nav a")];
   const views=[
     {id:"workspace",view:"listing",label:"List a card",title:"Build your next listing",desc:"Create accurate listings, enhance photos, and stage unpublished eBay offers."},
-    {id:"offers",view:"offers",label:"Offers",title:"Offers & inventory queue",desc:"Review staged eBay offers and cards waiting to be listed."},
+    {id:"offers",view:"offers",label:"Offers",title:"Drafts & listings",desc:"Manage local drafts, unpublished eBay drafts, and confirmed live listings."},
     {id:"salesTracker",view:"sales",label:"Sales",title:"Sales & claims",desc:"Track completed orders, review buyer inquiries, and manage shipping claims."},
     {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Expenses & records",desc:"Keep card purchases, shipping costs, receipts, and exports organized."},
     {id:"listingSchedule",view:"schedule",label:"Schedule",title:"Listing calendar & queue",desc:"Fill your daily listing targets, reserve Sundays for premium cards, and override the queue for new releases."}

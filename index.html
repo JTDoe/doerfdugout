@@ -1414,7 +1414,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    const name=String(card.cardName||"").trim();
    const title=String(card.title||"").trim()||name||"Baseball card — needs identification";
    const item={
-    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),description:String(card.description||"Please review photos for exact card details."),
+    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"Near Mint or Better",description:String(card.description||"Please review photos for exact card details."),
     format:"Auction",price:"1.49",duration:"7",weight:"3",compsQuery:String(card.compsQuery||"").trim(),confidence:String(card.confidence||group.confidence||"low"),
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
     researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true,bulkOrderId
@@ -2089,6 +2089,11 @@ $("releaseToday")?.addEventListener("click",()=>{const release=batch.filter(item
 function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain){
   const reasons=[];
   const add=(message)=>{if(!reasons.includes(message))reasons.push(message);};
+  // Cards default to Near Mint or Better; only clear physical damage is escalated.
+  const conditionNotes=String(item.conditionNotes||details.conditionNotes||"");
+  const defectPattern=/\b(crease[sd]?|crack(?:ed)?|dent(?:ed)?|bend(?:ed)?|fold(?:ed)?|tear(?:s|ing)?|stain(?:ed)?|water damage|surface scratch(?:es)?|deep scratch(?:es)?|corner damage|edge damage|paper loss|ink mark|writing on (?:the )?card|missing (?:paper|piece)|major print line)\b/i;
+  const negatedDefect=/\b(no|not|without|cannot see|unable to confirm|not visible)\b.{0,35}\b(crease|crack|dent|bend|fold|tear|stain|scratch|damage|paper loss|ink mark)\b/i.test(conditionNotes);
+  if(item.obviousDefect===true||item.conditionIssue===true||(defectPattern.test(conditionNotes)&&!negatedDefect))add("AI noticed a possible visible defect: "+(conditionNotes.trim()||"Please inspect the card photos before listing."));
   if(!String(details.name||"").trim())add("Add the player or card name.");
   if(!String(details.year||"").trim())add("Confirm the card year.");
   if(!String(details.set||"").trim())add("Confirm the set or insert.");
@@ -2153,7 +2158,7 @@ $("addToBatch").addEventListener("click",async()=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}
-  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("format").value==="AUCTION"?($("duration").value||"DAYS_7"):"",weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoMode,photoUrls:{...uploadedPhotoUrls}};
+  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:"Near Mint or Better",description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("format").value==="AUCTION"?($("duration").value||"DAYS_7"):"",weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoMode,photoUrls:{...uploadedPhotoUrls}};
   if(editingCardId){
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}

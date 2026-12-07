@@ -46,7 +46,7 @@ async function verifyNotification(rawBody, signatureHeader) {
   let signature;
   try { signature = JSON.parse(Buffer.from(signatureHeader, "base64").toString("utf8")); }
   catch { return false; }
-  if (!signature?.kid || !signature?.signature || signature.alg !== "ecdsa" || signature.digest !== "SHA256") return false;
+  if (!signature?.kid || !signature?.signature) return false;
   const token = await appAccessToken();
   const keyResponse = await fetch(API_BASE + "/commerce/notification/v1/public_key/" + encodeURIComponent(signature.kid), {
     headers: { Authorization: "Bearer " + token, Accept: "application/json" }
@@ -56,7 +56,8 @@ async function verifyNotification(rawBody, signatureHeader) {
   const pem = keyData.key.includes("BEGIN PUBLIC KEY")
     ? keyData.key
     : keyData.key.replace(/^(.+)$/, "-----BEGIN PUBLIC KEY-----\n$1\n-----END PUBLIC KEY-----");
-  const verifier = crypto.createVerify("SHA256");
+  // Match eBay's official Event Notification Node.js SDK verification algorithm.
+  const verifier = crypto.createVerify("ssl3-sha1");
   verifier.update(rawBody);
   verifier.end();
   return verifier.verify(pem, signature.signature, "base64");

@@ -57,8 +57,13 @@ async function verifyNotification(rawBody, signatureHeader) {
   const pem = keyData.key.includes("BEGIN PUBLIC KEY")
     ? keyData.key
     : keyData.key.replace(/^(.+)$/, "-----BEGIN PUBLIC KEY-----\n$1\n-----END PUBLIC KEY-----");
-  // Match eBay's official Event Notification Node.js SDK verification algorithm.
-  const verifier = crypto.createVerify("ssl3-sha1");
+  // eBay's X-EBAY-SIGNATURE header identifies ECDSA and the digest.
+  // Use the declared digest (normally SHA256); "ssl3-sha1" is rejected by
+  // modern Node/OpenSSL 3 runtimes and cannot verify current eBay payloads.
+  const digest = String(signature.digest || "SHA256").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (String(signature.alg || "").toLowerCase() !== "ecdsa") return false;
+  if (!["sha256", "sha1"].includes(digest)) return false;
+  const verifier = crypto.createVerify(digest);
   verifier.update(rawBody);
   verifier.end();
   return verifier.verify(pem, signature.signature, "base64");
@@ -162,7 +167,7 @@ export default async request => {
     await healthStore.setJSON("_notification-health", arrival);
     let signatureValid = false;
     try {
-      signatureValid = await verifyNotification(JSON.stringify(body), signature);
+      signatureValid = await verifyNotification(rawBody, signature);
     } catch (verificationError) {
       await healthStore.setJSON("_notification-health", {
         ...arrival,

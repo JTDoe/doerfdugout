@@ -1036,6 +1036,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     syncPreview();
     $("cardDetails").open=true;
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
+    if(editingCardId){const saved=batch.find(entry=>entry.id===editingCardId);if(saved){saved.aiDiscussionNotes=uncertainty;persistBatch();}}
     $("description").value=buildBuyerDescription({title:$("title").value,name:$("cardName").value});
     if(editingCardId){const saved=batch.find(entry=>entry.id===editingCardId);if(saved){saved.description=$("description").value;saved.aiDiscussionNotes=uncertainty;persistBatch();}}
     $("aiImportStatus").textContent="Card identification complete · "+(currentCardConfidence||"Confidence not available")+". "+(uncertainty.length?"Please check: "+uncertainty.join(" · "):"Review the card details and photos before saving.");
@@ -1535,6 +1536,7 @@ async function loadBatchCard(id){
     persistBatch();
     renderBatch();
   }
+  if(hasInternalAiDescription(item.description)){item.description=buildBuyerDescription(item);persistBatch();}
   currentCompsQuery=item.compsQuery||"";currentCardConfidence=item.confidence||"";currentConditionNotes=item.conditionNotes||"";setPhotoMode(item.photoMode||"natural");uploadedPhotoUrls={front:item.photoUrls?.front||null,back:item.photoUrls?.back||null};$("photoUploadStatus").textContent=(uploadedPhotoUrls.front||uploadedPhotoUrls.back)?"Saved eBay photo URLs are available for this card.":"No eBay photo uploads saved for this card yet.";const values={cardName:item.name,year:item.year,set:item.set,number:item.number,team:item.team,parallel:item.parallel,condition:item.condition,title:item.title,description:item.description,format:item.format,startingPrice:item.price,duration:item.format==="AUCTION"?(item.duration||"DAYS_7"):"",weight:item.weight};
   cardFieldIds.forEach(field=>{if(values[field]!==undefined && values[field]!==null) $(field).value=values[field];});
   $("addToBatch").textContent="Save changes";
@@ -2095,11 +2097,13 @@ $("fillSchedule")?.addEventListener("click",()=>{let count=0;batch.filter(item=>
 $("releaseToday")?.addEventListener("click",()=>{const release=batch.filter(item=>isActiveQueueCard(item));if(!release.length){$("scheduleStatus").textContent="There are no unsent cards to release.";return;}const today=localDateKey();release.forEach(item=>{item.scheduleType="priority";item.scheduledDate=today;item.scheduledEndDate=shiftDateKey(today,7);});schedulePrefs.mode="priority";$("scheduleMode").value="priority";saveSchedulePrefs();persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=release.length+" unsent card(s) moved to today's priority release queue. This changes the plan only; it does not publish them.";});
 
 function buildBuyerDescription(card){
-  const title=String(card?.title||card?.name||card?.cardName||"Baseball card").trim();
   return "You will receive the exact card shown in the photos. Please see the photos for the item included.";
 }
+function hasInternalAiDescription(value){
+  return /please review (the )?photos|glare.{0,50}obscure|stand obscure|not identified in the photos|unable to (?:identify|confirm)|uncertain|needs identification/i.test(String(value||""));
+}
 function getAiDiscussionNotes(item){
-  const notes=[...(Array.isArray(item?.reviewReasons)?item.reviewReasons:[]),item?.researchReason,item?.conditionNotes].map(value=>String(value||"").trim()).filter(Boolean);
+  const notes=[...(Array.isArray(item?.aiDiscussionNotes)?item.aiDiscussionNotes:[]),...(Array.isArray(item?.reviewReasons)?item.reviewReasons:[]),item?.researchReason,item?.conditionNotes].map(value=>String(value||"").trim()).filter(Boolean);
   return [...new Set(notes)].filter(note=>!/^front or back photo assignment/i.test(note));
 }
 function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain){

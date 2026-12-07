@@ -54,7 +54,9 @@ export default async () => {
           const payment = order.orderPaymentStatus || "UNKNOWN";
           const fulfillment = order.orderFulfillmentStatus || "NOT_STARTED";
           const cancelState = order.cancelStatus?.cancelState || "";
-          const status = cancelState === "CANCELED" ? "Cancelled" : payment !== "PAID" ? "Sold" : fulfillment === "FULFILLED" ? "Shipped" : "Paid";
+          const cancelStatus = order.cancelStatus?.cancelStatus || "";
+        const isCancelled = ["CANCELED","CANCELLED","CANCEL_COMPLETE"].includes(cancelState) || cancelStatus.startsWith("CANCEL_CLOSED_");
+        const status = isCancelled ? "Cancelled" : payment !== "PAID" ? "Sold" : fulfillment === "FULFILLED" ? "Shipped" : "Paid";
           const key = String(order.orderId || "order") + "_" + String(line.lineItemId || sku || "line");
           await salesStore.setJSON(key, {
             id: key, orderId: order.orderId || "", lineItemId: line.lineItemId || "", sku,

@@ -1253,7 +1253,7 @@ function standardCountForDate(key){return batch.filter(item=>isActiveQueueCard(i
 function nextStandardSlot(){let key=localDateKey();for(let i=0;i<366;i++,key=shiftDateKey(key,1)){if(standardCountForDate(key)<Number(schedulePrefs.dailyLimit||8))return key;}return shiftDateKey(localDateKey(),366);}
 function auctionDurationDays(item){const value=String(item.duration||"DAYS_7");const match=value.match(/DAYS_(3|5|7|10)/);return match?Number(match[1]):7;}
 function assignCardSchedule(item,type=schedulePrefs.mode||"standard"){
-  if(type==="premium"){const sunday=nextSundayKey();item.scheduleType="premium";item.scheduledDate=sunday;item.scheduledEndDate=shiftDateKey(sunday,auctionDurationDays(item));}
+  if(type==="premium"){const sunday=nextSundayKey();item.duration="DAYS_7";item.scheduleType="premium";item.scheduledDate=sunday;item.scheduledEndDate=shiftDateKey(sunday,7);}
   else if(type==="priority"){item.scheduleType="priority";item.scheduledDate=localDateKey();item.scheduledEndDate=shiftDateKey(item.scheduledDate,auctionDurationDays(item));}
   else{item.scheduleType="standard";item.scheduledDate=nextStandardSlot();item.scheduledEndDate=shiftDateKey(item.scheduledDate,auctionDurationDays(item));}
   return item;

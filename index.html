@@ -40,8 +40,9 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
       <div class="panel-head" style="padding:0 0 8px;border:0"><h3 style="font-size:12px;margin:0">Staged eBay offers</h3><span class="batch-count" id="stagedOfferCount">0 offers</span></div>
       <div class="batch-list" id="stagedOfferList" style="margin-bottom:14px"><div class="batch-empty">No eBay offers have been staged yet.</div></div>
       <div class="panel-head" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
-      <p class="muted" id="salesSyncStatus" style="margin:0 0 10px">Reconnect eBay with order access to sync paid orders and shipment status.</p>
+      <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Automatic order tracking needs one-time eBay reauthorization.</p><p style="margin:0 0 10px;font-size:11px"><a href="/.netlify/functions/ebay-oauth-start" style="color:#93c5fd">Reconnect eBay for sales tracking</a></p>
       <div class="comp-summary" id="salesSummary">
+        <div class="comp-stat"><b id="salesSold">0</b><span>Sold · awaiting payment</span></div>
         <div class="comp-stat"><b id="salesPaid">$0.00</b><span>Paid sales</span></div>
         <div class="comp-stat"><b id="salesShipped">0</b><span>Shipped</span></div>
         <div class="comp-stat"><b id="salesCancelled">0</b><span>Cancelled</span></div>
@@ -625,6 +626,7 @@ let salesRecords=[];
 try { const cached=JSON.parse(localStorage.getItem(SALES_CACHE_KEY)||"[]"); if(Array.isArray(cached))salesRecords=cached; } catch {}
 function renderSales(){
   const paid=salesRecords.filter(s=>s.status==="Paid").reduce((sum,s)=>sum+Number(s.lineItemTotal?.value||0),0);
+  $("salesSold").textContent=String(salesRecords.filter(s=>s.status==="Sold").length);
   $("salesPaid").textContent="$"+paid.toFixed(2);
   $("salesShipped").textContent=String(salesRecords.filter(s=>s.status==="Shipped").length);
   $("salesCancelled").textContent=String(salesRecords.filter(s=>s.status==="Cancelled").length);

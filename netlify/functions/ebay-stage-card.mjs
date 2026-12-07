@@ -131,7 +131,7 @@ export default async (request) => {
     if (matchingOffers.length) {
       const found = matchingOffers[0];
       const createdAt = priorOffer?.createdAt || new Date().toISOString();
-      await offerStore.setJSON(sku, { offerId: found.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price });
+      await offerStore.setJSON(sku, { offerId: found.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: found.status });
       return json(200, {
         ok: true, staged: found.status !== "PUBLISHED", published: found.status === "PUBLISHED",
         verified: true, reused: true, sku, offerId: found.offerId, status: found.status,
@@ -209,6 +209,7 @@ export default async (request) => {
     if (!verifyResponse.ok) {
       return json(502, { ok: false, stage: "verify_offer", status: verifyResponse.status, offerId: offerData.offerId, sku, error: verified.errors?.[0]?.message || "Offer was created but could not be verified." });
     }
+    await offerStore.setJSON(sku, { offerId: offerData.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: verified.status });
 
     return json(201, {
       ok: true,

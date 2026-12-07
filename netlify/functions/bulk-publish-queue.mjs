@@ -85,7 +85,7 @@ export default async (request) => {
     const records = [];
     for (const entry of all.blobs || []) {
       const record = await store.get(entry.key, { type: "json" });
-      if (record && !["published", "cancelled"].includes(record.status)) records.push(record);
+      if (record && record.status !== "cancelled") records.push(record);
     }
     const counts = new Map();
     for (const record of records) {

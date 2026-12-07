@@ -859,7 +859,7 @@ $("syncSales").addEventListener("click",async()=>{
     salesRecords=data.sales||[];
     localStorage.setItem(SALES_CACHE_KEY,JSON.stringify(salesRecords));
     renderSales();renderExpenses();
-    $("salesSyncStatus").textContent="Last synced "+new Date(data.syncedAt).toLocaleString()+" · "+data.matchedLineItems+" matched line items · "+data.unmatchedPaidLineItems+" unmatched paid line items.";
+    $("salesSyncStatus").textContent="Last synced "+new Date(data.syncedAt).toLocaleString()+" · "+data.matchedLineItems+" matched · "+data.unmatchedPaidLineItems+" unmatched · "+(data.writtenLineItems??"—")+" saved · "+(data.readableBlobCount??"—")+" readable from storage.";
   }catch(error){$("salesSyncStatus").textContent="Could not sync sales: "+(error.message||"network error");}
   finally{button.disabled=false;}
 });

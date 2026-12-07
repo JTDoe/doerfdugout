@@ -999,17 +999,29 @@ $("bulkPhotoFiles")?.addEventListener("change",async event=>{
  event.target.value="";
 });
 $("bulkSuggestGroups")?.addEventListener("click",async()=>{
- if(bulkIntake.length<2)return;
- const timed=bulkIntake.map((item,index)=>({item,index,time:item.capturedAt})).filter(entry=>Number.isFinite(entry.time));
- if(timed.length<2){$("bulkIntakeStatus").textContent="I couldn't find enough original capture timestamps. This is common with HEIC photos, screenshots, or images whose metadata was removed. Your current photo order and group boundaries were left unchanged.";return;}
- let gaps=0,invalidOrder=false;
- for(let i=1;i<timed.length;i++){if(timed[i].time<timed[i-1].time)invalidOrder=true;if(timed[i].time-timed[i-1].time>=60000)gaps++;}
- if(invalidOrder){$("bulkIntakeStatus").textContent="Some capture timestamps are out of sequence. I left the photos untouched rather than risk reordering or grouping the wrong cards. Use the visible thumbnails and manual boundary controls.";return;}
- if(!gaps){$("bulkIntakeStatus").textContent="Capture times were found, but there were no gaps of at least 60 seconds. I left your current groups unchanged. You can still mark card boundaries manually.";return;}
- bulkIntake.forEach((item,index)=>{item.startsGroup=index===0;});
- for(let i=1;i<bulkIntake.length;i++){const previous=bulkIntake[i-1].capturedAt,current=bulkIntake[i].capturedAt;if(Number.isFinite(previous)&&Number.isFinite(current)&&current-previous>=60000)bulkIntake[i].startsGroup=true;}
- await persistBulkSequence();
- $("bulkIntakeStatus").textContent="Suggested "+(gaps+1)+" card groups using "+gaps+" capture-time gap(s) of at least 60 seconds. Please review the thumbnails and boundaries; use “Start new card here” to correct anything before loading.";
+ const button=$("bulkSuggestGroups"),status=$("bulkIntakeStatus");
+ if(!bulkIntake.length){status.textContent="Upload card photos first, then try the suggestion again.";return;}
+ if(bulkIntake.length<2){status.textContent="At least two photos are needed to suggest card groups.";return;}
+ button.disabled=true;button.textContent="Checking photo times…";status.textContent="Checking the original capture time stored inside each photo. Your current groups will not change unless enough reliable timestamps are found.";
+ try{
+  const timed=[];
+  for(let i=0;i<bulkIntake.length;i++){
+   const item=bulkIntake[i];
+   if(!Number.isFinite(item.capturedAt)&&item.file?.type==="image/jpeg")item.capturedAt=await readJpegCaptureTime(item.file);
+   if(Number.isFinite(item.capturedAt))timed.push({index:i,time:item.capturedAt});
+  }
+  const percent=Math.round(timed.length/bulkIntake.length*100);
+  if(timed.length<2){status.textContent="No usable original capture timestamps were found in enough photos ("+timed.length+" of "+bulkIntake.length+"). These may be HEIC files or images with metadata removed. Nothing was changed. I’ll need to add another grouping method for these photos.";return;}
+  let gaps=0,invalidOrder=false;
+  for(let i=1;i<timed.length;i++){if(timed[i].time<timed[i-1].time)invalidOrder=true;if(timed[i].time-timed[i-1].time>=60000)gaps++;}
+  if(invalidOrder){status.textContent="Capture timestamps are not in the same order as the photos. I left the groups unchanged to avoid mixing cards.";return;}
+  if(!gaps){status.textContent="Found capture times in "+timed.length+" of "+bulkIntake.length+" photos, but none had a 60-second gap. No grouping changes were made. You can still set boundaries manually.";return;}
+  bulkIntake.forEach((item,index)=>{item.startsGroup=index===0;});
+  for(let i=1;i<bulkIntake.length;i++){const previous=bulkIntake[i-1].capturedAt,current=bulkIntake[i].capturedAt;if(Number.isFinite(previous)&&Number.isFinite(current)&&current-previous>=60000)bulkIntake[i].startsGroup=true;}
+  await persistBulkSequence();
+  status.textContent="Suggested "+(gaps+1)+" groups from "+gaps+" capture-time gaps. Found timestamps in "+timed.length+" of "+bulkIntake.length+" photos ("+percent+"%). Review all groups before loading; you can adjust boundaries.";
+ }catch(error){status.textContent="Couldn't check photo times: "+(error?.message||"unexpected error")+". Your existing groups were kept.";}
+ finally{button.disabled=false;button.textContent="Suggest groups by photo time";}
 });
 $("bulkPairByName")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;bulkIntake.forEach((item,index)=>item.startsGroup=index===0);await persistBulkSequence();$("bulkIntakeStatus").textContent="Grouping reset to one continuous photo sequence. Add a 'Start new card here' boundary at the first photo of each following card.";});
 $("bulkClearIntake")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;if(!confirm("Remove all photos from bulk intake? Cards already saved to your batch will not be affected."))return;bulkIntake=[];await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Bulk intake cleared. Saved batch cards and their photos were not changed.";});

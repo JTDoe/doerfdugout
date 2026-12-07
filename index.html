@@ -690,6 +690,14 @@ let expenses=[];
 try{const saved=JSON.parse(localStorage.getItem(EXPENSE_KEY)||"[]");if(Array.isArray(saved))expenses=saved;}catch{}
 function saveExpenses(){localStorage.setItem(EXPENSE_KEY,JSON.stringify(expenses));}
 function expenseKey(x){return [x.date||"",Number(x.amount||0).toFixed(2),String(x.vendor||"").trim().toLowerCase().replace(/\\s+/g," ")].join("|");}
+async function openExpenseReceipt(id){
+  try{
+    const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("DoerfDugoutFinance",1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+    const file=await new Promise((resolve,reject)=>{const tx=db.transaction("receipts","readonly");const req=tx.objectStore("receipts").get(id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+    db.close();if(!file)throw new Error("Receipt file not found in this browser.");
+    const url=URL.createObjectURL(file);const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener";link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(error){$("expenseStatus").textContent=error.message||"Could not open this receipt.";}
+}
 function renderExpenses(){
   $("expenseCount").textContent=expenses.length+(expenses.length===1?" expense":" expenses");
   const total=expenses.reduce((s,x)=>s+Number(x.amount||0),0);
@@ -707,10 +715,11 @@ function renderExpenses(){
     const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=item.date+" · $"+Number(item.amount).toFixed(2)+(item.receiptName?" · Receipt: "+item.receiptName:"")+(item.note?" · "+item.note:"");
     info.append(name,meta);
     const controls=document.createElement("div");controls.className="batch-controls";
+    if(item.receiptName){const view=document.createElement("button");view.className="tiny-button";view.type="button";view.textContent="Receipt";view.addEventListener("click",()=>openExpenseReceipt(item.id));controls.append(view);}
     const category=document.createElement("select");category.className="batch-status";
     ["Card inventory","Shipping & supplies","eBay fees","Equipment","Software & services","Other"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;category.append(option);});
     category.value=item.category;category.addEventListener("change",()=>{item.category=category.value;saveExpenses();renderExpenses();});
-    const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.addEventListener("click",()=>{expenses=expenses.filter(x=>x.id!==item.id);saveExpenses();renderExpenses();});
+    const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.addEventListener("click",()=>{expenses=expenses.filter(x=>x.id!==item.id);saveExpenses();deleteExpenseReceipt(item.id).catch(()=>{});renderExpenses();});
     controls.append(category,remove);row.append(info,controls);$("expenseList").append(row);
   });
 }
@@ -731,6 +740,10 @@ $("addExpense").addEventListener("click",async()=>{
   ["expenseVendor","expenseAmount","expenseNote","expenseReceipt"].forEach(id=>$(id).value="");
   renderExpenses();$("expenseStatus").textContent="Expense saved. You can correct its category in the list below.";
 });
+async function deleteExpenseReceipt(id){
+  const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("DoerfDugoutFinance",1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  return new Promise((resolve,reject)=>{const tx=db.transaction("receipts","readwrite");tx.objectStore("receipts").delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
 async function saveExpenseReceipt(id,file){
   const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("DoerfDugoutFinance",1);req.onupgradeneeded=()=>req.result.createObjectStore("receipts");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
   return new Promise((resolve,reject)=>{const tx=db.transaction("receipts","readwrite");tx.objectStore("receipts").put(file,id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});

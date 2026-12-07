@@ -66,11 +66,11 @@ async function verifyNotification(notificationBody, signatureHeader) {
   const keyBody = returnedKey
     .replace(/-----BEGIN PUBLIC KEY-----/g, "")
     .replace(/-----END PUBLIC KEY-----/g, "")
-    .replace(/\\s+/g, "");
+    .replace(/\s+/g, "");
   if (!keyBody || !/^[A-Za-z0-9+/=]+$/.test(keyBody)) {
     throw new Error("eBay public key response was not a valid PEM public key.");
   }
-  const pem = "-----BEGIN PUBLIC KEY-----\\n" + keyBody + "\\n-----END PUBLIC KEY-----";
+  const pem = "-----BEGIN PUBLIC KEY-----\n" + keyBody + "\n-----END PUBLIC KEY-----";
   const verifier = crypto.createVerify("sha256");
   verifier.update(JSON.stringify(notificationBody), "utf8");
   verifier.end();

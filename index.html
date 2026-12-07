@@ -350,7 +350,7 @@ a{color:#91c4ff}
       <div class="panel-body" style="border-top:1px solid #26354b">
         <div class="field"><label for="bulkPhotoFiles">Select multiple card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
-        <div class="batch-actions"><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button></div><p class="muted" style="font-size:11px;margin:8px 0">Within each group: photo 1 = Front, photo 2 = Back, remaining photos = supporting details. Use “Start new card here” on the first photo of each new card.</p>
+        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Suggest groups by photo time</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button></div><p class="muted" style="font-size:11px;margin:8px 0">Photo-time suggestions use the camera’s original capture timestamp when available. Review the groups and adjust boundaries before loading. Within each group: photo 1 = Front, photo 2 = Back, remaining photos = supporting details.</p>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
     </details>
@@ -904,6 +904,39 @@ let bulkObjectUrls=[];
 let currentBulkGroup=null;
 function saveBulkIntake(){return openPhotoDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("bulkIntake","readwrite");tx.objectStore("bulkIntake").put(bulkIntake,BULK_INTAKE_KEY);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};}));}
 function loadBulkIntake(){return openPhotoDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("bulkIntake","readonly");const req=tx.objectStore("bulkIntake").get(BULK_INTAKE_KEY);req.onsuccess=()=>{db.close();resolve(Array.isArray(req.result)?req.result:[]);};req.onerror=()=>{db.close();reject(req.error);};}));}
+function readJpegCaptureTime(file){
+ return file.arrayBuffer().then(buffer=>{
+  const view=new DataView(buffer);if(view.byteLength<4||view.getUint16(0)!==0xffd8)return null;
+  let offset=2;
+  while(offset+4<=view.byteLength){
+   if(view.getUint8(offset)!==0xff){offset++;continue;}
+   const marker=view.getUint8(offset+1);if(marker===0xda||marker===0xd9)break;
+   const length=view.getUint16(offset+2);if(length<2||offset+2+length>view.byteLength)break;
+   if(marker===0xe1&&length>=10&&view.getUint32(offset+4)===0x45786966&&view.getUint16(offset+8)===0){
+    const tiff=offset+10;if(tiff+8>view.byteLength)return null;
+    const endian=view.getUint16(tiff);const little=endian===0x4949;if(!little&&endian!==0x4d4d)return null;
+    const u16=p=>p+2<=view.byteLength?view.getUint16(p,little):0;
+    const u32=p=>p+4<=view.byteLength?view.getUint32(p,little):0;
+    if(u16(tiff+2)!==42)return null;
+    const readIfd=relative=>{
+     const start=tiff+relative;if(start<tiff||start+2>view.byteLength)return {};
+     const count=u16(start),tags={};
+     for(let n=0;n<count;n++){const p=start+2+n*12;if(p+12>view.byteLength)break;const tag=u16(p),type=u16(p+2),num=u32(p+4);if(type===2&&num>0&&num<40){const at=num<=4?p+8:tiff+u32(p+8);if(at>=tiff&&at+num<=view.byteLength){let value="";for(let j=0;j<num;j++){const c=view.getUint8(at+j);if(!c)break;value+=String.fromCharCode(c);}tags[tag]=value;}}}
+     return tags;
+    };
+    const ifdOffset=u32(tiff+4),ifd0=readIfd(ifdOffset);let exifOffset=0;
+    const ifdStart=tiff+ifdOffset,count=u16(ifdStart);
+    for(let n=0;n<count;n++){const p=ifdStart+2+n*12;if(u16(p)===0x8769){exifOffset=u32(p+8);break;}}
+    const exif=exifOffset?readIfd(exifOffset):{};
+    const raw=exif[0x9003]||exif[0x9004]||ifd0[0x0132];if(!raw)return null;
+    const match=raw.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);if(!match)return null;
+    const parts=match.slice(1).map(Number);return Date.UTC(parts[0],parts[1]-1,parts[2],parts[3],parts[4],parts[5]);
+   }
+   offset+=2+length;
+  }
+  return null;
+ }).catch(()=>null);
+}
 function bulkGroups(){
  const groups=[];let group=null;
  bulkIntake.forEach((item,index)=>{
@@ -960,10 +993,23 @@ async function loadBulkGroup(group){
 $("bulkPhotoFiles")?.addEventListener("change",async event=>{
  const files=[...(event.target.files||[])].filter(file=>file.type.startsWith("image/"));if(!files.length)return;
  const existing=new Set(bulkIntake.map(item=>item.name+"|"+item.file.size+"|"+item.file.lastModified));let added=0;
- files.forEach(file=>{const key=file.name+"|"+file.size+"|"+file.lastModified;if(existing.has(key))return;bulkIntake.push({id:"bulk-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name,group:"",side:"detail",startsGroup:bulkIntake.length===0,file});existing.add(key);added++;});
+ for(const file of files){const key=file.name+"|"+file.size+"|"+file.lastModified;if(existing.has(key))continue;const capturedAt=file.type==="image/jpeg"?await readJpegCaptureTime(file):null;bulkIntake.push({id:"bulk-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name,group:"",side:"detail",startsGroup:bulkIntake.length===0,file,capturedAt});existing.add(key);added++;}
  if(bulkIntake.length&& !bulkIntake.some(item=>item.startsGroup))bulkIntake[0].startsGroup=true;
- try{await persistBulkSequence();$("bulkIntakeStatus").textContent=added+" photo(s) added in selection order. For each new card, click 'Start new card here' on its first photo. The first two photos in each group become front and back; the rest are saved as supporting details.";}catch(error){$("bulkIntakeStatus").textContent="Photos were selected but could not be saved in browser storage. Keep this tab open and retry.";}
+ try{await persistBulkSequence();const timed=bulkIntake.filter(item=>item.capturedAt).length;$("bulkIntakeStatus").textContent=added+" photo(s) added in selection order. "+timed+" of "+bulkIntake.length+" photo(s) contain a readable original JPEG capture time. Use “Suggest groups by photo time” to look for gaps between cards; review and adjust every boundary.";}catch(error){$("bulkIntakeStatus").textContent="Photos were selected but could not be saved in browser storage. Keep this tab open and retry.";}
  event.target.value="";
+});
+$("bulkSuggestGroups")?.addEventListener("click",async()=>{
+ if(bulkIntake.length<2)return;
+ const timed=bulkIntake.map((item,index)=>({item,index,time:item.capturedAt})).filter(entry=>Number.isFinite(entry.time));
+ if(timed.length<2){$("bulkIntakeStatus").textContent="I couldn't find enough original capture timestamps. This is common with HEIC photos, screenshots, or images whose metadata was removed. Your current photo order and group boundaries were left unchanged.";return;}
+ let gaps=0,invalidOrder=false;
+ for(let i=1;i<timed.length;i++){if(timed[i].time<timed[i-1].time)invalidOrder=true;if(timed[i].time-timed[i-1].time>=60000)gaps++;}
+ if(invalidOrder){$("bulkIntakeStatus").textContent="Some capture timestamps are out of sequence. I left the photos untouched rather than risk reordering or grouping the wrong cards. Use the visible thumbnails and manual boundary controls.";return;}
+ if(!gaps){$("bulkIntakeStatus").textContent="Capture times were found, but there were no gaps of at least 60 seconds. I left your current groups unchanged. You can still mark card boundaries manually.";return;}
+ bulkIntake.forEach((item,index)=>{item.startsGroup=index===0;});
+ for(let i=1;i<bulkIntake.length;i++){const previous=bulkIntake[i-1].capturedAt,current=bulkIntake[i].capturedAt;if(Number.isFinite(previous)&&Number.isFinite(current)&&current-previous>=60000)bulkIntake[i].startsGroup=true;}
+ await persistBulkSequence();
+ $("bulkIntakeStatus").textContent="Suggested "+(gaps+1)+" card groups using "+gaps+" capture-time gap(s) of at least 60 seconds. Please review the thumbnails and boundaries; use “Start new card here” to correct anything before loading.";
 });
 $("bulkPairByName")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;bulkIntake.forEach((item,index)=>item.startsGroup=index===0);await persistBulkSequence();$("bulkIntakeStatus").textContent="Grouping reset to one continuous photo sequence. Add a 'Start new card here' boundary at the first photo of each following card.";});
 $("bulkClearIntake")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;if(!confirm("Remove all photos from bulk intake? Cards already saved to your batch will not be affected."))return;bulkIntake=[];await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Bulk intake cleared. Saved batch cards and their photos were not changed.";});

@@ -793,6 +793,7 @@ $("exportExpenses").addEventListener("click",()=>{
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
   const link=document.createElement("a");link.href=url;link.download="doerfdugout-expenses.csv";link.click();URL.revokeObjectURL(url);
 });
+let serverStagedOffers=[];
 const SALES_CACHE_KEY="doerfdugout_sales_cache_v1";
 let salesRecords=[];
 try { const cached=JSON.parse(localStorage.getItem(SALES_CACHE_KEY)||"[]"); if(Array.isArray(cached))salesRecords=cached; } catch {}
@@ -841,8 +842,17 @@ $("syncSales").addEventListener("click",async()=>{
   }catch(error){$("salesSyncStatus").textContent="Could not sync sales: "+(error.message||"network error");}
   finally{button.disabled=false;}
 });
+async function refreshServerStagedOffers(){
+  try{
+    const response=await fetch("/.netlify/functions/ebay-staged-offers");
+    const data=await response.json();
+    if(data.ok){serverStagedOffers=data.offers||[];renderBatch();}
+  }catch{}
+}
 function renderBatch(){
-  const staged = batch.filter(item => item.offerId);
+  const stagedMap=new Map(serverStagedOffers.map(offer=>[offer.offerId,{...offer,ebayStatus:offer.status,title:offer.title||("eBay SKU "+offer.sku)}]));
+  batch.filter(item=>item.offerId).forEach(item=>stagedMap.set(item.offerId,item));
+  const staged=[...stagedMap.values()];
   $("stagedOfferCount").textContent = staged.length + (staged.length === 1 ? " offer" : " offers");
   $("stagedOfferList").innerHTML = "";
   if (!staged.length) {
@@ -852,10 +862,10 @@ function renderBatch(){
       const row = document.createElement("div"); row.className = "batch-row";
       const info = document.createElement("div");
       const name = document.createElement("div"); name.className = "batch-name"; name.textContent = item.title || item.name || "Untitled card";
-      const meta = document.createElement("div"); meta.className = "batch-meta"; meta.textContent = "Offer ID " + item.offerId + " · " + (item.ebayStatus || "Status not recorded") + " · " + (item.ebayCreatedAt ? new Date(item.ebayCreatedAt).toLocaleString() : "Time unavailable");
+      const meta = document.createElement("div"); meta.className = "batch-meta"; meta.textContent = "Offer ID " + item.offerId + " · " + (item.ebayStatus || "Status not recorded") + " · " + ((item.ebayCreatedAt || item.createdAt) ? new Date(item.ebayCreatedAt || item.createdAt).toLocaleString() : "Time unavailable");
       const details = document.createElement("div"); details.className = "batch-meta"; details.textContent = item.format + " · $" + Number(item.price || 0).toFixed(2);
       info.append(name, meta, details);
-      const status = document.createElement("span"); status.className = "batch-status"; status.textContent = item.ebayStatus || "Unknown";
+      const status = document.createElement("span"); status.className = "batch-status"; status.textContent = item.ebayStatus || item.status || "Unknown";
       row.append(info, status); $("stagedOfferList").append(row);
     });
   }

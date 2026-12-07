@@ -78,8 +78,7 @@ export default async (request) => {
       const fulfillment = order.orderFulfillmentStatus || "NOT_STARTED";
       for (const line of (Array.isArray(order.lineItems) ? order.lineItems : [])) {
         const sku = line.sku || line.legacyItemId || "";
-        const card = cardBySku.get(sku);
-        if (!card) { if (payment === "PAID" && cancelState !== "CANCELED") unmatchedPaidCount++; continue; }
+        const card = cardBySku.get(sku) || null;
         const cancelStatus = order.cancelStatus?.cancelStatus || "";
         const isCancelled = ["CANCELED","CANCELLED","CANCEL_COMPLETE"].includes(cancelState) || cancelStatus.startsWith("CANCEL_CLOSED_");
         const status = isCancelled ? "Cancelled" : payment !== "PAID" ? "Sold" : fulfillment === "FULFILLED" ? "Shipped" : "Paid";
@@ -90,6 +89,7 @@ export default async (request) => {
           lineItemId: line.lineItemId || "",
           sku,
           cardId: card?.id || null,
+          matched: Boolean(card),
           title: card?.title || line.title || "eBay sale",
           quantity: Number(line.quantity || 1),
           status,
@@ -104,6 +104,7 @@ export default async (request) => {
         await salesStore.setJSON(key, sale);
         savedSales.push(sale);
         if (card) matchedCount++;
+        else if (payment === "PAID" && !isCancelled) unmatchedPaidCount++;
       }
     }
     const all = await salesStore.list();

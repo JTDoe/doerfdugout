@@ -69,10 +69,10 @@ export default async request => {
 
     const destinationList = await call("/destination", applicationToken);
     let destination = (destinationList.destinations || []).find(item => item.deliveryConfig?.endpoint === endpoint && item.status === "ENABLED");
+    let verificationToken = prior.endpoint === endpoint && prior.verificationToken
+      ? prior.verificationToken
+      : crypto.randomBytes(32).toString("hex");
     if (!destination) {
-      const verificationToken = prior.endpoint === endpoint && prior.verificationToken
-        ? prior.verificationToken
-        : crypto.randomBytes(32).toString("hex");
       await notificationStore.setJSON("setup", { ...prior, endpoint, verificationToken, alertEmail: EMAIL, setupStartedAt: new Date().toISOString() });
       destination = await call("/destination", applicationToken, "POST", {
         name: "DoerfDugout eBay inquiry alerts",
@@ -104,7 +104,7 @@ export default async request => {
     }
     await notificationStore.setJSON("setup", {
       endpoint, alertEmail: EMAIL, destinationId,
-      verificationToken: prior.verificationToken || null,
+      verificationToken,
       subscriptionId: subscription.subscriptionId || null,
       destinationStatus: destination.status || "ENABLED",
       subscriptionStatus: subscription.status || "ENABLED",

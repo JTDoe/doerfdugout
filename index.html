@@ -278,17 +278,65 @@ a{color:#91c4ff}
   .actions,.ai-import-actions{gap:9px}
   .top-nav a[aria-current="page"]{color:#ffe0ad}
 }
+
+/* Simple, consistent workspace design */
+:root{font-size:15px;--ui-panel:#111e30;--ui-panel-2:#0d1929;--ui-border:#2b3e57;--ui-muted:#a8b7ca;--ui-accent:#3478e5}
+body{background:#0b1422;color:#f3f6fb}
+main{width:min(1440px,calc(100% - 40px));margin:0 auto;padding:24px 0 56px}
+header{padding-left:max(20px,calc((100vw - 1440px)/2));padding-right:max(20px,calc((100vw - 1440px)/2))}
+.top-nav{gap:7px}
+.top-nav a{font-size:12px;padding:9px 11px;border-radius:9px;white-space:nowrap}
+.top-nav a[aria-current="page"]{background:#1b3556;border-color:#3c6390;color:#fff;margin:0;padding:9px 11px}
+.intro{align-items:center;margin:8px 0 22px;gap:16px}
+.intro h1{font-size:clamp(25px,3vw,34px);letter-spacing:-.035em;margin:4px 0 7px}
+.intro p{font-size:14px;color:#b2c0d2;line-height:1.55;max-width:760px}
+.intro .eyebrow{font-size:11px;letter-spacing:.08em;color:#83a9d9;text-transform:uppercase;font-weight:750}
+.intro .pill{font-size:11px;color:#b9c8dc;background:#14243a;border:1px solid #314a68;border-radius:20px;padding:8px 12px;white-space:nowrap}
+.panel,.workspace>.panel{background:linear-gradient(180deg,#142236,#101c2d);border:1px solid var(--ui-border);border-radius:15px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.panel-head{padding:16px 18px;border-bottom:1px solid #263950}
+.panel-head h2,.panel-head h3{font-size:16px!important;font-weight:750;letter-spacing:-.015em}
+.panel-body{padding:18px}
+.muted,.statusline{color:var(--ui-muted);line-height:1.55}
+button{transition:background .15s,border-color .15s,transform .15s}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7db5ff;outline-offset:2px}
+.primary,.secondary,.tiny-button{border-radius:9px;font-weight:700}
+.primary{background:#2868cb;color:#fff;padding:11px 16px}
+.primary:hover{background:#347de8}
+.secondary{background:#192b42;border:1px solid #3b5270;color:#e4edf8;padding:11px 16px}
+.secondary:hover{background:#223a58;border-color:#5d7fa8}
+.field label{font-size:12px;font-weight:700;color:#dce6f3;margin-bottom:6px}
+input,textarea,select{border-radius:9px!important;border:1px solid #3a4e69!important;background:#0b1727!important;color:#f4f7fb!important;min-height:40px;padding:9px 11px}
+input::placeholder,textarea::placeholder{color:#8193aa}
+details>summary{cursor:pointer;font-weight:700;color:#e5edf7;padding:12px 0}
+details>summary:hover{color:#fff}
+.comp-stat{background:#0d1a2a;border:1px solid #2b405b;border-radius:12px;padding:14px}
+.comp-stat b{font-size:21px}
+.comp-stat span{font-size:11px;color:#a8b8cd}
+.batch-empty{padding:20px}
+#listingModeChooser .panel-head{border:0}
+#listingModeChooser .panel-body{padding:20px}
+#listingModeChooser button{min-height:112px!important;padding:20px!important;text-align:left}
+#listingModeChooser button strong{font-size:17px!important}
+#listingModeChooser button span{font-size:13px!important;line-height:1.5}
+#workspace .panel{margin-bottom:16px}
+#workspace .panel-head h2{font-size:16px!important}
+#bulkIntake{border-radius:15px}
+#salesTracker,#expensesTracker,#listingSchedule,#offers{scroll-margin-top:90px}
+#salesTracker .comp-summary,#expensesTracker .comp-summary,#listingSchedule .comp-summary{gap:10px}
+@media(max-width:900px){header{height:auto;min-height:68px;align-items:flex-start;padding-top:12px;padding-bottom:12px;gap:12px}.header-right{flex-wrap:wrap;justify-content:flex-end}.top-nav{order:3;width:100%;overflow-x:auto;padding:8px 2px 2px}.connection{font-size:10px}.avatar{display:none}}
+@media(max-width:620px){main{width:calc(100% - 24px);padding-top:16px}.intro{display:block}.intro .pill{display:inline-block;margin-top:8px}.panel-head{padding:13px 14px}.panel-body{padding:14px}#listingModeChooser .grid-two{grid-template-columns:1fr!important}}
+
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
-  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">List a card</a><a href="#offers">Drafts &amp; listings</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Add cards</a><a href="#offers">Your listings</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
 </header>
 <main>
   <div class="intro">
-    <div><div class="eyebrow">DoerfDugout · Listing home</div><h1>Build your next listing</h1><p>Your main workspace is now first. Use the links above for offers, sales, and expenses when you need them.</p></div>
-    <div class="pill">Private seller workspace · eBay publishing controls</div>
+    <div><div class="eyebrow">Your card-selling workspace</div><h1>What would you like to do?</h1><p>Add cards, manage your listings, or check your sales. Choose a section above to get started.</p></div>
+    <div class="pill" aria-label="eBay account connection">eBay connected</div>
   </div>
   <section class="panel batch-panel" id="listingSchedule">
     <div class="panel-head"><h2>Listing schedule</h2><span class="batch-count" id="scheduleQueueCount">0 planned</span></div>
@@ -2043,11 +2091,11 @@ $("chooseBulkListing").addEventListener("click",()=>setListingMode("bulk"));
   const main=document.querySelector("main");
   const links=[...document.querySelectorAll(".top-nav a")];
   const views=[
-    {id:"workspace",view:"listing",label:"List a card",title:"Build your next listing",desc:"Create accurate listings, review bulk schedules, and automatically publish approved cards to eBay."},
-    {id:"offers",view:"offers",label:"Offers",title:"Drafts & listings",desc:"Manage local drafts, unpublished eBay drafts, and confirmed live listings."},
-    {id:"salesTracker",view:"sales",label:"Sales",title:"Sales & claims",desc:"Track completed orders, review buyer inquiries, and manage shipping claims."},
-    {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Expenses & records",desc:"Keep card purchases, shipping costs, receipts, and exports organized."},
-    {id:"listingSchedule",view:"schedule",label:"Schedule",title:"Listing calendar & queue",desc:"Fill your daily listing targets, reserve Sundays for premium cards, and override the queue for new releases."}
+    {id:"workspace",view:"listing",label:"Add cards",title:"Add cards",desc:"Choose one card to list, or add a group of cards at once."},
+    {id:"offers",view:"offers",label:"Your listings",title:"Your listings",desc:"See what is ready, what needs fixing, and what is already live on eBay."},
+    {id:"salesTracker",view:"sales",label:"Sales",title:"Your sales",desc:"See what sold, what has been paid, and what still needs to ship."},
+    {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Your expenses",desc:"Save card purchases, shipping costs, and receipts in one place."},
+    {id:"listingSchedule",view:"schedule",label:"Schedule",title:"When your cards go live",desc:"See upcoming listings and choose how many cards to publish each day."}
   ];
   function activate(view,updateHash){
     const page=views.find(item=>item.view===view)||views[0];

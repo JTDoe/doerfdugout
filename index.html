@@ -1335,7 +1335,7 @@ async function confirmBulkSchedule(){
     const queueData=await queueResponse.json();if(!queueResponse.ok||!queueData.ok)throw new Error(queueData.error||"Could not load the server publishing queue.");
     const counts=new Map();
     (queueData.jobs||[]).filter(job=>!["published","cancelled"].includes(job.status)).forEach(job=>{if(job.scheduledDate)counts.set(job.scheduledDate,(counts.get(job.scheduledDate)||0)+1);});
-    batch.filter(item=>item.publishJobId&&!item.offerId).forEach(item=>{if(item.scheduledDate)counts.set(item.scheduledDate,(counts.get(item.scheduledDate)||0)+1);});
+    batch.filter(item=>!item.publishJobId&&!item.offerId&&item.bulkOrderId!==orderId).forEach(item=>{if(item.scheduledDate)counts.set(item.scheduledDate,(counts.get(item.scheduledDate)||0)+1);});
     const jobs=[];
     for(let index=0;index<eligible.length;index++){
       const item=eligible[index];status.textContent="Uploading photos for "+(index+1)+" of "+eligible.length+": "+(item.title||item.name)+"…";
@@ -1350,13 +1350,12 @@ async function confirmBulkSchedule(){
       else if(scheduleType==="now"&&format==="AUCTION"){
         scheduledDate=findAvailableQueueDate(nextAuctionDateKey(),counts,format,"queue");scheduledAt=centralDateTimeIso(scheduledDate,19,30);
       }else if(scheduleType==="sunday"&&format==="AUCTION"){
-        const today=centralDateKey();const dow=new Date(today+"T12:00:00").getDay();let sunday=dateKeyShift(today,(7-dow)%7);
+        const today=centralDateKey();const dow=new Date(today+"T12:00:00Z").getUTCDay();let sunday=dateKeyShift(today,(7-dow)%7);
         if(sunday===today&&centralMinutesNow()>=19*60+30)sunday=dateKeyShift(sunday,7);
         scheduledDate=findAvailableQueueDate(sunday,counts,format,"sunday");scheduledAt=centralDateTimeIso(scheduledDate,19,30);
       }else{
         let start=centralDateKey();if(format==="AUCTION"&&centralMinutesNow()>=19*60+30)start=dateKeyShift(start,1);
-        if(format==="FIXED_PRICE"&&centralMinutesNow()>=9*60)start=dateKeyShift(start,1);
-        scheduledDate=findAvailableQueueDate(start,counts,format,"queue");scheduledAt=format==="AUCTION"?centralDateTimeIso(scheduledDate,19,30):centralDateTimeIso(scheduledDate,9,0);
+        scheduledDate=findAvailableQueueDate(start,counts,format,"queue");scheduledAt=format==="AUCTION"?centralDateTimeIso(scheduledDate,19,30):(scheduledDate===centralDateKey()?new Date().toISOString():centralDateTimeIso(scheduledDate,9,0));
       }
       counts.set(scheduledDate,(counts.get(scheduledDate)||0)+1);
       jobs.push({card:{...item,format,duration:format==="AUCTION"?"DAYS_7":"",photoUrls},scheduleType,scheduledAt,scheduledDate});

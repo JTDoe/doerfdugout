@@ -131,7 +131,7 @@ export default async (request) => {
     if (matchingOffers.length) {
       const found = matchingOffers[0];
       const createdAt = priorOffer?.createdAt || new Date().toISOString();
-      await offerStore.setJSON(sku, { offerId: found.offerId, createdAt, cardId: card.id });
+      await offerStore.setJSON(sku, { offerId: found.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price });
       return json(200, {
         ok: true, staged: found.status !== "PUBLISHED", published: found.status === "PUBLISHED",
         verified: true, reused: true, sku, offerId: found.offerId, status: found.status,
@@ -203,7 +203,7 @@ export default async (request) => {
     }
 
     const createdAt = new Date().toISOString();
-    await offerStore.setJSON(sku, { offerId: offerData.offerId, createdAt, cardId: card.id });
+    await offerStore.setJSON(sku, { offerId: offerData.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price });
     const verifyResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offerData.offerId), { headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE } });
     const verified = await readJson(verifyResponse);
     if (!verifyResponse.ok) {

@@ -863,7 +863,7 @@ function renderBatch(){
       const info = document.createElement("div");
       const name = document.createElement("div"); name.className = "batch-name"; name.textContent = item.title || item.name || "Untitled card";
       const meta = document.createElement("div"); meta.className = "batch-meta"; meta.textContent = "Offer ID " + item.offerId + " · " + (item.ebayStatus || "Status not recorded") + " · " + ((item.ebayCreatedAt || item.createdAt) ? new Date(item.ebayCreatedAt || item.createdAt).toLocaleString() : "Time unavailable");
-      const details = document.createElement("div"); details.className = "batch-meta"; details.textContent = item.format + " · $" + Number(item.price || 0).toFixed(2);
+      const details = document.createElement("div"); details.className = "batch-meta"; details.textContent = item.format ? item.format + " · $" + Number(item.price || 0).toFixed(2) : (item.sku || "Inventory API offer");
       info.append(name, meta, details);
       const status = document.createElement("span"); status.className = "batch-status"; status.textContent = item.ebayStatus || item.status || "Unknown";
       row.append(info, status); $("stagedOfferList").append(row);
@@ -890,7 +890,7 @@ function renderBatch(){
     const stage = document.createElement("button");
     stage.className = "tiny-button";
     stage.type = "button";
-    stage.textContent = item.offerId ? "eBay offer " + item.ebayStatus : "Create eBay draft";
+    stage.textContent = item.offerId ? "eBay offer " + item.ebayStatus : "Stage eBay offer";
     stage.disabled = Boolean(item.offerId);
     stage.title = item.offerId ? "Offer ID " + item.offerId : "Create and verify a separate unpublished eBay offer";
     stage.addEventListener("click",()=>stageBatchCardOnEbay(item));

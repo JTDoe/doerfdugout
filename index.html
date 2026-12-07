@@ -1778,7 +1778,7 @@ let expenses=[];
 let editingExpenseId=null;
 try{const saved=JSON.parse(localStorage.getItem(EXPENSE_KEY)||"[]");if(Array.isArray(saved))expenses=saved;}catch{}
 function saveExpenses(){localStorage.setItem(EXPENSE_KEY,JSON.stringify(expenses));}
-function expenseKey(x){return [x.date||"",Number(x.amount||0).toFixed(2),String(x.vendor||"").trim().toLowerCase().replace(/\\s+/g," ")].join("|");}
+function expenseKey(x){return [x.date||"",Number(x.amount||0).toFixed(2),String(x.vendor||"").trim().toLowerCase().replace(/\s+/g," ")].join("|");}
 async function openExpenseReceipt(id){
   try{
     const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("DoerfDugoutFinance",1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
@@ -2103,7 +2103,7 @@ function buildBuyerDescription(card={}){
 }
 function buyerSafeDescription(description,card){
   const value=String(description||"").trim();
-  const unsafe=/\\b(uncertain|uncertainty|unable to (?:identify|confirm)|not identified|needs identification|please review (?:the )?photos|glare|obscured|not visible|cannot confirm|low confidence|needs review)\\b/i.test(value);
+  const unsafe=/\b(uncertain|uncertainty|unable to (?:identify|confirm)|not identified|needs identification|please review (?:the )?photos|glare|obscured|not visible|cannot confirm|low confidence|needs review)\b/i.test(value);
   return value&&!unsafe?value:buildBuyerDescription(card);
 }
 function hasInternalAiDescription(value){

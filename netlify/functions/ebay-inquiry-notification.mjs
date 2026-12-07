@@ -147,13 +147,42 @@ export default async request => {
     let body;
     try { body = JSON.parse(rawBody); } catch { return json(400, { ok: false, error: "Invalid notification JSON." }); }
     const signature = request.headers.get("x-ebay-signature");
-    if (!await verifyNotification(JSON.stringify(body), signature)) return json(412, { ok: false, error: "Notification signature validation failed." });
     const healthStore = getStore("doerfdugout-claims");
-    await healthStore.setJSON("_notification-health", {
-      receivedAt: new Date().toISOString(),
+    const arrival = {
+      requestReceivedAt: new Date().toISOString(),
       topic: body?.metadata?.topic || "",
       notificationId: body?.notification?.notificationId || "",
-      publishAttemptCount: body?.notification?.publishAttemptCount ?? null
+      publishAttemptCount: body?.notification?.publishAttemptCount ?? null,
+      signaturePresent: Boolean(signature),
+      signatureValid: false,
+      processingStatus: "received_unverified"
+    };
+    // Record endpoint arrival before signature verification so a rejected test
+    // notification is distinguishable from no delivery at all.
+    await healthStore.setJSON("_notification-health", arrival);
+    let signatureValid = false;
+    try {
+      signatureValid = await verifyNotification(JSON.stringify(body), signature);
+    } catch (verificationError) {
+      await healthStore.setJSON("_notification-health", {
+        ...arrival,
+        verificationError: String(verificationError?.message || verificationError).slice(0, 240),
+        processingStatus: "signature_check_error"
+      });
+      throw verificationError;
+    }
+    if (!signatureValid) {
+      await healthStore.setJSON("_notification-health", {
+        ...arrival,
+        processingStatus: "signature_rejected"
+      });
+      return json(412, { ok: false, error: "Notification signature validation failed." });
+    }
+    await healthStore.setJSON("_notification-health", {
+      ...arrival,
+      receivedAt: new Date().toISOString(),
+      signatureValid: true,
+      processingStatus: "verified"
     });
     if (body?.metadata?.topic !== "ORDER_INQUIRY_ACTIVITY") return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     const data = body?.notification?.data || {};

@@ -31,6 +31,11 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px;display:flex;flex-dir
 .chat{display:flex;flex-direction:column;min-height:380px}.chat-log{padding:16px;display:flex;flex-direction:column;gap:12px;min-height:205px;max-height:320px;overflow:auto}.bubble{max-width:90%;border-radius:13px;padding:11px 13px;font-size:13px;line-height:1.5}.bubble.assistant{align-self:flex-start;background:#1a2a43;color:#dbeafe;border:1px solid #2c4566}.bubble.user{align-self:flex-end;background:#1d4ed8;color:white}.bubble small{display:block;font-size:10px;opacity:.68;margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.chat-compose{border-top:1px solid #26354b;padding:13px;display:flex;gap:9px;align-items:flex-end}.chat-compose textarea{flex:1;min-height:44px;max-height:110px;resize:vertical;background:#0b1423;border:1px solid #30435e;color:white;border-radius:10px;padding:11px;outline:none}.send{background:#2563eb;color:white;border:0;border-radius:10px;padding:12px 16px;font-weight:700}.send:hover,.primary:hover{background:#1d4ed8}.chat-foot{padding:0 15px 13px;color:#7f90a8;font-size:10px}
 .batch-panel{margin:0 0 18px}.batch-list{display:flex;flex-direction:column;gap:9px}.sales-list-details{margin-top:10px;border:1px solid #2b3d56;background:#0c1627;border-radius:10px;padding:0 12px}.sales-list-details summary{display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:12px 0;color:#dbeafe;font-size:11px;font-weight:700}.sales-list-details summary::-webkit-details-marker{display:none}.sales-list-details summary::after{content:"＋";color:#93c5fd;font-size:15px}.sales-list-details[open] summary::after{content:"−"}.sales-list-details[open] .batch-list{padding:0 0 12px}.batch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid #2b3d56;background:#0c1627;border-radius:10px}.batch-name{font-size:12px;font-weight:700}.batch-meta{font-size:10px;color:#91a2b9;margin-top:4px}.batch-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.batch-status{background:#101d31;border:1px solid #3a4d68;color:#dbeafe;border-radius:8px;padding:7px 8px;font-size:10px;max-width:150px}.batch-empty{font-size:12px;color:#8192a9;padding:12px;border:1px dashed #3a4d68;border-radius:10px;text-align:center}.batch-count{font-size:11px;color:#93c5fd}.batch-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tiny-button{background:#142238;border:1px solid #3a4d68;color:#dbeafe;border-radius:8px;padding:7px 9px;font-size:10px}.tiny-button:hover{border-color:#60a5fa}
 .preview{margin-top:18px}.preview-grid{display:grid;grid-template-columns:1fr auto;gap:15px;align-items:center}.preview-title{font-weight:700;font-size:15px;line-height:1.4}.preview-desc{font-size:12px;color:#94a3b8;line-height:1.5;margin-top:6px}.price{font-size:22px;font-weight:800;color:#86efac;white-space:nowrap}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.primary,.secondary{border-radius:10px;padding:11px 15px;font-weight:700;font-size:12px}.primary{background:#2563eb;color:white;border:0}.secondary{background:#111c30;color:#dbeafe;border:1px solid #3a4d68}.statusline{font-size:11px;color:#9aabc1;margin-top:11px;line-height:1.5}.notice{border:1px solid #594a25;background:#282313;color:#f4d58d;padding:11px 13px;border-radius:10px;font-size:11px;line-height:1.5;margin-top:14px}
+.card-review-panel{margin-top:15px;padding:13px 15px;border:1px solid #b7792f;border-radius:11px;background:rgba(120,72,20,.14);color:#f5d7a4;font-size:12px;line-height:1.5}
+.card-review-panel ul{margin:8px 0 10px;padding-left:19px;color:#f4c987}
+.card-review-panel li{margin:3px 0}
+.review-confirm{display:flex;align-items:flex-start;gap:9px;padding-top:9px;border-top:1px solid rgba(183,121,47,.35);color:#f4e7d3;cursor:pointer}
+.review-confirm input{margin-top:3px;accent-color:#e99a43;flex:0 0 auto}
 @media(max-width:900px){.workspace{grid-template-columns:1fr}.chat{min-height:320px}.intro{align-items:flex-start;flex-direction:column}#salesSummary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){#salesSummary{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding:0 14px}.connection{display:none}main{padding:24px 13px}.panel-body{padding:13px}.upload-grid{gap:8px}.drop{min-height:145px}.fields{gap:9px}.field input,.field textarea{padding:9px}.preview-grid{grid-template-columns:1fr}.price{font-size:20px}}
 
@@ -76,6 +81,10 @@ main[data-view="schedule"]>#workspace,main[data-view="schedule"]>#offers,main[da
 main[data-view="offers"]>#bulkIntake,main[data-view="sales"]>#bulkIntake,main[data-view="expenses"]>#bulkIntake{display:none}
 main[data-view="schedule"]>#listingSchedule{display:block}
 main[data-view="listing"] .intro h1{font-size:30px}
+.card-review-panel{border-color:#a66a35;background:rgba(105,62,19,.18)}
+.card-review-panel strong{color:#ffc27a}
+.card-review-panel li{color:#f2d3a7}
+.review-confirm{color:#f1e6d7}
 #listingModeChooser .primary,#listingModeChooser .secondary{border-radius:13px}
 #offers .batch-row{align-items:center;padding:13px 15px;gap:14px}
 #offers .batch-card-info{display:flex;align-items:center;gap:13px;min-width:0;flex:1}
@@ -707,6 +716,11 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
             <div class="field"><label for="weight">Package weight</label><input id="weight" value="3 oz"></div>
             <div class="field full"><label for="description">Description</label><textarea id="description" placeholder="Listing description will be prepared here"></textarea></div>
           </div>
+          <div class="card-review-panel" id="cardReviewPanel" hidden aria-live="polite">
+            <strong id="cardReviewHeading">What needs attention?</strong>
+            <ul id="cardReviewReasons"></ul>
+            <label class="review-confirm"><input id="confirmCardReview" type="checkbox"> I checked the card details, photos, condition and price. Any uncertain AI suggestions have been verified or corrected.</label>
+          </div>
           <div class="actions"><button class="primary" id="addToBatch" type="button">Add to queue</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
           <div class="notice">Add to queue saves this card in DoerfDugout only. It does not use AI, upload photos, or publish to eBay.</div>
@@ -803,6 +817,7 @@ function previewFile(inputId, dropId, previewId){
       return;
     }
     const side = inputId === "frontFile" ? "front" : "back";
+    clearStoredPhotoPreview(dropId,previewId);
     selectedPhotos[side] = file;
     uploadedPhotoUrls[side] = null;
     $("photoUploadStatus").textContent = "A new "+side+" photo is selected. Upload it to eBay again before creating an offer.";
@@ -1197,19 +1212,30 @@ async function deleteCardPhotos(cardId){
   });
 }
 const activePhotoObjectUrls=new Map();
+function clearStoredPhotoPreview(dropId,previewId){
+  const previous=activePhotoObjectUrls.get(previewId);
+  if(previous){URL.revokeObjectURL(previous);activePhotoObjectUrls.delete(previewId);}
+  const preview=$(previewId);
+  preview.onload=null;preview.onerror=null;preview.removeAttribute("src");
+  $(dropId).classList.remove("has-image");
+}
 function showStoredPhoto(stored,dropId,previewId){
   if(!stored)return false;
   const file=stored instanceof Blob?stored:(stored.blob instanceof Blob?stored.blob:null);
   if(!file||!file.size||!String(file.type||"").startsWith("image/"))return false;
   const preview=$(previewId),drop=$(dropId);
-  const previous=activePhotoObjectUrls.get(previewId);
-  if(previous)URL.revokeObjectURL(previous);
+  clearStoredPhotoPreview(dropId,previewId);
   const url=URL.createObjectURL(file);
   activePhotoObjectUrls.set(previewId,url);
-  preview.onload=()=>drop.classList.add("has-image");
+  // Reveal the image before assigning its URL. Some Safari builds fail to fire
+  // load for an image kept at display:none until a later navigation repaint.
+  drop.classList.add("has-image");
+  preview.onload=()=>{drop.classList.add("has-image");};
   preview.onerror=()=>{
     drop.classList.remove("has-image");
     preview.removeAttribute("src");
+    const active=activePhotoObjectUrls.get(previewId);
+    if(active===url){URL.revokeObjectURL(url);activePhotoObjectUrls.delete(previewId);}
     $("statusLine").textContent="A saved photo could not be displayed. Re-select that photo to repair this card.";
   };
   preview.src=url;
@@ -1474,8 +1500,7 @@ async function loadBatchCard(id){
   ["front","back"].forEach(side=>{
     const input=$(side+"File");
     input.value="";
-    $(side+"Preview").removeAttribute("src");
-    $(side+"Drop").classList.remove("has-image");
+    clearStoredPhotoPreview(side+"Drop",side+"Preview");
     $(side+"FileName").textContent="No "+side+" photo selected";
   });
   editingCardId=id;
@@ -1504,6 +1529,8 @@ async function loadBatchCard(id){
   cardFieldIds.forEach(field=>{if(values[field]!==undefined && values[field]!==null) $(field).value=values[field];});
   $("addToBatch").textContent="Save changes";
   $("cancelEdit").hidden=false;
+  $("confirmCardReview").checked=false;
+  renderCardReview(item,item.reviewReasons||[]);
   try {
     const photos=await loadCardPhotos(id);
     if(editingCardId!==id) return;
@@ -1522,11 +1549,12 @@ async function loadBatchCard(id){
     $("findComps").dataset.forceRefresh="false";
     $("findComps").click();
   }
-  $("statusLine").textContent="Editing saved card. Make changes, then click Update queued card.";
+  $("statusLine").textContent=item.status==="Needs review"?"This card needs attention. See the checklist above, correct the details, then save changes.":"Editing saved card. Make changes, then save changes.";
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function stopEditing(){
   editingCardId=null;
+  $("cardReviewPanel").hidden=true;$("cardReviewReasons").replaceChildren();$("confirmCardReview").checked=false;
   uploadedPhotoUrls={front:null,back:null};
   $("addToBatch").textContent="Add card to batch";
   $("cancelEdit").hidden=true;
@@ -2056,6 +2084,35 @@ $("scheduleMode")?.addEventListener("change",()=>{schedulePrefs.mode=$("schedule
 $("fillSchedule")?.addEventListener("click",()=>{let count=0;batch.filter(item=>isActiveQueueCard(item)&&!item.scheduledDate).forEach(item=>{assignCardSchedule(item,"standard");count++;});persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=count?count+" unassigned card(s) added to the next available daily slots.":"All active cards already have a date.";});
 $("releaseToday")?.addEventListener("click",()=>{const release=batch.filter(item=>isActiveQueueCard(item));if(!release.length){$("scheduleStatus").textContent="There are no unsent cards to release.";return;}const today=localDateKey();release.forEach(item=>{item.scheduleType="priority";item.scheduledDate=today;item.scheduledEndDate=shiftDateKey(today,7);});schedulePrefs.mode="priority";$("scheduleMode").value="priority";saveSchedulePrefs();persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=release.length+" unsent card(s) moved to today's priority release queue. This changes the plan only; it does not publish them.";});
 
+function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain){
+  const reasons=[];
+  const add=(message)=>{if(!reasons.includes(message))reasons.push(message);};
+  if(!String(details.name||"").trim())add("Add the player or card name.");
+  if(!String(details.year||"").trim())add("Confirm the card year.");
+  if(!String(details.set||"").trim())add("Confirm the set or insert.");
+  if(!String(details.number||"").trim())add("Add or confirm the card number.");
+  if(!String(details.team||"").trim())add("Confirm the team.");
+  if(!String(details.condition||"").trim()||String(details.condition).toLowerCase()==="needs review")add("Choose a condition after checking the front and back.");
+  if(!String(details.title||"").trim())add("Write an eBay title.");
+  if(!String(details.description||"").trim())add("Add a buyer-friendly description.");
+  if(!Number.isFinite(Number(details.price))||Number(details.price)<=0)add("Enter a valid price.");
+  if(!photosAvailable.front)add("Add or restore the front photo.");
+  if(item.bulkAiProcessed&&!photosAvailable.back)add("Add or restore the back photo.");
+  const knownFieldReasons=["Complete the player, year, set, card number, and team.","Confirm the card condition.","Front or back photo assignment needs confirmation","Card identity is missing","Year is missing or unconfirmed","Set is missing or unconfirmed","Card number is missing or unconfirmed","Team is missing or unconfirmed","Condition needs confirmation","No reliable sold-search query"];
+  const prior=(Array.isArray(item.reviewReasons)?item.reviewReasons:[]).filter(reason=>!knownFieldReasons.includes(reason));
+  if(prior.length&&!acknowledgeUncertain)prior.forEach(add);
+  if(item.marketSignal?.summary&&Number(item.marketSignal.summary.priceCount||0)<3&&!acknowledgeUncertain)add("Fewer than 3 exact priced sold comps. Confirm the price manually.");
+  if(item.marketSignal?.error&&!acknowledgeUncertain)add("Sold-price research failed. Confirm the price manually.");
+  return reasons;
+}
+function renderCardReview(item,reasons){
+  const panel=$("cardReviewPanel"),list=$("cardReviewReasons");
+  if(!panel||!list)return;
+  list.replaceChildren();
+  (reasons||[]).forEach(reason=>{const li=document.createElement("li");li.textContent=reason;list.append(li);});
+  panel.hidden=!(reasons&&reasons.length);
+  $("cardReviewHeading").textContent=reasons&&reasons.length?"This card is not ready yet. Complete these steps:":"Everything required is complete.";
+}
 function resetNewCardForm(){
   // Clear only the new-card form after the batch entry and its photos are safely saved.
   cardFieldIds.forEach(id=>{
@@ -2071,10 +2128,7 @@ function resetNewCardForm(){
   ["front","back"].forEach(side=>{
     const input=$(side+"File");
     if(input)input.value="";
-    const preview=$(side+"Preview");
-    if(preview){preview.removeAttribute("src");}
-    const drop=$(side+"Drop");
-    if(drop)drop.classList.remove("has-image");
+    clearStoredPhotoPreview(side+"Drop",side+"Preview");
     const fileName=$(side+"FileName");
     if(fileName)fileName.textContent="No "+side+" photo selected";
   });
@@ -2089,6 +2143,7 @@ function resetNewCardForm(){
   $("compsStatus").textContent="Identify a card to search 90-day sold listings.";
   $("compsResults").replaceChildren();
   $("findComps").dataset.forceRefresh="false";
+  $("cardReviewPanel").hidden=true;$("cardReviewReasons").replaceChildren();$("confirmCardReview").checked=false;
   $("statusLine").textContent="Added to your queue. You can review it under Your listings. It is not live on eBay.";
   syncPreview();
   updateListingProgress();
@@ -2102,15 +2157,19 @@ $("addToBatch").addEventListener("click",async()=>{
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}
     Object.assign(item,details);
-    if(item.bulkAiProcessed){
-      const reasons=[];
-      if(!item.name||!item.year||!item.set||!item.number||!item.team)reasons.push("Complete the player, year, set, card number, and team.");
-      if(!item.condition||String(item.condition).toLowerCase()==="needs review")reasons.push("Confirm the card condition.");
-      item.reviewReasons=reasons;
-      item.status=reasons.length?"Needs review":"Queued";
-      item.bulkDestination=reasons.length?"review":recommendedBulkDestination(item);
-    }
-    try { await saveCardPhotos(item.id); } catch(error) { $("statusLine").textContent="Details updated, but photo storage failed in this browser."; }
+    let photoSaveFailed=false;
+    try { await saveCardPhotos(item.id); } catch(error) { photoSaveFailed=true; }
+    let storedPhotos={};
+    try{storedPhotos=await loadCardPhotos(item.id);}catch{}
+    const availablePhotos={front:!!(selectedPhotos.front||storedPhotos.front||item.photoUrls?.front),back:!!(selectedPhotos.back||storedPhotos.back||item.photoUrls?.back)};
+    const reviewAcknowledged=$("confirmCardReview").checked;
+    const reasons=getCardReviewReasons(item,details,availablePhotos,reviewAcknowledged);
+    if(photoSaveFailed)reasons.push("Photo storage failed. Re-select the affected photo and save again.");
+    item.reviewAcknowledged=reviewAcknowledged;
+    item.reviewReasons=reasons;
+    item.status=reasons.length?"Needs review":"Queued";
+    item.bulkDestination=reasons.length?"review":recommendedBulkDestination(item);
+    renderCardReview(item,reasons);
     selectedPhotos={front:null,back:null};
     stopEditing();
     const saved=persistBatch();renderBatch();
@@ -2119,7 +2178,7 @@ $("addToBatch").addEventListener("click",async()=>{
       document.querySelector('.top-nav a[href="#offers"]')?.click();
       requestAnimationFrame(()=>{const row=document.querySelector('[data-card-id="'+CSS.escape(item.id)+'"]');row?.scrollIntoView({behavior:"smooth",block:"center"});});
     }
-    $("statusLine").textContent=saved ? "Draft updated in DoerfDugout. It is not live on eBay." : "Updated for this session, but browser storage could not save it.";
+    $("statusLine").textContent=saved ? (item.status==="Needs review"?"Saved, but this card still needs attention. Open it again to see the remaining steps.":"Saved. This card is now ready for the next publishing step. It is not live on eBay.") : "Updated for this session, but browser storage could not save it.";
     updateListingProgress();
     return;
   }
@@ -2308,7 +2367,10 @@ $("chooseBulkListing").addEventListener("click",()=>setListingMode("bulk"));
       else link.removeAttribute("aria-current");
     });
     if(updateHash)history.replaceState(null,"","#"+page.id);
-    if(page.view==="listing")setListingMode("choose");
+    if(page.view==="listing"){
+      if(editingCardId&&batch.some(item=>item.id===editingCardId)){setListingMode("single");loadBatchCard(editingCardId);}
+      else setListingMode("choose");
+    }
     if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
     if(page.view==="schedule") renderSchedule();
     if(page.view==="offers"){refreshScheduledPublishJobs();refreshServerStagedOffers();}

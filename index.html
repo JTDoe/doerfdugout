@@ -2009,31 +2009,19 @@ function renderBatch(){
     const row=document.createElement("div");row.className="batch-row "+(item.status==="Needs review"?"draft-row-attention":"draft-row-ready");row.id="draft-"+CSS.escape(item.id);row.dataset.cardId=item.id;
     const info=document.createElement("div");info.className="batch-card-info";
     const thumb=document.createElement("img");thumb.className="batch-thumb no-photo";thumb.alt="Card photo";thumb.loading="eager";thumb.setAttribute("aria-hidden","true");
-    const setQueueThumbnail=(source)=>{
-      if(!source)return false;
-      thumb.onload=()=>{thumb.classList.remove("no-photo");thumb.dataset.photoState="loaded";};
-      thumb.onerror=()=>{thumb.classList.add("no-photo");thumb.dataset.photoState="image-decode-failed";};
-      thumb.src=source;
-      return true;
+    const loadQueueThumbnail=()=>{
+      const setSource=source=>{
+        if(!source)return false;
+        thumb.onload=()=>{thumb.classList.remove("no-photo");thumb.dataset.photoState="loaded";};
+        thumb.onerror=()=>{thumb.classList.add("no-photo");thumb.dataset.photoState="image-decode-failed";};
+        thumb.src=source;return true;
+      };
+      loadCardPhotos(item.id).then(photos=>{
+        const photo=getStoredPhotoBlob(photos?.front)||getStoredPhotoBlob(photos?.back);
+        if(photo){const url=URL.createObjectURL(photo);thumb.dataset.objectUrl=url;thumb.dataset.photoState="object-url-created";setSource(url);}
+        else if(!setSource(item.photoUrls?.front||item.photoUrls?.back||"")){thumb.dataset.photoState="no-photo-record";thumb.title="No saved image was found for this card.";}
+      }).catch(error=>{thumb.dataset.photoState="storage-read-failed";thumb.title="Photo storage error: "+(error?.message||"unknown error");setSource(item.photoUrls?.front||item.photoUrls?.back||"");});
     };
-    loadCardPhotos(item.id).then(photos=>{
-      // Use the exact Blob/object-URL rendering path that already works in
-      // the card editor. Do not convert the saved image through FileReader.
-      const photo=getStoredPhotoBlob(photos?.front)||getStoredPhotoBlob(photos?.back);
-      if(photo){
-        const url=URL.createObjectURL(photo);
-        thumb.dataset.objectUrl=url;
-        thumb.dataset.photoState="object-url-created";
-        setQueueThumbnail(url);
-      }else if(!setQueueThumbnail(item.photoUrls?.front||item.photoUrls?.back||"")){
-        thumb.dataset.photoState="no-photo-record";
-        thumb.title="No saved image was found for this card.";
-      }
-    }).catch(error=>{
-      thumb.dataset.photoState="storage-read-failed";
-      thumb.title="Photo storage error: "+(error?.message||"unknown error");
-      setQueueThumbnail(item.photoUrls?.front||item.photoUrls?.back||"");
-    });
     const details=document.createElement("div");details.className="batch-card-details";
     const open=document.createElement("button");open.className="batch-name-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Edit this card";open.addEventListener("click",()=>openDraftForEditing(item.id));
     const meta=document.createElement("div");meta.className="batch-meta";
@@ -2047,7 +2035,7 @@ function renderBatch(){
     }
     const send=document.createElement("button");send.className=item.status==="Needs review"?"tiny-button action-fix":"tiny-button action-publish";send.type="button";send.textContent=item.status==="Needs review"?"Fix details":"Publish now";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):stageBatchCardOnEbay(item));
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});
-    controls.append(send,remove);row.append(info,controls);$("batchList").append(row);
+    controls.append(send,remove);row.append(info,controls);$("batchList").append(row);loadQueueThumbnail();
   });
   function renderEbayRows(items,target,emptyText,isLive){
     target.innerHTML="";
@@ -2247,11 +2235,18 @@ $("addToBatch").addEventListener("click",async()=>{
     return;
   }
   const newId="DD-"+Date.now()+"-"+Math.floor(Math.random()*10000);
-  const newItem={id:newId,...details,status:"Queued"};
+  const newItem={id:newId,...details,status:"Needs review",reviewReasons:[]};
   assignCardSchedule(newItem,schedulePrefs.mode||"standard");
   batch.push(newItem);
   let photosSaved=true;
   try { await saveCardPhotos(newId); } catch(error) { photosSaved=false; }
+  let storedNewPhotos={};
+  try{storedNewPhotos=await loadCardPhotos(newId);}catch{}
+  const newPhotoAvailability={front:!!(selectedPhotos.front||getStoredPhotoBlob(storedNewPhotos.front)||newItem.photoUrls?.front),back:!!(selectedPhotos.back||getStoredPhotoBlob(storedNewPhotos.back)||newItem.photoUrls?.back)};
+  newItem.reviewReasons=getCardReviewReasons(newItem,details,newPhotoAvailability,false);
+  if(!photosSaved)newItem.reviewReasons.push("Photo storage failed. Re-select the affected photo and save again.");
+  newItem.status=newItem.reviewReasons.length?"Needs review":"Queued";
+  newItem.bulkDestination=newItem.reviewReasons.length?"review":recommendedBulkDestination(newItem);
   const saved = persistBatch();
   renderBatch();
   if(saved && photosSaved){

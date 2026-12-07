@@ -1090,6 +1090,43 @@ function renderBatch(){
     row.append(info,controls); $("batchList").append(row);
   });
 }
+function resetNewCardForm(){
+  // Clear only the new-card form after the batch entry and its photos are safely saved.
+  cardFieldIds.forEach(id=>{
+    const field=$(id);
+    if(!field)return;
+    if(id==="format")field.value="AUCTION";
+    else if(id==="startingPrice")field.value="1.49";
+    else if(id==="duration")field.value="7";
+    else if(id==="weight")field.value="3 oz";
+    else if(id==="condition")field.value="Needs review";
+    else field.value="";
+  });
+  ["front","back"].forEach(side=>{
+    const input=$(side+"File");
+    if(input)input.value="";
+    const preview=$(side+"Preview");
+    if(preview){preview.removeAttribute("src");}
+    const drop=$(side+"Drop");
+    if(drop)drop.classList.remove("has-image");
+    const fileName=$(side+"FileName");
+    if(fileName)fileName.textContent="No "+side+" photo selected";
+  });
+  selectedPhotos={front:null,back:null};
+  uploadedPhotoUrls={front:null,back:null};
+  currentCompsQuery="";
+  currentCardConfidence="";
+  currentConditionNotes="";
+  setPhotoMode("natural");
+  $("photoUploadStatus").textContent="Photos are saved with each batch card. Select photos for the next card.";
+  $("aiImportStatus").textContent="Add photos to identify the next card.";
+  $("compsStatus").textContent="Identify a card to search 90-day sold listings.";
+  $("compsResults").replaceChildren();
+  $("findComps").dataset.forceRefresh="false";
+  $("statusLine").textContent="Card saved to batch. Ready for the next card.";
+  syncPreview();
+  updateListingProgress();
+}
 $("addToBatch").addEventListener("click",async()=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
@@ -1109,12 +1146,18 @@ $("addToBatch").addEventListener("click",async()=>{
   }
   const newId="DD-"+Date.now()+"-"+Math.floor(Math.random()*10000);
   batch.push({id:newId,...details,status:"Queued"});
-  try { await saveCardPhotos(newId); } catch(error) { $("statusLine").textContent="Card added, but photo storage failed in this browser."; }
-  selectedPhotos={front:null,back:null};
-  uploadedPhotoUrls={front:null,back:null};
+  let photosSaved=true;
+  try { await saveCardPhotos(newId); } catch(error) { photosSaved=false; }
   const saved = persistBatch();
   renderBatch();
-  $("statusLine").textContent=saved ? "Card added and saved in this browser. Nothing has been sent to eBay." : "Card added for this session, but browser storage could not save it.";
+  if(saved && photosSaved){
+    resetNewCardForm();
+    $("statusLine").textContent="Card saved to batch with its photos. Ready for the next card. Nothing has been sent to eBay.";
+  }else{
+    $("statusLine").textContent=saved
+      ? "Card details are in the batch, but photo storage failed. Your form was kept so you can retry the photos."
+      : "Card added for this session, but browser storage could not confirm the save. Your form was kept.";
+  }
   updateListingProgress();
 });
 $("clearBatch").addEventListener("click",()=>{const staged=batch.filter(item=>item.offerId);const removed=batch.filter(item=>!item.offerId);batch=staged;persistBatch();removed.forEach(item=>deleteCardPhotos(item.id).catch(()=>{}));renderBatch();$("statusLine").textContent=removed.length+" unsent card(s) cleared. "+staged.length+" staged eBay offer(s) were kept so they remain tracked.";});

@@ -695,7 +695,6 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
             <div class="field"><label for="number">Card number</label><input id="number" placeholder="Card number"></div>
             <div class="field"><label for="team">Team</label><input id="team" placeholder="Team"></div>
             <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
-            <div class="field"><label for="condition">Condition</label><select id="condition"><option selected>Needs review</option><option>Near Mint or Better</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Fair</option><option>Poor</option></select></div>
           </div>
           </div>
         </details>
@@ -921,7 +920,7 @@ $("chatForm").addEventListener("submit", async event => {
   try{
     const card={
       name:$("cardName").value,year:$("year").value,set:$("set").value,number:$("number").value,
-      team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,
+      team:$("team").value,parallel:$("parallel").value,
       title:$("title").value,description:$("description").value
     };
     const response=await fetch("/.netlify/functions/listing-chat",{
@@ -1018,7 +1017,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     const result=await response.json();
     if(!response.ok||!result.ok)throw new Error(result.error||"Card analysis failed.");
     const card=result.card||{};
-    const mapping={cardName:"cardName",year:"year",set:"set",number:"number",team:"team",parallel:"parallel",conditionRecommendation:"condition",title:"title",description:"description"};
+    const mapping={cardName:"cardName",year:"year",set:"set",number:"number",team:"team",parallel:"parallel",title:"title",description:"description"};
     let count=0;
     Object.entries(mapping).forEach(([source,target])=>{if(card[source]!==undefined&&card[source]!==null&&String(card[source]).trim()!==""){$(target).value=String(card[source]);count++;}});
     currentCompsQuery=String(card.compsQuery||"").trim();
@@ -1028,7 +1027,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     if(editingCardId){
       const savedCard=batch.find(item=>item.id===editingCardId);
       if(savedCard){
-        Object.assign(savedCard,{name:$("cardName").value,title:$("title").value,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,photoMode,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes});
+        Object.assign(savedCard,{name:$("cardName").value,title:$("title").value,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,photoMode,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes});
         persistBatch();
         renderBatch();
       }
@@ -1038,7 +1037,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     $("cardDetails").open=true;
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
     $("aiImportStatus").textContent="Card identification complete · "+(currentCardConfidence||"Confidence not available")+". "+(uncertainty.length?"Please check: "+uncertainty.join(" · "):"Review the card details and photos before saving.");
-    $("statusLine").textContent="AI identification complete. Verify every field; condition is only a photo-based observation.";
+    $("statusLine").textContent="AI identification complete. Verify the card identity and listing details. Condition is not a required manual step.";
     updateListingProgress();
     // Automatically run the sold-comps lookup after successful identification.
     // The existing 24-hour browser cache prevents repeat provider calls for the same card.
@@ -1409,14 +1408,13 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    if(!String(card.set||"").trim())reviewReasons.push("Set is missing or unconfirmed");
    if(!String(card.number||"").trim())reviewReasons.push("Card number is missing or unconfirmed");
    if(!String(card.team||"").trim())reviewReasons.push("Team is missing or unconfirmed");
-   if(!String(card.conditionRecommendation||"").trim()||String(card.conditionRecommendation).toLowerCase()==="needs review")reviewReasons.push("Condition needs confirmation");
    if((researchTier==="basic"||researchTier==="detailed")&&!String(card.compsQuery||"").trim())reviewReasons.push("No reliable sold-search query");
    const needsReview=reviewReasons.length>0;
    const id="DD-"+Date.now()+"-"+Math.floor(Math.random()*100000)+"-"+groupIndex;
    const name=String(card.cardName||"").trim();
    const title=String(card.title||"").trim()||name||"Baseball card — needs identification";
    const item={
-    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:String(card.conditionRecommendation||"Needs review"),description:String(card.description||"Please review photos for exact card details."),
+    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),description:String(card.description||"Please review photos for exact card details."),
     format:"Auction",price:"1.49",duration:"7",weight:"3",compsQuery:String(card.compsQuery||"").trim(),confidence:String(card.confidence||group.confidence||"low"),
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
     researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true,bulkOrderId
@@ -1488,7 +1486,7 @@ function persistBatch(){
   }
 }
 let editingCardId = null;
-const cardFieldIds = ["cardName","year","set","number","team","parallel","condition","title","description","format","startingPrice","duration","weight"];
+const cardFieldIds = ["cardName","year","set","number","team","parallel","title","description","format","startingPrice","duration","weight"];
 function openDraftForEditing(id){
   const item=batch.find(card=>card.id===id);if(!item)return;
   document.querySelector('.top-nav a[href="#workspace"]')?.click();
@@ -2096,13 +2094,12 @@ function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain)
   if(!String(details.set||"").trim())add("Confirm the set or insert.");
   if(!String(details.number||"").trim())add("Add or confirm the card number.");
   if(!String(details.team||"").trim())add("Confirm the team.");
-  if(!String(details.condition||"").trim()||String(details.condition).toLowerCase()==="needs review")add("Choose a condition after checking the front and back.");
   if(!String(details.title||"").trim())add("Write an eBay title.");
   if(!String(details.description||"").trim())add("Add a buyer-friendly description.");
   if(!Number.isFinite(Number(details.price))||Number(details.price)<=0)add("Enter a valid price.");
   if(!photosAvailable.front)add("Add or restore the front photo.");
   if(item.bulkAiProcessed&&!photosAvailable.back)add("Add or restore the back photo.");
-  const knownFieldReasons=["Complete the player, year, set, card number, and team.","Confirm the card condition.","Front or back photo assignment needs confirmation","Card identity is missing","Year is missing or unconfirmed","Set is missing or unconfirmed","Card number is missing or unconfirmed","Team is missing or unconfirmed","Condition needs confirmation","No reliable sold-search query"];
+  const knownFieldReasons=["Complete the player, year, set, card number, and team.","Confirm the card condition.","Front or back photo assignment needs confirmation","Card identity is missing","Year is missing or unconfirmed","Set is missing or unconfirmed","Card number is missing or unconfirmed","Team is missing or unconfirmed","Condition needs confirmation","Choose a condition after checking the front and back.","No reliable sold-search query"];
   const prior=(Array.isArray(item.reviewReasons)?item.reviewReasons:[]).filter(reason=>!knownFieldReasons.includes(reason));
   if(prior.length&&!acknowledgeUncertain)prior.forEach(add);
   if(item.marketSignal?.summary&&Number(item.marketSignal.summary.priceCount||0)<3&&!acknowledgeUncertain)add("Fewer than 3 exact priced sold comps. Confirm the price manually.");

@@ -84,6 +84,7 @@ main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-v
 @media(max-width:620px){.claims-settings>summary{align-items:flex-start;flex-direction:column;gap:4px}}
 
 /* Streamlined listing workflow */
+.workflow-step.complete{color:#9fe4c0}.workflow-step.complete span{background:#14533c;color:#b8f7d7}
 .listing-workflow{order:-1;display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:12px 15px;border:1px solid #243852;border-radius:13px;background:#0b1626}
 .workflow-step{display:flex;align-items:center;gap:8px;color:#9aacc4;white-space:nowrap;font-size:11px}
 .workflow-step span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#172a43;color:#9fc5ff;font-size:10px;font-weight:800}
@@ -294,6 +295,21 @@ const $ = id => document.getElementById(id);
 let selectedPhotos = {front:null,back:null};
 let uploadedPhotoUrls = {front:null,back:null};
 let photoMode = "natural";
+function updateListingProgress(){
+  const photoReady=!!(selectedPhotos.front||selectedPhotos.back||$("frontFile").files.length||$("backFile").files.length||editingCardId);
+  const identified=!!$("cardName").value.trim();
+  const reviewed=!!$("title").value.trim()&&!!$("description").value.trim();
+  const staged=$("statusLine").textContent.includes("Card added and saved")||$("statusLine").textContent.includes("Card details updated");
+  const complete=[photoReady,identified,reviewed,staged];
+  const activeIndex=complete.findIndex(done=>!done);
+  document.querySelectorAll(".listing-workflow .workflow-step").forEach((step,index)=>{
+    step.classList.toggle("complete",complete[index]);
+    step.classList.toggle("active",index===(activeIndex<0?3:activeIndex));
+    step.setAttribute("aria-current",index===(activeIndex<0?3:activeIndex)?"step":"false");
+    const marker=step.querySelector("span");
+    if(marker)marker.textContent=complete[index]?"✓":String(index+1).padStart(2,"0");
+  });
+}
 function previewFile(inputId, dropId, previewId){
   const input=$(inputId);
   input.addEventListener("change", event => {
@@ -540,6 +556,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
     $("aiImportStatus").textContent="Identified "+count+" fields · Confidence: "+(currentCardConfidence||"not supplied")+". "+(uncertainty.length?"Needs review: "+uncertainty.join(" · "):"Check the photos and confirm all details before saving.")+(result.usage?" API tokens: "+(result.usage.total_tokens||"reported"):"");
     $("statusLine").textContent="AI identification complete. Verify every field; condition is only a photo-based observation.";
+    updateListingProgress();
   }catch(error){$("aiImportStatus").textContent=error.message||"Could not analyze card photos.";}
   finally{button.disabled=false;button.textContent="Identify card from photos";}
 });
@@ -1072,6 +1089,7 @@ $("addToBatch").addEventListener("click",async()=>{
     stopEditing();
     const saved=persistBatch();renderBatch();
     $("statusLine").textContent=saved ? "Card details updated and saved in this browser. Nothing was sent to eBay." : "Updated for this session, but browser storage could not save it.";
+    updateListingProgress();
     return;
   }
   const newId="DD-"+Date.now()+"-"+Math.floor(Math.random()*10000);
@@ -1082,11 +1100,17 @@ $("addToBatch").addEventListener("click",async()=>{
   const saved = persistBatch();
   renderBatch();
   $("statusLine").textContent=saved ? "Card added and saved in this browser. Nothing has been sent to eBay." : "Card added for this session, but browser storage could not save it.";
+  updateListingProgress();
 });
 $("clearBatch").addEventListener("click",()=>{const staged=batch.filter(item=>item.offerId);const removed=batch.filter(item=>!item.offerId);batch=staged;persistBatch();removed.forEach(item=>deleteCardPhotos(item.id).catch(()=>{}));renderBatch();$("statusLine").textContent=removed.length+" unsent card(s) cleared. "+staged.length+" staged eBay offer(s) were kept so they remain tracked.";});
 
+document.querySelectorAll("#frontFile,#backFile,#cardName,#title,#description").forEach(el=>{
+  el.addEventListener("change",updateListingProgress);
+  el.addEventListener("input",updateListingProgress);
+});
 renderBatch();
 syncPreview();
+updateListingProgress();
 
 const CLAIM_STATUS_KEY = "doerfdugout_claim_status_v1";
 const CLAIM_ACCESS_KEY = "doerfdugout_claim_access_v1";

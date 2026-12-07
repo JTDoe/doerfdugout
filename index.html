@@ -72,7 +72,8 @@ main[data-view="sales"]>#workspace,main[data-view="sales"]>#offers,main[data-vie
 main[data-view="sales"] .listing-workflow{display:none}
 main[data-view="expenses"]>#workspace,main[data-view="expenses"]>#offers,main[data-view="expenses"]>#salesTracker,main[data-view="expenses"]>#listingSchedule{display:none}
 main[data-view="listing"]>#listingSchedule,main[data-view="offers"]>#listingSchedule,main[data-view="sales"]>#listingSchedule{display:none}
-main[data-view="schedule"]>#workspace,main[data-view="schedule"]>#offers,main[data-view="schedule"]>#salesTracker,main[data-view="schedule"]>#expensesTracker,main[data-view="schedule"]>.listing-workflow{display:none}
+main[data-view="schedule"]>#workspace,main[data-view="schedule"]>#offers,main[data-view="schedule"]>#salesTracker,main[data-view="schedule"]>#expensesTracker,main[data-view="schedule"]>#bulkIntake,main[data-view="schedule"]>.listing-workflow{display:none}
+main[data-view="offers"]>#bulkIntake,main[data-view="sales"]>#bulkIntake,main[data-view="expenses"]>#bulkIntake{display:none}
 main[data-view="schedule"]>#listingSchedule{display:block}
 main[data-view="listing"] .intro h1{font-size:30px}
 main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-view="expenses"] .intro h1{font-size:28px}
@@ -934,6 +935,7 @@ function renderBulkIntake(){
 }
 async function loadBulkGroup(group){
  const members=bulkIntake.filter(item=>(item.group||"Ungrouped")===group);if(!members.length)return;
+ if(["front","back"].some(side=>members.filter(item=>item.side===side).length>1)){$("bulkIntakeStatus").textContent="This card group has more than one "+(members.filter(item=>item.side==="front").length>1?"front":"back")+" photo. Edit the pairing so each card has no more than one front and one back photo.";return;}
  selectedPhotos={front:null,back:null};uploadedPhotoUrls={front:null,back:null};editingCardId=null;currentBulkGroup=group;
  members.forEach(item=>{selectedPhotos[item.side]=item.file;});
  ["front","back"].forEach(side=>{const file=selectedPhotos[side],preview=$(side+"Preview"),drop=$(side+"Drop"),input=$(side+"File");if(input)input.value="";if(file){preview.src=URL.createObjectURL(file);drop.classList.add("has-image");$(side+"FileName").textContent="Bulk intake: "+file.name;}else{preview.removeAttribute("src");drop.classList.remove("has-image");$(side+"FileName").textContent="No "+side+" photo selected";}});

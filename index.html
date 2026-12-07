@@ -344,13 +344,13 @@ a{color:#91c4ff}
   </section>
     <details class="panel" id="bulkIntake" style="margin-bottom:16px">
       <summary style="cursor:pointer;list-style:none;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:12px">
-        <span><strong style="font-size:14px">Bulk photo intake</strong><small style="display:block;color:#91a2ba;font-size:11px;margin-top:4px">Add a stack of card photos, pair front and back, then load each card into the normal review workflow</small></span>
+        <span><strong style="font-size:14px">Bulk photo intake</strong><small style="display:block;color:#91a2ba;font-size:11px;margin-top:4px">Upload photos in the order you took them; mark where each new card begins</small></span>
         <span class="batch-count" id="bulkIntakeCount">0 photos</span>
       </summary>
       <div class="panel-body" style="border-top:1px solid #26354b">
         <div class="field"><label for="bulkPhotoFiles">Select multiple card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
-        <div class="batch-actions"><button class="secondary" id="bulkPairByName" type="button">Pair matching filenames</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button></div>
+        <div class="batch-actions"><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button></div><p class="muted" style="font-size:11px;margin:8px 0">Within each group: photo 1 = Front, photo 2 = Back, remaining photos = supporting details. Use “Start new card here” on the first photo of each new card.</p>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
     </details>
@@ -456,8 +456,8 @@ a{color:#91c4ff}
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let selectedPhotos = {front:null,back:null};
-let uploadedPhotoUrls = {front:null,back:null};
+let selectedPhotos = {front:null,back:null,details:[]};
+let uploadedPhotoUrls = {front:null,back:null,details:[]};
 let photoMode = "natural";
 function updateListingProgress(){
   const photoReady=!!(selectedPhotos.front||selectedPhotos.back||$("frontFile").files.length||$("backFile").files.length||editingCardId);
@@ -866,6 +866,7 @@ async function saveCardPhotos(cardId){
       const next={...prior};
       if(selectedPhotos.front)next.front=selectedPhotos.front;
       if(selectedPhotos.back)next.back=selectedPhotos.back;
+      if(Array.isArray(selectedPhotos.details))next.details=selectedPhotos.details;
       store.put(next,cardId);
     };
     tx.oncomplete=()=>{db.close();resolve(true);};
@@ -903,62 +904,70 @@ let bulkObjectUrls=[];
 let currentBulkGroup=null;
 function saveBulkIntake(){return openPhotoDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("bulkIntake","readwrite");tx.objectStore("bulkIntake").put(bulkIntake,BULK_INTAKE_KEY);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};}));}
 function loadBulkIntake(){return openPhotoDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("bulkIntake","readonly");const req=tx.objectStore("bulkIntake").get(BULK_INTAKE_KEY);req.onsuccess=()=>{db.close();resolve(Array.isArray(req.result)?req.result:[]);};req.onerror=()=>{db.close();reject(req.error);};}));}
-function bulkPhotoSide(filename){const stem=String(filename||"").replace(/\.[^.]+$/,"");if(/(?:^|[_ -])(?:front|f|recto)$/i.test(stem))return "front";if(/(?:^|[_ -])(?:back|b|verso)$/i.test(stem))return "back";return "unknown";}
-function cleanBulkGroupName(filename){const stem=String(filename||"").replace(/\.[^.]+$/,"");return stem.replace(/(?:[_ -](?:front|back|f|b|recto|verso))$/i,"").trim()||stem||"Card";}
-function bulkGroupName(filename){const side=bulkPhotoSide(filename);return side==="unknown"?(String(filename||"").replace(/\.[^.]+$/,"")||"Card"):cleanBulkGroupName(filename); }
+function bulkGroups(){
+ const groups=[];let group=null;
+ bulkIntake.forEach((item,index)=>{
+  if(index===0||item.startsGroup||!group){group={name:"Card "+(groups.length+1),items:[]};groups.push(group);}
+  group.items.push(item);
+ });
+ groups.forEach(g=>g.items.forEach((item,index)=>{item.group=g.name;item.side=index===0?"front":index===1?"back":"detail";}));
+ return groups;
+}
+async function persistBulkSequence(){bulkGroups();await saveBulkIntake();renderBulkIntake();}
+async function startBulkCardAt(id){
+ const index=bulkIntake.findIndex(item=>item.id===id);if(index<=0)return;
+ bulkIntake[index].startsGroup=true;await persistBulkSequence();
+ $("bulkIntakeStatus").textContent="New card boundary added. Photos after this point now belong to the next card until another boundary is added.";
+}
 function renderBulkIntake(){
  if(!$("bulkIntakeList"))return;
  bulkObjectUrls.forEach(url=>URL.revokeObjectURL(url));bulkObjectUrls=[];
  $("bulkIntakeCount").textContent=bulkIntake.length+" photos";$("bulkIntakeList").replaceChildren();
- if(!bulkIntake.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="Select multiple photos to start a bulk intake batch.";$("bulkIntakeList").append(empty);return;}
- const groups=[...new Set(bulkIntake.map(item=>item.group||"Ungrouped"))];
- groups.forEach(group=>{
-  const members=bulkIntake.filter(item=>(item.group||"Ungrouped")===group);
-  const row=document.createElement("div");row.className="batch-row";row.style.alignItems="flex-start";
-  const info=document.createElement("div");info.style.flex="1";info.style.minWidth="0";
-  const heading=document.createElement("div");heading.className="batch-name";heading.textContent=group;
-  const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=members.length+" photo(s) · "+members.map(item=>item.side).join(" + ");info.append(heading,meta);
-  const thumbs=document.createElement("div");thumbs.style.display="flex";thumbs.style.gap="8px";thumbs.style.flexWrap="wrap";thumbs.style.marginTop="8px";
-  members.forEach(item=>{const wrap=document.createElement("div");wrap.style.width="92px";const img=document.createElement("img");const url=URL.createObjectURL(item.file);bulkObjectUrls.push(url);img.src=url;img.alt=item.name;img.style.width="92px";img.style.height="112px";img.style.objectFit="contain";img.style.background="#080e18";img.style.borderRadius="7px";const caption=document.createElement("small");caption.textContent=item.side.toUpperCase()+" · "+item.name;caption.style.display="block";caption.style.fontSize="9px";caption.style.color="#9aabc1";caption.style.overflowWrap="anywhere";wrap.append(img,caption);thumbs.append(wrap);});
-  info.append(thumbs);
+ if(!bulkIntake.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="Select a complete run of card photos to start."; $("bulkIntakeList").append(empty);return;}
+ const groups=bulkGroups();
+ groups.forEach((group,groupIndex)=>{
+  const row=document.createElement("div");row.className="batch-row";row.style.display="block";row.style.marginBottom="12px";
+  const top=document.createElement("div");top.style.display="flex";top.style.alignItems="center";top.style.justifyContent="space-between";top.style.gap="10px";
+  const title=document.createElement("strong");title.className="batch-name";title.textContent=group.name+" · "+group.items.length+" photos";
   const controls=document.createElement("div");controls.className="batch-controls";
-  const load=document.createElement("button");load.type="button";load.className="primary";load.textContent="Load card";load.addEventListener("click",()=>loadBulkGroup(group));
-  const remove=document.createElement("button");remove.type="button";remove.className="tiny-button";remove.textContent="Remove";remove.addEventListener("click",async()=>{bulkIntake=bulkIntake.filter(item=>(item.group||"Ungrouped")!==group);await saveBulkIntake();renderBulkIntake();});
-  controls.append(load,remove);row.append(info,controls);$("bulkIntakeList").append(row);
+  const load=document.createElement("button");load.type="button";load.className="primary";load.textContent="Load card";load.addEventListener("click",()=>loadBulkGroup(group.name));
+  const remove=document.createElement("button");remove.type="button";remove.className="tiny-button";remove.textContent="Remove";remove.addEventListener("click",async()=>{bulkIntake=bulkIntake.filter(item=>!group.items.includes(item));if(bulkIntake.length)bulkIntake[0].startsGroup=true;await persistBulkSequence();});
+  controls.append(load,remove);top.append(title,controls);row.append(top);
+  const thumbs=document.createElement("div");thumbs.style.display="grid";thumbs.style.gridTemplateColumns="repeat(auto-fill,minmax(118px,1fr))";thumbs.style.gap="10px";thumbs.style.marginTop="10px";
+  group.items.forEach((item,itemIndex)=>{
+   const tile=document.createElement("div");tile.style.background="#0b1422";tile.style.border="1px solid #293a52";tile.style.borderRadius="10px";tile.style.padding="8px";tile.style.minWidth="0";
+   const img=document.createElement("img");const url=URL.createObjectURL(item.file);bulkObjectUrls.push(url);img.src=url;img.alt="Photo "+(bulkIntake.indexOf(item)+1);img.style.width="100%";img.style.height="132px";img.style.objectFit="contain";img.style.background="#050a12";img.style.borderRadius="6px";
+   const role=document.createElement("div");role.textContent=itemIndex===0?"FRONT":itemIndex===1?"BACK":"DETAIL PHOTO "+(itemIndex-1);role.style.fontSize="10px";role.style.fontWeight="700";role.style.letterSpacing=".04em";role.style.marginTop="7px";role.style.color=itemIndex<2?"#c8d8ef":"#aab8ca";
+   const name=document.createElement("div");name.textContent=item.name;name.title=item.name;name.style.fontSize="10px";name.style.color="#91a2ba";name.style.overflowWrap="anywhere";name.style.marginTop="3px";
+   tile.append(img,role,name);
+   const globalIndex=bulkIntake.indexOf(item);
+   if(globalIndex>0){const split=document.createElement("button");split.type="button";split.className="tiny-button";split.textContent="Start new card here";split.style.width="100%";split.style.marginTop="7px";split.addEventListener("click",()=>startBulkCardAt(item.id));tile.append(split);}
+   thumbs.append(tile);
+  });
+  row.append(thumbs);$("bulkIntakeList").append(row);
  });
- const editor=document.createElement("details");editor.className="sales-list-details";const summary=document.createElement("summary");summary.textContent="Edit photo pairing and card names";editor.append(summary);
- const editorList=document.createElement("div");editorList.className="batch-list";
- bulkIntake.forEach(item=>{
-  const line=document.createElement("div");line.className="batch-row";const filename=document.createElement("span");filename.className="batch-meta";filename.textContent=item.name;filename.style.flex="1";
-  const group=document.createElement("input");group.value=item.group||"Card";group.className="batch-status";group.setAttribute("aria-label","Card group for "+item.name);group.addEventListener("change",async()=>{item.group=group.value.trim()||"Card";await saveBulkIntake();renderBulkIntake();});
-  const side=document.createElement("select");side.className="batch-status";side.setAttribute("aria-label","Photo side for "+item.name);["unknown","front","back"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value==="unknown"?"UNASSIGNED":value.toUpperCase();side.append(option);});side.value=item.side;side.addEventListener("change",async()=>{item.side=side.value;await saveBulkIntake();renderBulkIntake();});
-  line.append(filename,group,side);editorList.append(line);
- });editor.append(editorList);$("bulkIntakeList").append(editor);
 }
 async function loadBulkGroup(group){
- const members=bulkIntake.filter(item=>(item.group||"Ungrouped")===group);if(!members.length)return;
- if(members.some(item=>item.side==="unknown")){$("bulkIntakeStatus").textContent="This group has unassigned photo sides. Set each photo to FRONT or BACK in the pairing editor before loading.";return;}
- if(members.filter(item=>item.side==="front").length!==1){$("bulkIntakeStatus").textContent="Each card must have exactly one FRONT photo. Fix this group in the pairing editor before loading.";return;}
- if(["front","back"].some(side=>members.filter(item=>item.side===side).length>1)){$("bulkIntakeStatus").textContent="This card group has more than one "+(members.filter(item=>item.side==="front").length>1?"front":"back")+" photo. Edit the pairing so each card has no more than one front and one back photo.";return;}
- selectedPhotos={front:null,back:null};uploadedPhotoUrls={front:null,back:null};editingCardId=null;currentBulkGroup=group;
- members.forEach(item=>{selectedPhotos[item.side]=item.file;});
+ const selected=bulkGroups().find(g=>g.name===group);const members=selected?.items||[];if(members.length<2){$("bulkIntakeStatus").textContent="Each card needs at least two photos: one front and one back.";return;}
+ selectedPhotos={front:members[0].file,back:members[1].file,details:members.slice(2).map(item=>item.file)};
+ uploadedPhotoUrls={front:null,back:null,details:[]};editingCardId=null;currentBulkGroup=group;
  ["front","back"].forEach(side=>{const file=selectedPhotos[side],preview=$(side+"Preview"),drop=$(side+"Drop"),input=$(side+"File");if(input)input.value="";if(file){preview.src=URL.createObjectURL(file);drop.classList.add("has-image");$(side+"FileName").textContent="Bulk intake: "+file.name;}else{preview.removeAttribute("src");drop.classList.remove("has-image");$(side+"FileName").textContent="No "+side+" photo selected";}});
- $("photoUploadStatus").textContent="Loaded "+group+" from bulk intake. Review both sides, then identify and save this card.";
- $("statusLine").textContent="Bulk intake card loaded. AI analysis has not run yet.";
+ $("photoUploadStatus").textContent="Loaded "+group+": front, back, and "+selectedPhotos.details.length+" supporting photo(s). Supporting photos will be saved with this card.";
+ $("statusLine").textContent="Loaded "+group+" with "+members.length+" photos. Review and identify the card.";
  $("addToBatch").textContent="Add card to batch";$("cancelEdit").hidden=true;
  $("workspace").scrollIntoView({behavior:"smooth",block:"start"});updateListingProgress();
 }
 $("bulkPhotoFiles")?.addEventListener("change",async event=>{
  const files=[...(event.target.files||[])].filter(file=>file.type.startsWith("image/"));if(!files.length)return;
  const existing=new Set(bulkIntake.map(item=>item.name+"|"+item.file.size+"|"+item.file.lastModified));let added=0;
- files.forEach(file=>{const key=file.name+"|"+file.size+"|"+file.lastModified;if(existing.has(key))return;const side=bulkPhotoSide(file.name),group=bulkGroupName(file.name);bulkIntake.push({id:"bulk-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name,group,side,file});existing.add(key);added++;});
- try{await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent=added+" photo(s) added. Check the pairing below; rename matching group labels and set each side if needed.";}catch(error){$("bulkIntakeStatus").textContent="Photos were selected but could not be saved in browser storage. Keep this tab open and retry.";}
+ files.forEach(file=>{const key=file.name+"|"+file.size+"|"+file.lastModified;if(existing.has(key))return;bulkIntake.push({id:"bulk-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name,group:"",side:"detail",startsGroup:bulkIntake.length===0,file});existing.add(key);added++;});
+ if(bulkIntake.length&& !bulkIntake.some(item=>item.startsGroup))bulkIntake[0].startsGroup=true;
+ try{await persistBulkSequence();$("bulkIntakeStatus").textContent=added+" photo(s) added in selection order. For each new card, click 'Start new card here' on its first photo. The first two photos in each group become front and back; the rest are saved as supporting details.";}catch(error){$("bulkIntakeStatus").textContent="Photos were selected but could not be saved in browser storage. Keep this tab open and retry.";}
  event.target.value="";
 });
-$("bulkPairByName")?.addEventListener("click",async()=>{bulkIntake.forEach(item=>{item.side=bulkPhotoSide(item.name);item.group=bulkGroupName(item.name);});await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Matching filename groups refreshed. Review every pair before loading it.";});
+$("bulkPairByName")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;bulkIntake.forEach((item,index)=>item.startsGroup=index===0);await persistBulkSequence();$("bulkIntakeStatus").textContent="Grouping reset to one continuous photo sequence. Add a 'Start new card here' boundary at the first photo of each following card.";});
 $("bulkClearIntake")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;if(!confirm("Remove all photos from bulk intake? Cards already saved to your batch will not be affected."))return;bulkIntake=[];await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Bulk intake cleared. Saved batch cards and their photos were not changed.";});
-loadBulkIntake().then(items=>{bulkIntake=items;renderBulkIntake();}).catch(()=>{$("bulkIntakeStatus").textContent="Bulk intake storage could not be opened in this browser.";});
-
+loadBulkIntake().then(items=>{bulkIntake=items||[];if(bulkIntake.length&&!bulkIntake.some(item=>item.startsGroup)){bulkIntake.forEach((item,index)=>item.startsGroup=index===0);saveBulkIntake();}renderBulkIntake();}).catch(()=>{$("bulkIntakeStatus").textContent="Bulk intake storage could not be opened in this browser.";});
 const BATCH_STORAGE_KEY = "doerfdugout_batch_v1";
 let batch = [];
 try {
@@ -1390,8 +1399,8 @@ function resetNewCardForm(){
     const fileName=$(side+"FileName");
     if(fileName)fileName.textContent="No "+side+" photo selected";
   });
-  selectedPhotos={front:null,back:null};
-  uploadedPhotoUrls={front:null,back:null};
+  selectedPhotos={front:null,back:null,details:[]};
+  uploadedPhotoUrls={front:null,back:null,details:[]};
   currentCompsQuery="";
   currentCardConfidence="";
   currentConditionNotes="";

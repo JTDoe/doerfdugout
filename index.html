@@ -232,8 +232,8 @@ main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-v
             <div class="ai-import-head"><strong>AI card recognition</strong><span>Direct photo analysis</span></div>
             <p>Enter your workspace access code only when using AI card identification, the AI listing assistant, or a fresh sold-comps search. Your OpenAI key stays on the server.</p>
             <div class="field" id="aiAccessCodeField" hidden><label for="appAccessCode">Workspace access code (AI features and comps)</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter access code when prompted"></div>
-            <div class="ai-import-actions"><button class="primary" id="analyzeCard" type="button">Identify card from photos</button></div>
-            <div class="muted" id="aiImportStatus" aria-live="polite">AI results will fill the card fields. You review everything before saving.</div>
+            <div class="ai-import-actions"><button class="primary" id="analyzeCard" type="button">Identify card + find comps</button></div>
+            <div class="muted" id="aiImportStatus" aria-live="polite">One click identifies the card and automatically searches 90-day sold listings. Review every match before using the price guidance.</div>
           </div>
           <div class="ai-import" id="compsPanel">
             <div class="ai-import-head"><strong>90-day sold comps</strong><span>Accuracy-first matching</span></div>
@@ -562,8 +562,18 @@ $("analyzeCard").addEventListener("click",async()=>{
     $("aiImportStatus").textContent="Identified "+count+" fields · Confidence: "+(currentCardConfidence||"not supplied")+". "+(uncertainty.length?"Needs review: "+uncertainty.join(" · "):"Check the photos and confirm all details before saving.")+(result.usage?" API tokens: "+(result.usage.total_tokens||"reported"):"");
     $("statusLine").textContent="AI identification complete. Verify every field; condition is only a photo-based observation.";
     updateListingProgress();
+    // Automatically run the sold-comps lookup after successful identification.
+    // The existing 24-hour browser cache prevents repeat provider calls for the same card.
+    if(currentCompsQuery.length>=4){
+      $("researchTools").open=true;
+      $("compsPanel").open=true;
+      $("compsStatus").textContent="Card identified. Automatically searching 90-day sold listings…";
+      $("findComps").click();
+    }else{
+      $("compsStatus").textContent="Card identification did not produce a reliable search query. Review the fields and run sold comps manually when ready.";
+    }
   }catch(error){$("aiImportStatus").textContent=error.message||"Could not analyze card photos.";}
-  finally{button.disabled=false;button.textContent="Identify card from photos";}
+  finally{button.disabled=false;button.textContent="Identify card + find comps";}
 });
 const COMPS_CACHE_PREFIX="doerfdugout_sold_comps_v1:";
 const COMPS_CACHE_TTL_MS=24*60*60*1000;

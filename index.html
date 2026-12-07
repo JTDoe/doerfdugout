@@ -70,7 +70,9 @@ main[data-view="listing"]>#offers,main[data-view="listing"]>#salesTracker,main[d
 main[data-view="offers"]>#workspace,main[data-view="offers"]>#salesTracker,main[data-view="offers"]>#expensesTracker{display:none}
 main[data-view="sales"]>#workspace,main[data-view="sales"]>#offers,main[data-view="sales"]>#expensesTracker{display:none}
 main[data-view="sales"] .listing-workflow{display:none}
-main[data-view="expenses"]>#workspace,main[data-view="expenses"]>#offers,main[data-view="expenses"]>#salesTracker{display:none}
+main[data-view="expenses"]>#workspace,main[data-view="expenses"]>#offers,main[data-view="expenses"]>#salesTracker,main[data-view="expenses"]>#listingSchedule{display:none}
+main[data-view="schedule"]>#workspace,main[data-view="schedule"]>#offers,main[data-view="schedule"]>#salesTracker,main[data-view="schedule"]>#expensesTracker,main[data-view="schedule"]>.listing-workflow{display:none}
+main[data-view="schedule"]>#listingSchedule{display:block}
 main[data-view="listing"] .intro h1{font-size:30px}
 main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-view="expenses"] .intro h1{font-size:28px}
 @media(max-width:900px){header{padding-inline:18px}main{padding:22px 18px 48px}#salesSummary{grid-template-columns:repeat(3,minmax(0,1fr))}.intro{align-items:flex-start}}
@@ -235,13 +237,35 @@ a{color:#91c4ff}
 <body>
 <header>
   <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
-  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">List a card</a><a href="#offers">Offers</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">List a card</a><a href="#offers">Offers</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
 </header>
 <main>
   <div class="intro">
     <div><div class="eyebrow">DoerfDugout · Listing home</div><h1>Build your next listing</h1><p>Your main workspace is now first. Use the links above for offers, sales, and expenses when you need them.</p></div>
     <div class="pill">Private seller workspace · Unpublished offers only</div>
   </div>
+  <section class="panel batch-panel" id="listingSchedule">
+    <div class="panel-head"><h2>Listing schedule</h2><span class="batch-count" id="scheduleQueueCount">0 planned</span></div>
+    <div class="panel-body">
+      <p class="muted" style="margin:0 0 15px">Plan your daily listing cadence. Cards are assigned to the next available date automatically; Sunday premium cards and release-day overrides can bypass the normal queue.</p>
+      <div class="fields" style="margin-top:0;align-items:end">
+        <div class="field"><label for="dailyListingLimit">Normal daily listing target</label><select id="dailyListingLimit"><option value="5">5 cards / day</option><option value="6">6 cards / day</option><option value="7">7 cards / day</option><option value="8" selected>8 cards / day</option><option value="9">9 cards / day</option><option value="10">10 cards / day</option></select></div>
+        <div class="field"><label for="scheduleMode">New card scheduling</label><select id="scheduleMode"><option value="standard" selected>Automatic daily queue</option><option value="priority">Priority release · today</option></select></div>
+      </div>
+      <div class="comp-summary" id="scheduleSummary">
+        <div class="comp-stat"><b id="scheduleToday">0</b><span>Today</span></div>
+        <div class="comp-stat"><b id="scheduleNext">—</b><span>Next available date</span></div>
+        <div class="comp-stat"><b id="schedulePremium">0</b><span>Sunday premium</span></div>
+        <div class="comp-stat"><b id="scheduleUnassigned">0</b><span>Needs scheduling</span></div>
+      </div>
+      <div class="ai-import-actions" style="margin:0 0 14px">
+        <button class="secondary" id="fillSchedule" type="button">Schedule unassigned cards</button>
+        <button class="secondary" id="releaseToday" type="button">Release queued cards today</button>
+      </div>
+      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">Your queue is saved in this browser. Scheduling here plans your listing dates; it does not publish or schedule anything on eBay yet.</p>
+      <div class="batch-list" id="scheduleList"><div class="batch-empty">Add cards to your batch and they'll appear here automatically.</div></div>
+    </div>
+  </section>
   <section class="panel batch-panel" id="offers">
     <div class="panel-head"><h2>Batch &amp; staged offers</h2><span class="batch-count" id="batchCount">0 cards queued</span></div>
     <div class="panel-body">
@@ -1193,7 +1217,7 @@ function renderBatch(){
     const info=document.createElement("div");
     const open=document.createElement("button"); open.className="tiny-button"; open.type="button"; open.textContent=item.title || item.name || "Untitled card"; open.title="Open this card's saved details";
     open.addEventListener("click",()=>loadBatchCard(item.id));
-    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price+(item.offerId?" · eBay offer "+item.offerId+" ("+item.ebayStatus+")":"")+(item.soldOrderId?" · Order "+item.soldOrderId:"");
+    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price+(item.scheduledDate?" · "+prettyScheduleDate(item.scheduledDate):" · Not scheduled")+(item.offerId?" · eBay offer "+item.offerId+" ("+item.ebayStatus+")":"")+(item.soldOrderId?" · Order "+item.soldOrderId:"");
     info.append(open,meta);
     const controls=document.createElement("div"); controls.className="batch-controls";
     const status=document.createElement("select"); status.className="batch-status"; status.setAttribute("aria-label","Status for "+(item.title || item.name || "card"));
@@ -1211,7 +1235,61 @@ function renderBatch(){
     controls.append(status,stage,remove);
     row.append(info,controls); $("batchList").append(row);
   });
+  renderSchedule();
 }
+
+const SCHEDULE_PREF_KEY="doerfdugout_schedule_preferences_v1";
+let schedulePrefs={dailyLimit:8,mode:"standard"};
+try{schedulePrefs={...schedulePrefs,...(JSON.parse(localStorage.getItem(SCHEDULE_PREF_KEY)||"{}")||{})};}catch{}
+function saveSchedulePrefs(){localStorage.setItem(SCHEDULE_PREF_KEY,JSON.stringify(schedulePrefs));}
+function localDateKey(date=new Date()){const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,"0"),d=String(date.getDate()).padStart(2,"0");return y+"-"+m+"-"+d;}
+function dateFromKey(key){const [y,m,d]=String(key||"").split("-").map(Number);return new Date(y,(m||1)-1,d||1,12,0,0,0);}
+function shiftDateKey(key,days){const date=dateFromKey(key);date.setDate(date.getDate()+days);return localDateKey(date);}
+function prettyScheduleDate(key){if(!key)return "Not scheduled";return dateFromKey(key).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});}
+function nextSundayKey(fromKey=localDateKey()){const date=dateFromKey(fromKey);return shiftDateKey(fromKey,(7-date.getDay())%7);}
+function isActiveQueueCard(item){return !item.offerId&&!["Sold","Paid","Shipped","Cancelled"].includes(item.status);}
+function standardCountForDate(key){return batch.filter(item=>isActiveQueueCard(item)&&item.scheduleType!=="premium"&&item.scheduleType!=="priority"&&item.scheduledDate===key).length;}
+function nextStandardSlot(){let key=localDateKey();for(let i=0;i<366;i++,key=shiftDateKey(key,1)){if(standardCountForDate(key)<Number(schedulePrefs.dailyLimit||8))return key;}return shiftDateKey(localDateKey(),366);}
+function assignCardSchedule(item,type=schedulePrefs.mode||"standard"){
+  if(type==="premium"){const sunday=nextSundayKey();item.scheduleType="premium";item.scheduledDate=sunday;item.scheduledEndDate=shiftDateKey(sunday,7);}
+  else if(type==="priority"){item.scheduleType="priority";item.scheduledDate=localDateKey();item.scheduledEndDate=shiftDateKey(item.scheduledDate,7);}
+  else{item.scheduleType="standard";item.scheduledDate=nextStandardSlot();item.scheduledEndDate=shiftDateKey(item.scheduledDate,7);}
+  return item;
+}
+function backfillSchedule(){let changed=false;batch.forEach(item=>{if(!item.scheduledDate&&isActiveQueueCard(item)){assignCardSchedule(item,"standard");changed=true;}});if(changed)persistBatch();}
+function renderSchedule(){
+  if(!$("scheduleList"))return;
+  const active=batch.filter(isActiveQueueCard).sort((a,b)=>String(a.scheduledDate||"9999").localeCompare(String(b.scheduledDate||"9999")));
+  $("scheduleQueueCount").textContent=active.length+" planned";
+  $("scheduleToday").textContent=String(active.filter(item=>item.scheduledDate===localDateKey()).length);
+  $("schedulePremium").textContent=String(active.filter(item=>item.scheduleType==="premium").length);
+  $("scheduleUnassigned").textContent=String(active.filter(item=>!item.scheduledDate).length);
+  const next=active.find(item=>item.scheduledDate&&item.scheduledDate>=localDateKey()&&item.scheduleType==="standard");
+  $("scheduleNext").textContent=next?prettyScheduleDate(next.scheduledDate):"—";
+  $("scheduleList").replaceChildren();
+  if(!active.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No unsent cards in the schedule yet. Add cards to your batch to start filling the calendar.";$("scheduleList").append(empty);return;}
+  active.forEach(item=>{
+    const row=document.createElement("div");row.className="batch-row";
+    const info=document.createElement("div");info.style.flex="1";info.style.minWidth="180px";
+    const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||item.name||"Untitled card";
+    const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=(item.scheduleType==="premium"?"Sunday premium":item.scheduleType==="priority"?"Priority release":item.scheduleType==="manual"?"Manual date":"Daily queue")+" · "+prettyScheduleDate(item.scheduledDate)+(item.scheduledEndDate?" → "+prettyScheduleDate(item.scheduledEndDate):"");
+    info.append(name,meta);
+    const controls=document.createElement("div");controls.className="batch-controls";
+    const date=document.createElement("input");date.type="date";date.className="batch-status";date.value=item.scheduledDate||"";date.setAttribute("aria-label","Listing date for "+(item.title||item.name||"card"));
+    date.addEventListener("change",()=>{if(!date.value)return;item.scheduledDate=date.value;item.scheduledEndDate=shiftDateKey(date.value,7);item.scheduleType="manual";persistBatch();renderSchedule();renderBatch();});
+    const sunday=document.createElement("button");sunday.type="button";sunday.className="tiny-button";sunday.textContent="Sunday premium";sunday.addEventListener("click",()=>{assignCardSchedule(item,"premium");persistBatch();renderSchedule();renderBatch();});
+    const normal=document.createElement("button");normal.type="button";normal.className="tiny-button";normal.textContent="Auto queue";normal.addEventListener("click",()=>{assignCardSchedule(item,"standard");persistBatch();renderSchedule();renderBatch();});
+    controls.append(date,sunday,normal);row.append(info,controls);$("scheduleList").append(row);
+  });
+}
+backfillSchedule();
+if($("dailyListingLimit"))$("dailyListingLimit").value=String(schedulePrefs.dailyLimit||8);
+if($("scheduleMode"))$("scheduleMode").value=schedulePrefs.mode||"standard";
+$("dailyListingLimit")?.addEventListener("change",()=>{schedulePrefs.dailyLimit=Math.max(5,Math.min(10,Number($("dailyListingLimit").value)||8));saveSchedulePrefs();$("scheduleStatus").textContent="Daily target updated. Existing dates are preserved; newly added and unassigned cards will use the new limit.";renderSchedule();});
+$("scheduleMode")?.addEventListener("change",()=>{schedulePrefs.mode=$("scheduleMode").value;saveSchedulePrefs();$("scheduleStatus").textContent=schedulePrefs.mode==="priority"?"Priority release is on. New cards will be assigned to today and bypass the normal daily limit.":"Automatic daily queue is on. New cards will fill the next available day.";});
+$("fillSchedule")?.addEventListener("click",()=>{let count=0;batch.filter(item=>isActiveQueueCard(item)&&!item.scheduledDate).forEach(item=>{assignCardSchedule(item,"standard");count++;});persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=count?count+" unassigned card(s) added to the next available daily slots.":"All active cards already have a date.";});
+$("releaseToday")?.addEventListener("click",()=>{const release=batch.filter(item=>isActiveQueueCard(item));if(!release.length){$("scheduleStatus").textContent="There are no unsent cards to release.";return;}const today=localDateKey();release.forEach(item=>{item.scheduleType="priority";item.scheduledDate=today;item.scheduledEndDate=shiftDateKey(today,7);});schedulePrefs.mode="priority";$("scheduleMode").value="priority";saveSchedulePrefs();persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=release.length+" unsent card(s) moved to today's priority release queue. This changes the plan only; it does not publish them.";});
+
 function resetNewCardForm(){
   // Clear only the new-card form after the batch entry and its photos are safely saved.
   cardFieldIds.forEach(id=>{
@@ -1267,7 +1345,9 @@ $("addToBatch").addEventListener("click",async()=>{
     return;
   }
   const newId="DD-"+Date.now()+"-"+Math.floor(Math.random()*10000);
-  batch.push({id:newId,...details,status:"Queued"});
+  const newItem={id:newId,...details,status:"Queued"};
+  assignCardSchedule(newItem,schedulePrefs.mode||"standard");
+  batch.push(newItem);
   let photosSaved=true;
   try { await saveCardPhotos(newId); } catch(error) { photosSaved=false; }
   const saved = persistBatch();
@@ -1420,7 +1500,8 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
     {id:"workspace",view:"listing",label:"List a card",title:"Build your next listing",desc:"Create accurate listings, enhance photos, and stage unpublished eBay offers."},
     {id:"offers",view:"offers",label:"Offers",title:"Offers & inventory queue",desc:"Review staged eBay offers and cards waiting to be listed."},
     {id:"salesTracker",view:"sales",label:"Sales",title:"Sales & claims",desc:"Track completed orders, review buyer inquiries, and manage shipping claims."},
-    {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Expenses & records",desc:"Keep card purchases, shipping costs, receipts, and exports organized."}
+    {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Expenses & records",desc:"Keep card purchases, shipping costs, receipts, and exports organized."},
+    {id:"listingSchedule",view:"schedule",label:"Schedule",title:"Listing calendar & queue",desc:"Fill your daily listing targets, reserve Sundays for premium cards, and override the queue for new releases."}
   ];
   function activate(view,updateHash){
     const page=views.find(item=>item.view===view)||views[0];
@@ -1435,6 +1516,7 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
     });
     if(updateHash)history.replaceState(null,"","#"+page.id);
     if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
+    if(page.view==="schedule") renderSchedule();
     window.scrollTo({top:0,behavior:"smooth"});
   }
   links.forEach((link,index)=>link.addEventListener("click",event=>{

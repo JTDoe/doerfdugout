@@ -244,6 +244,40 @@ main[data-view="offers"] .intro h1,main[data-view="sales"] .intro h1,main[data-v
           </div>
         </details>
 
+        <details class="workflow-tools" id="researchTools">
+          <summary><span><strong>Research tools</strong><small>AI card recognition · 90-day sold comps</small></span><span class="tools-state">Optional</span></summary>
+          <div class="workflow-tools-body">
+          <div class="ai-import">
+            <div class="ai-import-head"><strong>AI card recognition</strong><span>Direct photo analysis</span></div>
+            <p>Enter your workspace access code only when using AI card identification, the AI listing assistant, or a fresh sold-comps search. Your OpenAI key stays on the server.</p>
+            <div class="field" id="aiAccessCodeField" hidden><label for="appAccessCode">Workspace access code (AI features and comps)</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter access code when prompted"></div>
+            <div class="ai-import-actions"><button class="primary" id="analyzeCard" type="button">Identify card + find comps</button></div>
+            <div class="muted" id="aiImportStatus" aria-live="polite">One click identifies the card and automatically searches 90-day sold listings. Review every match before using the price guidance.</div>
+          </div>
+          <div class="ai-import" id="compsPanel">
+            <div class="ai-import-head"><strong>90-day sold comps</strong><span>Accuracy-first matching</span></div>
+            <div class="ai-import-actions"><button class="secondary" id="findComps" type="button">Find matching sold cards</button></div>
+            <div class="muted" id="compsStatus" aria-live="polite">Sold prices will be shown separately from active asking prices.</div>
+            <div id="compsResults"></div>
+          </div>
+          </div>
+        </details>
+
+        <details class="card-details" id="cardDetails">
+          <summary><span><strong>Card details</strong><small>Review identification and condition before staging</small></span><span class="tools-state">Edit details</span></summary>
+          <div class="card-details-body">
+          <div class="fields">
+            <div class="field full"><label for="cardName">Player / card name</label><input id="cardName" placeholder="Identified after card upload"></div>
+            <div class="field"><label for="year">Year</label><input id="year" placeholder="Year"></div>
+            <div class="field"><label for="set">Set / insert</label><input id="set" placeholder="Set or insert"></div>
+            <div class="field"><label for="number">Card number</label><input id="number" placeholder="Card number"></div>
+            <div class="field"><label for="team">Team</label><input id="team" placeholder="Team"></div>
+            <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
+            <div class="field"><label for="condition">Condition</label><select id="condition"><option selected>Needs review</option><option>Near Mint or Better</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Fair</option><option>Poor</option></select></div>
+          </div>
+          </div>
+        </details>
+
         <details class="card-details" id="cardDetails">
           <summary><span><strong>Card details</strong><small>Review identification and condition before staging</small></span><span class="tools-state">Edit details</span></summary>
           <div class="card-details-body">
@@ -558,6 +592,7 @@ $("analyzeCard").addEventListener("click",async()=>{
       }
     }
     syncPreview();
+    $("cardDetails").open=true;
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
     $("aiImportStatus").textContent="Identified "+count+" fields · Confidence: "+(currentCardConfidence||"not supplied")+". "+(uncertainty.length?"Needs review: "+uncertainty.join(" · "):"Check the photos and confirm all details before saving.")+(result.usage?" API tokens: "+(result.usage.total_tokens||"reported"):"");
     $("statusLine").textContent="AI identification complete. Verify every field; condition is only a photo-based observation.";

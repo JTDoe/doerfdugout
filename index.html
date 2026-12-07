@@ -971,10 +971,12 @@ function renderBulkIntake(){
    const tile=document.createElement("div");tile.style.background="#0b1422";tile.style.border="1px solid #293a52";tile.style.borderRadius="10px";tile.style.padding="8px";tile.style.minWidth="0";
    const img=document.createElement("img");const url=URL.createObjectURL(item.file);bulkObjectUrls.push(url);img.src=url;img.alt="Photo "+(bulkIntake.indexOf(item)+1);img.style.width="100%";img.style.height="132px";img.style.objectFit="contain";img.style.background="#050a12";img.style.borderRadius="6px";
    const role=document.createElement("div");role.textContent=item.aiUncertain?"UNSURE":item.side==="front"?"FRONT":item.side==="back"?"BACK":"DETAIL PHOTO";role.style.fontSize="10px";role.style.fontWeight="700";role.style.letterSpacing=".04em";role.style.marginTop="7px";role.style.color=item.aiUncertain?"#f4d58d":item.side!=="detail"?"#c8d8ef":"#aab8ca";
+   const roleSelect=document.createElement("select");roleSelect.setAttribute("aria-label","Photo role");roleSelect.style.cssText="width:100%;margin-top:6px;padding:6px;background:#101e31;color:#dbeafe;border:1px solid #354b68;border-radius:7px;font-size:10px";
+   [["front","Front"],["back","Back"],["detail","Detail"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;roleSelect.append(option);});roleSelect.value=item.side||"detail";roleSelect.addEventListener("change",async()=>{item.aiRole=roleSelect.value;item.aiUncertain=false;await persistBulkSequence();});
    const name=document.createElement("div");name.textContent=item.name;name.title=item.name;name.style.fontSize="10px";name.style.color="#91a2ba";name.style.overflowWrap="anywhere";name.style.marginTop="3px";
-   tile.append(img,role,name);
+   tile.append(img,role,roleSelect,name);
    const globalIndex=bulkIntake.indexOf(item);
-   if(globalIndex>0){const split=document.createElement("button");split.type="button";split.className="tiny-button";split.textContent="Start new card here";split.style.width="100%";split.style.marginTop="7px";split.addEventListener("click",()=>startBulkCardAt(item.id));tile.append(split);}
+   if(globalIndex>0){const split=document.createElement("button");split.type="button";split.className="tiny-button";split.textContent=item.startsGroup?"Join previous card":"Start new card here";split.style.width="100%";split.style.marginTop="7px";split.addEventListener("click",async()=>{item.startsGroup=!item.startsGroup;await persistBulkSequence();});tile.append(split);}
    thumbs.append(tile);
   });
   row.append(thumbs);$("bulkIntakeList").append(row);

@@ -1212,6 +1212,10 @@ async function deleteCardPhotos(cardId){
   });
 }
 const activePhotoObjectUrls=new Map();
+function getStoredPhotoBlob(stored){
+  const blob=stored instanceof Blob?stored:(stored?.blob instanceof Blob?stored.blob:null);
+  return blob&&blob.size&&String(blob.type||"").startsWith("image/")?blob:null;
+}
 function clearStoredPhotoPreview(dropId,previewId){
   const previous=activePhotoObjectUrls.get(previewId);
   if(previous){URL.revokeObjectURL(previous);activePhotoObjectUrls.delete(previewId);}
@@ -1221,8 +1225,8 @@ function clearStoredPhotoPreview(dropId,previewId){
 }
 function showStoredPhoto(stored,dropId,previewId){
   if(!stored)return false;
-  const file=stored instanceof Blob?stored:(stored.blob instanceof Blob?stored.blob:null);
-  if(!file||!file.size||!String(file.type||"").startsWith("image/"))return false;
+  const file=getStoredPhotoBlob(stored);
+  if(!file)return false;
   const preview=$(previewId),drop=$(dropId);
   clearStoredPhotoPreview(dropId,previewId);
   const url=URL.createObjectURL(file);
@@ -2161,7 +2165,7 @@ $("addToBatch").addEventListener("click",async()=>{
     try { await saveCardPhotos(item.id); } catch(error) { photoSaveFailed=true; }
     let storedPhotos={};
     try{storedPhotos=await loadCardPhotos(item.id);}catch{}
-    const availablePhotos={front:!!(selectedPhotos.front||storedPhotos.front||item.photoUrls?.front),back:!!(selectedPhotos.back||storedPhotos.back||item.photoUrls?.back)};
+    const availablePhotos={front:!!(selectedPhotos.front||getStoredPhotoBlob(storedPhotos.front)||item.photoUrls?.front),back:!!(selectedPhotos.back||getStoredPhotoBlob(storedPhotos.back)||item.photoUrls?.back)};
     const reviewAcknowledged=$("confirmCardReview").checked;
     const reasons=getCardReviewReasons(item,details,availablePhotos,reviewAcknowledged);
     if(photoSaveFailed)reasons.push("Photo storage failed. Re-select the affected photo and save again.");

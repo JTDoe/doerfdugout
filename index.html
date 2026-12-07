@@ -2010,20 +2010,38 @@ function renderBatch(){
     const info=document.createElement("div");info.className="batch-card-info";
     const thumb=document.createElement("img");thumb.className="batch-thumb no-photo";thumb.alt="Card photo";thumb.loading="eager";thumb.setAttribute("aria-hidden","true");
     const setQueueThumbnail=(source)=>{
-      if(!source)return;
-      thumb.onload=()=>{thumb.classList.remove("no-photo");};
-      thumb.onerror=()=>{thumb.removeAttribute("src");thumb.classList.add("no-photo");};
+      if(!source)return false;
+      thumb.onload=()=>{thumb.classList.remove("no-photo");thumb.dataset.photoState="loaded";};
+      thumb.onerror=()=>{thumb.removeAttribute("src");thumb.classList.add("no-photo");thumb.dataset.photoState="decode-failed";};
       thumb.src=source;
+      return true;
     };
-    loadCardPhotos(item.id).then(photos=>{
-      // Prefer the first valid saved image, not merely the first non-empty record.
+    const readPhotoAsDataUrl=photo=>new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(typeof reader.result==="string"?reader.result:"");
+      reader.onerror=()=>reject(reader.error||new Error("Photo read failed"));
+      reader.readAsDataURL(photo);
+    });
+    loadCardPhotos(item.id).then(async photos=>{
+      // Read the saved Blob into a data URL. This avoids Safari object-URL
+      // lifetime/decoding inconsistencies in images created inside queue rows.
       const photo=getStoredPhotoBlob(photos?.front)||getStoredPhotoBlob(photos?.back);
       if(photo){
-        const url=URL.createObjectURL(photo);thumb.dataset.objectUrl=url;setQueueThumbnail(url);
-      }else{
-        setQueueThumbnail(item.photoUrls?.front||item.photoUrls?.back||"");
+        try{
+          const dataUrl=await readPhotoAsDataUrl(photo);
+          if(!setQueueThumbnail(dataUrl))throw new Error("Empty photo data");
+        }catch(error){
+          thumb.dataset.photoState="saved-photo-read-failed";
+          thumb.title="Photo is saved but could not be read for this thumbnail.";
+          thumb.classList.add("no-photo");
+        }
+      }else if(!setQueueThumbnail(item.photoUrls?.front||item.photoUrls?.back||"")){
+        thumb.dataset.photoState="no-saved-photo";
+        thumb.title="No saved photo bytes or eBay photo URL were found for this card.";
       }
-    }).catch(()=>{
+    }).catch(error=>{
+      thumb.dataset.photoState="photo-storage-read-failed";
+      thumb.title="Could not read saved photo storage: "+(error?.message||"unknown error");
       setQueueThumbnail(item.photoUrls?.front||item.photoUrls?.back||"");
     });
     const details=document.createElement("div");details.className="batch-card-details";

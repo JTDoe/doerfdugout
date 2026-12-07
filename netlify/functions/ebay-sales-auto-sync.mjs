@@ -39,10 +39,16 @@ export default async () => {
     }
     if (!skuMap.size) return;
     const salesStore = getStore("doerfdugout-sales");
+    const previousSync = await salesStore.get("_sync_status", { type: "json" });
     const syncedAt = new Date().toISOString();
+    const modifiedSince = previousSync?.syncedAt
+      ? new Date(new Date(previousSync.syncedAt).getTime() - 120000).toISOString()
+      : null;
     let processed = 0;
     for (let offset = 0; offset < 1000; offset += 200) {
-      const response = await fetch("https://api.ebay.com/sell/fulfillment/v1/order?limit=200&offset=" + offset, { headers: auth });
+      const query = new URLSearchParams({ limit: "200", offset: String(offset) });
+      if (modifiedSince) query.set("filter", "lastmodifieddate:[" + modifiedSince + "..]");
+      const response = await fetch("https://api.ebay.com/sell/fulfillment/v1/order?" + query.toString(), { headers: auth });
       const data = await readJson(response);
       if (!response.ok) throw new Error("eBay getOrders failed: HTTP " + response.status);
       const orders = Array.isArray(data.orders) ? data.orders : [];
@@ -54,9 +60,9 @@ export default async () => {
           const payment = order.orderPaymentStatus || "UNKNOWN";
           const fulfillment = order.orderFulfillmentStatus || "NOT_STARTED";
           const cancelState = order.cancelStatus?.cancelState || "";
-          const cancelStatus = order.cancelStatus?.cancelStatus || "";
-        const isCancelled = ["CANCELED","CANCELLED","CANCEL_COMPLETE"].includes(cancelState) || cancelStatus.startsWith("CANCEL_CLOSED_");
-        const status = isCancelled ? "Cancelled" : payment !== "PAID" ? "Sold" : fulfillment === "FULFILLED" ? "Shipped" : "Paid";
+            const cancelStatus = order.cancelStatus?.cancelStatus || "";
+          const isCancelled = ["CANCELED","CANCELLED","CANCEL_COMPLETE"].includes(cancelState) || cancelStatus.startsWith("CANCEL_CLOSED_");
+          const status = isCancelled ? "Cancelled" : payment !== "PAID" ? "Sold" : fulfillment === "FULFILLED" ? "Shipped" : "Paid";
           const key = String(order.orderId || "order") + "_" + String(line.lineItemId || sku || "line");
           await salesStore.setJSON(key, {
             id: key, orderId: order.orderId || "", lineItemId: line.lineItemId || "", sku,

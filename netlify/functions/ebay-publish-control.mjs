@@ -34,9 +34,19 @@ async function check(auth, label, url, id) {
   const data = await readJson(response);
   if (!response.ok) return { name: label, ok: false, status: response.status, detail: data.errors?.[0]?.message || data.error || "eBay check failed." };
   if (id) {
-    const rows = data[Object.keys(data).find(key => Array.isArray(data[key]))] || [];
-    const found = rows.some(row => String(row[Object.keys(row).find(key => /PolicyId$/.test(key))] || row.policyId || "") === id);
-    return { name: label, ok: found, detail: found ? "Configured policy found." : "Configured policy ID was not returned by eBay." };
+    const collectionKey = Object.keys(data).find(key => Array.isArray(data[key]));
+    const rows = collectionKey ? data[collectionKey] : [];
+    const idField = label === "Payment policy" ? "paymentPolicyId" : label === "Fulfillment policy" ? "fulfillmentPolicyId" : "returnPolicyId";
+    const found = rows.some(row => String(row[idField] || row.policyId || "") === id);
+    const available = rows.map(row => ({
+      id: String(row[idField] || row.policyId || ""),
+      name: String(row.name || row.policyName || "Unnamed policy")
+    })).filter(row => row.id);
+    return {
+      name: label, ok: found,
+      detail: found ? "Configured policy found." : "Configured policy ID was not returned by eBay.",
+      ...(found ? {} : { available })
+    };
   }
   return { name: label, ok: true, detail: "eBay returned this resource successfully." };
 }

@@ -85,9 +85,10 @@ async function saveRefundInquiry(inquiry, notification) {
     const saleKey = orderId + "_" + lineItemId;
     const sale = await salesStore.get(saleKey, { type: "json" });
     const shipping = Array.isArray(sale?.shippingFulfillments) ? sale.shippingFulfillments : [];
-    const fulfillment = shipping.find(entry => /standard.?envelope|ebay.?envelope/i.test([
-      entry.shippingServiceCode, entry.shippingServiceName, entry.carrierCode
-    ].filter(Boolean).join(" "))) || null;
+    const fulfillment = shipping.find(entry =>
+      entry.lineItems?.some(line => String(line.lineItemId) === lineItemId) &&
+      /standard.?envelope|ebay.?envelope/i.test([entry.shippingServiceCode, entry.shippingServiceName, entry.carrierCode].filter(Boolean).join(" "))
+    ) || null;
     const shippedDate = firstString(fulfillment?.shippedDate, sale?.shippedDate);
     const claim = {
       id: String(inquiry.inquiryId) + "_" + lineItemId,
@@ -106,6 +107,8 @@ async function saveRefundInquiry(inquiry, notification) {
       refundStatus: inquiry.inquiryRefund?.status || "REFUND_EXPECTED",
       status: "Needs review",
       needsShipmentReview: !fulfillment || !shippedDate,
+      confirmLabelCreationDate: Boolean(shippedDate),
+      dateBasis: "eBay shippedDate; confirm exact label creation date before filing",
       notificationId: notification?.notificationId || "",
       detectedAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()

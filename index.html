@@ -698,7 +698,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
             <div class="field"><label for="weight">Package weight</label><input id="weight" value="3 oz"></div>
             <div class="field full"><label for="description">Description</label><textarea id="description" placeholder="Listing description will be prepared here"></textarea></div>
           </div>
-          <div class="actions"><button class="primary" id="addToBatch" type="button">Save draft</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
+          <div class="actions"><button class="primary" id="addToBatch" type="button">Add to queue</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
           <div class="notice">Saving keeps this card as a draft in DoerfDugout. It does not make the listing live on eBay. You can review it in Your listings before choosing when to publish.</div>
         </div>
@@ -1232,7 +1232,7 @@ async function loadBulkGroup(group){
  ["front","back"].forEach(side=>{const file=selectedPhotos[side],preview=$(side+"Preview"),drop=$(side+"Drop"),input=$(side+"File");if(input)input.value="";if(file){preview.src=URL.createObjectURL(file);drop.classList.add("has-image");$(side+"FileName").textContent="Bulk intake: "+file.name;}else{preview.removeAttribute("src");drop.classList.remove("has-image");$(side+"FileName").textContent="No "+side+" photo selected";}});
  $("photoUploadStatus").textContent="Loaded "+group+": front, back, and "+selectedPhotos.details.length+" supporting photo(s). Supporting photos will be saved with this card.";
  $("statusLine").textContent="Loaded "+group+" with "+members.length+" photos. Review and identify the card.";
- $("addToBatch").textContent="Add card to batch";$("cancelEdit").hidden=true;
+ $("addToBatch").textContent="Add to queue";$("cancelEdit").hidden=true;
  $("workspace").scrollIntoView({behavior:"smooth",block:"start"});updateListingProgress();
 }
 $("bulkPhotoFiles")?.addEventListener("change",async event=>{
@@ -1440,7 +1440,7 @@ async function loadBatchCard(id){
     $("findComps").dataset.forceRefresh="false";
     $("findComps").click();
   }
-  $("statusLine").textContent="Editing saved card. Make changes, then click Update card in batch.";
+  $("statusLine").textContent="Editing saved card. Make changes, then click Update queued card.";
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function stopEditing(){
@@ -1992,7 +1992,7 @@ function resetNewCardForm(){
   $("compsStatus").textContent="Identify a card to search 90-day sold listings.";
   $("compsResults").replaceChildren();
   $("findComps").dataset.forceRefresh="false";
-  $("statusLine").textContent="Card saved to batch. Ready for the next card.";
+  $("statusLine").textContent="Added to your queue. You can review it under Your listings. It is not live on eBay.";
   syncPreview();
   updateListingProgress();
 }

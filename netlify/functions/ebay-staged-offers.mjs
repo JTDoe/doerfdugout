@@ -18,7 +18,8 @@ export default async (request) => {
         cardId: record.cardId || null,
         title: record.title || null,
         format: record.format || null,
-        price: record.price ?? null
+        price: record.price ?? null,
+        status: record.status || "UNVERIFIED"
       });
     }
     offers.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));

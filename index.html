@@ -662,7 +662,7 @@ $("addToBatch").addEventListener("click",async()=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}
-  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoUrls:{...uploadedPhotoUrls}};
+  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("duration").value,weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoMode,photoUrls:{...uploadedPhotoUrls}};
   if(editingCardId){
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}

@@ -2011,6 +2011,7 @@ $("chooseBulkListing").addEventListener("click",()=>setListingMode("bulk"));
       else link.removeAttribute("aria-current");
     });
     if(updateHash)history.replaceState(null,"","#"+page.id);
+    if(page.view==="listing")setListingMode("choose");
     if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
     if(page.view==="schedule") renderSchedule();
     if(page.view==="offers"){refreshScheduledPublishJobs();refreshServerStagedOffers();}

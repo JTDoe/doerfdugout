@@ -79,6 +79,18 @@ main[data-view="listing"] .intro h1{font-size:30px}
 #listingModeChooser .primary,#listingModeChooser .secondary{border-radius:13px}
 #offers .batch-row{align-items:center;padding:13px 15px;gap:14px}
 #offers .batch-card-info{display:flex;align-items:center;gap:13px;min-width:0;flex:1}
+#offers .draft-row-ready{border-left:4px solid #269a70;background:linear-gradient(90deg,rgba(24,105,75,.13),#0c1627 26%)}
+#offers .draft-row-attention{border-left:4px solid #e0a02e;background:linear-gradient(90deg,rgba(155,93,19,.18),#0c1627 26%)}
+#offers .batch-state-label{display:flex;align-items:center;gap:7px;padding:0 8px;font-size:11px;font-weight:800;letter-spacing:.035em;text-transform:uppercase;white-space:nowrap;background:none;border:0;max-width:none}
+#offers .state-ready{color:#73e0ad}
+#offers .state-attention{color:#ffc66d}
+#offers .state-dot{width:9px;height:9px;display:inline-block;border-radius:50%;flex:0 0 9px;background:currentColor;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+#offers .action-publish{padding:10px 16px;font-size:12px;border-radius:9px;box-shadow:0 2px 8px rgba(20,130,85,.18)}
+#offers .action-fix{padding:10px 16px;font-size:12px;border-radius:9px;background:#a85b0b;border:1px solid #e8a13a;color:#fff5df;box-shadow:0 2px 8px rgba(201,125,28,.2)}
+#offers .action-fix:hover{background:#c87313;border-color:#ffc05c}
+#offers .batch-controls{gap:10px}
+@media(max-width:620px){#offers .batch-state-label{padding:0 2px}}
+
 #offers .batch-card-details{min-width:0}
 #offers .batch-thumb{width:54px;height:72px;flex:0 0 54px;object-fit:cover;object-position:center;border-radius:7px;border:1px solid #40536d;background:#142238}
 #offers .batch-thumb.no-photo{visibility:hidden}
@@ -1705,7 +1717,7 @@ function renderBatch(){
   $("batchList").innerHTML="";
   drafts.forEach(item=>{
     if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
-    const row=document.createElement("div");row.className="batch-row";row.id="draft-"+CSS.escape(item.id);row.dataset.cardId=item.id;
+    const row=document.createElement("div");row.className="batch-row "+(item.status==="Needs review"?"draft-row-attention":"draft-row-ready");row.id="draft-"+CSS.escape(item.id);row.dataset.cardId=item.id;
     const info=document.createElement("div");info.className="batch-card-info";
     const thumb=document.createElement("img");thumb.className="batch-thumb";thumb.alt="";thumb.loading="lazy";thumb.src="";thumb.setAttribute("aria-hidden","true");
     loadCardPhotos(item.id).then(photos=>{const photo=photos?.front||photos?.back;if(photo){const url=URL.createObjectURL(photo);thumb.src=url;thumb.dataset.objectUrl=url;}else thumb.classList.add("no-photo");}).catch(()=>thumb.classList.add("no-photo"));
@@ -1716,9 +1728,9 @@ function renderBatch(){
     details.append(open,meta);info.append(thumb,details);
     const controls=document.createElement("div");controls.className="batch-controls";
     if(item.status==="Needs review"){
-      const review=document.createElement("span");review.className="batch-status batch-status-warning";review.textContent="Needs attention";review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
+      const review=document.createElement("span");review.className="batch-state-label state-attention";review.innerHTML='<span class="state-dot"></span><span>Action required</span>';review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
     }else{
-      const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Ready for eBay"?"READY":"READY TO PUBLISH";controls.append(status);
+      const status=document.createElement("span");status.className="batch-state-label state-ready";status.innerHTML='<span class="state-dot"></span><span>Ready to publish</span>';controls.append(status);
     }
     const send=document.createElement("button");send.className=item.status==="Needs review"?"tiny-button action-fix":"tiny-button action-publish";send.type="button";send.textContent=item.status==="Needs review"?"Fix details":"Publish now";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):stageBatchCardOnEbay(item));
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});

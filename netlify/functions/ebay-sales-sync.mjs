@@ -65,9 +65,8 @@ export default async (request) => {
       for (const line of (Array.isArray(order.lineItems) ? order.lineItems : [])) {
         const sku = line.sku || line.legacyItemId || "";
         const card = cardBySku.get(sku);
-        if (payment !== "PAID" && cancelState !== "CANCELED") continue;
-        if (!card && payment === "PAID" && cancelState !== "CANCELED") { unmatchedPaidCount++; continue; }
-        const status = cancelState === "CANCELED" ? "Cancelled" : fulfillment === "FULFILLED" ? "Shipped" : "Paid";
+        if (!card) { if (payment === "PAID" && cancelState !== "CANCELED") unmatchedPaidCount++; continue; }
+        const status = cancelState === "CANCELED" ? "Cancelled" : payment !== "PAID" ? "Sold" : fulfillment === "FULFILLED" ? "Shipped" : "Paid";
         const key = String(order.orderId || "order") + "_" + String(line.lineItemId || sku || "line");
         const sale = {
           id: key,

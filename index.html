@@ -65,6 +65,8 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px;display:flex;flex-dir
       </details>
       <div class="panel-head" style="padding:18px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">eBay Standard Envelope claims</h3><button class="tiny-button" id="refreshClaims" type="button">Refresh claims</button></div>
       <p class="muted" id="claimsSyncStatus" style="margin:0 0 10px">Official buyer refund inquiries appear here when eBay notifications are connected. Ordinary messages are ignored.</p>
+      <div class="ai-import-actions" style="margin:8px 0"><button class="secondary" id="setupEbayNotifications" type="button">Connect eBay claim alerts</button></div>
+      <p class="muted" id="notificationSetupStatus" style="margin:0 0 10px">Notification setup is not yet confirmed.</p>
       <div class="field" id="claimsAccessCodeField" style="max-width:360px;margin:10px 0">
         <label for="claimsAccessCode">Workspace access code</label>
         <input id="claimsAccessCode" type="password" autocomplete="current-password" placeholder="Enter access code to load claims">
@@ -1043,6 +1045,20 @@ async function refreshClaims() {
   finally { if(button)button.disabled=false; }
 }
 $("refreshClaims")?.addEventListener("click",refreshClaims);
+$("setupEbayNotifications")?.addEventListener("click", async () => {
+  const button=$("setupEbayNotifications");
+  const status=$("notificationSetupStatus");
+  const accessCode=(claimsAccessInput?.value || "").trim();
+  if(!accessCode){status.textContent="Enter your workspace access code above first.";claimsAccessInput?.focus();return;}
+  button.disabled=true;status.textContent="Configuring eBay alert email, verifying the webhook destination, and creating the inquiry subscription…";
+  try{
+    const response=await fetch("/.netlify/functions/ebay-notification-setup",{method:"POST",headers:{"x-dd-access-code":accessCode}});
+    const data=await response.json();
+    if(!response.ok||!data.ok)throw new Error(data.error||"eBay notification setup failed.");
+    status.textContent="eBay alert email saved · destination "+data.destinationStatus+" · inquiry subscription "+data.subscriptionStatus+". Testing delivery is the next step.";
+  }catch(error){status.textContent="Setup not completed: "+(error.message||"network error");}
+  finally{button.disabled=false;}
+});
 if (document.getElementById("claimsList")) refreshClaims();
 </script>
 </body></html>

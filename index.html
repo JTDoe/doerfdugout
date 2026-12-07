@@ -78,6 +78,20 @@ main[data-view="schedule"]>#listingSchedule{display:block}
 main[data-view="listing"] .intro h1{font-size:30px}
 #listingModeChooser .primary,#listingModeChooser .secondary{border-radius:13px}
 #offers .batch-row{align-items:center;padding:13px 15px;gap:14px}
+#offers .batch-card-info{display:flex;align-items:center;gap:13px;min-width:0;flex:1}
+#offers .batch-card-details{min-width:0}
+#offers .batch-thumb{width:54px;height:72px;flex:0 0 54px;object-fit:cover;object-position:center;border-radius:7px;border:1px solid #40536d;background:#142238}
+#offers .batch-thumb.no-photo{visibility:hidden}
+#offers .batch-status{display:inline-flex;align-items:center;justify-content:center;font-weight:750;letter-spacing:.02em;white-space:nowrap;max-width:none;border-radius:7px;padding:7px 10px}
+#offers .batch-status-warning{background:#3a2a12;border-color:#b7791f;color:#ffd58a}
+#offers .batch-status-ready{background:#123529;border-color:#23845d;color:#9cf0c7}
+#offers .action-publish{background:#176344;border-color:#27956a;color:#e5fff3;font-weight:750}
+#offers .action-publish:hover{background:#1d8057;border-color:#48c78d}
+#offers .action-fix{background:#5a3b12;border-color:#c58a2d;color:#ffe0a3;font-weight:750}
+#offers .action-fix:hover{background:#754c13;border-color:#e4a63f}
+#offers .batch-name-button{font-size:14px}
+@media(max-width:620px){#offers .batch-card-info{width:100%}#offers .batch-thumb{width:48px;height:64px;flex-basis:48px}}
+
 #offers .batch-name-button{display:block;border:0;background:none;color:#e5edf9;font:inherit;font-weight:700;text-align:left;padding:0;cursor:pointer;line-height:1.4}
 #offers .batch-name-button:hover{color:#ffc36a;text-decoration:underline}
 #offers .batch-meta{line-height:1.55}
@@ -1692,18 +1706,21 @@ function renderBatch(){
   drafts.forEach(item=>{
     if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
     const row=document.createElement("div");row.className="batch-row";row.id="draft-"+CSS.escape(item.id);row.dataset.cardId=item.id;
-    const info=document.createElement("div");
+    const info=document.createElement("div");info.className="batch-card-info";
+    const thumb=document.createElement("img");thumb.className="batch-thumb";thumb.alt="";thumb.loading="lazy";thumb.src="";thumb.setAttribute("aria-hidden","true");
+    loadCardPhotos(item.id).then(photos=>{const photo=photos?.front||photos?.back;if(photo){const url=URL.createObjectURL(photo);thumb.src=url;thumb.dataset.objectUrl=url;}else thumb.classList.add("no-photo");}).catch(()=>thumb.classList.add("no-photo"));
+    const details=document.createElement("div");details.className="batch-card-details";
     const open=document.createElement("button");open.className="batch-name-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Edit this card";open.addEventListener("click",()=>openDraftForEditing(item.id));
     const meta=document.createElement("div");meta.className="batch-meta";
     meta.textContent=(item.format==="FIXED_PRICE"?"Buy It Now":"Auction")+" · $"+item.price+(item.scheduledDate?" · Target "+prettyScheduleDate(item.scheduledDate):"")+(item.marketSignal?.summary?.median!=null?" · Sold median $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.status==="Needs review"&&item.reviewReasons?.length?" · Needs: "+item.reviewReasons.join("; "):"");
-    info.append(open,meta);
+    details.append(open,meta);info.append(thumb,details);
     const controls=document.createElement("div");controls.className="batch-controls";
     if(item.status==="Needs review"){
-      const review=document.createElement("span");review.className="batch-status";review.textContent="Needs attention";review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
+      const review=document.createElement("span");review.className="batch-status batch-status-warning";review.textContent="Needs attention";review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
     }else{
       const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Ready for eBay"?"READY":"READY TO PUBLISH";controls.append(status);
     }
-    const send=document.createElement("button");send.className="tiny-button";send.type="button";send.textContent=item.status==="Needs review"?"Fix details":"Publish now";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):stageBatchCardOnEbay(item));
+    const send=document.createElement("button");send.className=item.status==="Needs review"?"tiny-button action-fix":"tiny-button action-publish";send.type="button";send.textContent=item.status==="Needs review"?"Fix details":"Publish now";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):stageBatchCardOnEbay(item));
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});
     controls.append(send,remove);row.append(info,controls);$("batchList").append(row);
   });

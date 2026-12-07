@@ -55,7 +55,7 @@ async function verifyNotification(rawBody, signatureHeader) {
   if (!keyResponse.ok || !keyData.key) return false;
   const pem = keyData.key.includes("BEGIN PUBLIC KEY")
     ? keyData.key
-    : keyData.key.replace(/^(.+)$/, "-----BEGIN PUBLIC KEY-----\\n$1\\n-----END PUBLIC KEY-----");
+    : keyData.key.replace(/^(.+)$/, "-----BEGIN PUBLIC KEY-----\n$1\n-----END PUBLIC KEY-----");
   const verifier = crypto.createVerify("SHA256");
   verifier.update(rawBody);
   verifier.end();

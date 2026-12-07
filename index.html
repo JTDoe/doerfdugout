@@ -68,7 +68,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
         <div class="field full"><label for="expenseReceipt">Receipt photo or PDF (optional)</label><input id="expenseReceipt" type="file" accept="image/*,application/pdf"></div>
       </div>
       <div class="actions"><button class="primary" id="addExpense" type="button">Save expense</button><label class="secondary" for="expenseCsv" style="cursor:pointer">Import credit-card CSV</label><input id="expenseCsv" type="file" accept=".csv,text/csv" hidden><button class="secondary" id="exportExpenses" type="button">Export tax CSV</button></div>
-      <p class="muted" id="expenseStatus" aria-live="polite">Expenses are stored in this browser. CSV imports are checked for duplicates.</p>
+      <p class="muted" id="expenseStatus" aria-live="polite">Expenses and receipt files stay in this browser. CSV imports are checked for duplicates; review refunds and payments before tax export.</p>
       <div class="comp-summary">
         <div class="comp-stat"><b id="expenseTotal">$0.00</b><span>Recorded expenses</span></div>
         <div class="comp-stat"><b id="expenseInventory">$0.00</b><span>Card inventory</span></div>
@@ -724,6 +724,7 @@ function renderExpenses(){
   });
 }
 renderExpenses();
+$("expenseDate").value=new Date().toISOString().slice(0,10);
 function parseCsv(text){
   const rows=[];let row=[],cell="",quoted=false;
   for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell);cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&text[i+1]==="\\n")i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell="";}else cell+=ch;}
@@ -763,10 +764,10 @@ $("expenseCsv").addEventListener("change",async event=>{
       const rawDate=(cells[dateIndex]||"").trim(),vendor=(cells[vendorIndex]||"").trim();
       const rawAmount=String(cells[amountIndex]||"").replace(/[$,]/g,"").trim();
       const amount=Number(rawAmount);
-      if(!rawDate||!vendor||!Number.isFinite(amount)||amount<=0){skipped++;continue;}
+      if(!rawDate||!vendor||!Number.isFinite(amount)||amount===0){skipped++;continue;}
       let date=rawDate;
       const parsed=new Date(rawDate);if(!Number.isNaN(parsed.getTime()))date=parsed.toISOString().slice(0,10);
-      const item={id:"EXP-"+Date.now()+"-"+added+"-"+Math.floor(Math.random()*10000),date,vendor,amount:Number(amount.toFixed(2)),category:"Other",note:"Imported from "+file.name,receiptName:""};
+      const item={id:"EXP-"+Date.now()+"-"+added+"-"+Math.floor(Math.random()*10000),date,vendor,amount:Number(Math.abs(amount).toFixed(2)),category:"Other",note:"Imported from "+file.name,receiptName:""};
       if(expenses.some(x=>expenseKey(x)===expenseKey(item))){duplicates++;continue;}
       expenses.push(item);added++;
     }

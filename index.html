@@ -899,6 +899,7 @@ function showStoredPhoto(file,dropId,previewId){
 const BULK_INTAKE_KEY="queue";
 let bulkIntake=[];
 let bulkObjectUrls=[];
+let currentBulkGroup=null;
 function saveBulkIntake(){return openPhotoDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("bulkIntake","readwrite");tx.objectStore("bulkIntake").put(bulkIntake,BULK_INTAKE_KEY);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};}));}
 function loadBulkIntake(){return openPhotoDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("bulkIntake","readonly");const req=tx.objectStore("bulkIntake").get(BULK_INTAKE_KEY);req.onsuccess=()=>{db.close();resolve(Array.isArray(req.result)?req.result:[]);};req.onerror=()=>{db.close();reject(req.error);};}));}
 function cleanBulkGroupName(filename){return String(filename||"").replace(/\.[^.]+$/,"").replace(/(?:[_ -](?:front|back|f|b|recto|verso))$/i,"").replace(/(?:[_ -](?:1|2))$/,"").trim()||"Card";}
@@ -933,7 +934,7 @@ function renderBulkIntake(){
 }
 async function loadBulkGroup(group){
  const members=bulkIntake.filter(item=>(item.group||"Ungrouped")===group);if(!members.length)return;
- selectedPhotos={front:null,back:null};uploadedPhotoUrls={front:null,back:null};editingCardId=null;
+ selectedPhotos={front:null,back:null};uploadedPhotoUrls={front:null,back:null};editingCardId=null;currentBulkGroup=group;
  members.forEach(item=>{selectedPhotos[item.side]=item.file;});
  ["front","back"].forEach(side=>{const file=selectedPhotos[side],preview=$(side+"Preview"),drop=$(side+"Drop"),input=$(side+"File");if(input)input.value="";if(file){preview.src=URL.createObjectURL(file);drop.classList.add("has-image");$(side+"FileName").textContent="Bulk intake: "+file.name;}else{preview.removeAttribute("src");drop.classList.remove("has-image");$(side+"FileName").textContent="No "+side+" photo selected";}});
  $("photoUploadStatus").textContent="Loaded "+group+" from bulk intake. Review both sides, then identify and save this card.";
@@ -944,11 +945,11 @@ async function loadBulkGroup(group){
 $("bulkPhotoFiles")?.addEventListener("change",async event=>{
  const files=[...(event.target.files||[])].filter(file=>file.type.startsWith("image/"));if(!files.length)return;
  const existing=new Set(bulkIntake.map(item=>item.name+"|"+item.file.size+"|"+item.file.lastModified));let added=0;
- files.forEach(file=>{const key=file.name+"|"+file.size+"|"+file.lastModified;if(existing.has(key))return;const stem=cleanBulkGroupName(file.name),lower=file.name.toLowerCase();const side=/(?:front|[_ -]f\.)/i.test(lower)?"front":/(?:back|[_ -]b\.)/i.test(lower)?"back":"front";bulkIntake.push({id:"bulk-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name,group:stem,side,file});existing.add(key);added++;});
+ files.forEach(file=>{const key=file.name+"|"+file.size+"|"+file.lastModified;if(existing.has(key))return;const stem=cleanBulkGroupName(file.name),lower=file.name.toLowerCase();const side=/(?:^|[_ -])(?:front|f|recto)(?=[_. -]|$)/i.test(lower)?"front":/(?:^|[_ -])(?:back|b|verso)(?=[_. -]|$)/i.test(lower)?"back":/(?:[_ -]1)(?=\.[^.]+$)/i.test(lower)?"front":/(?:[_ -]2)(?=\.[^.]+$)/i.test(lower)?"back":"front";bulkIntake.push({id:"bulk-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name,group:stem,side,file});existing.add(key);added++;});
  try{await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent=added+" photo(s) added. Check the pairing below; rename matching group labels and set each side if needed.";}catch(error){$("bulkIntakeStatus").textContent="Photos were selected but could not be saved in browser storage. Keep this tab open and retry.";}
  event.target.value="";
 });
-$("bulkPairByName")?.addEventListener("click",async()=>{bulkIntake.forEach(item=>{const lower=item.name.toLowerCase();if(/(?:front|[_ -]f\.)/i.test(lower))item.side="front";else if(/(?:back|[_ -]b\.)/i.test(lower))item.side="back";item.group=cleanBulkGroupName(item.name);});await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Matching filename groups refreshed. Review every pair before loading it.";});
+$("bulkPairByName")?.addEventListener("click",async()=>{bulkIntake.forEach(item=>{const lower=item.name.toLowerCase();if(/(?:^|[_ -])(?:front|f|recto)(?=[_. -]|$)/i.test(lower))item.side="front";else if(/(?:^|[_ -])(?:back|b|verso)(?=[_. -]|$)/i.test(lower))item.side="back";else if(/(?:[_ -]1)(?=\.[^.]+$)/i.test(lower))item.side="front";else if(/(?:[_ -]2)(?=\.[^.]+$)/i.test(lower))item.side="back";item.group=cleanBulkGroupName(item.name);});await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Matching filename groups refreshed. Review every pair before loading it.";});
 $("bulkClearIntake")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;if(!confirm("Remove all photos from bulk intake? Cards already saved to your batch will not be affected."))return;bulkIntake=[];await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Bulk intake cleared. Saved batch cards and their photos were not changed.";});
 loadBulkIntake().then(items=>{bulkIntake=items;renderBulkIntake();}).catch(()=>{$("bulkIntakeStatus").textContent="Bulk intake storage could not be opened in this browser.";});
 
@@ -1424,6 +1425,7 @@ $("addToBatch").addEventListener("click",async()=>{
   const saved = persistBatch();
   renderBatch();
   if(saved && photosSaved){
+    if(currentBulkGroup){const completedGroup=currentBulkGroup;bulkIntake=bulkIntake.filter(item=>(item.group||"Ungrouped")!==completedGroup);currentBulkGroup=null;try{await saveBulkIntake();renderBulkIntake();}catch(error){$("bulkIntakeStatus").textContent="Card saved to batch, but its intake photos remain queued because the intake update could not be saved.";}}
     resetNewCardForm();
     $("statusLine").textContent="Card saved to batch with its photos. Ready for the next card. Nothing has been sent to eBay.";
   }else{

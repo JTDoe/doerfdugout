@@ -295,7 +295,7 @@ a{color:#91c4ff}
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
       <p class="muted" style="margin:0 0 16px">Edit a card, publish it now, or schedule it. Anything needing attention will explain why.</p>
       <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
-        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready / local drafts</span></div>
+        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready to publish</span></div>
         <div class="comp-stat"><b id="reviewCardCount">0</b><span>Need attention</span></div>
         <div class="comp-stat"><b id="liveListingCount">0</b><span>Live on eBay</span></div>
         <b id="ebayDraftCount" hidden>0</b>
@@ -1668,7 +1668,8 @@ function renderBatch(){
   const drafts=batch.filter(item=>!item.offerId&&!item.publishJobId);
   const needsReview=drafts.filter(item=>item.status==="Needs review");
   $("batchCount").textContent=drafts.length+(drafts.length===1?" card":" cards");
-  $("localDraftCount").textContent=String(drafts.length);
+  const readyToPublish=drafts.filter(item=>item.status!=="Needs review");
+  $("localDraftCount").textContent=String(readyToPublish.length);
   $("localDraftLabel").textContent=drafts.length+(drafts.length===1?" card":" cards");
   $("ebayDraftCount").textContent=String(ebayDrafts.length);
   $("stagedOfferCount").textContent=ebayDrafts.length+(ebayDrafts.length===1?" card":" cards");
@@ -1700,7 +1701,7 @@ function renderBatch(){
     if(item.status==="Needs review"){
       const review=document.createElement("span");review.className="batch-status";review.textContent="Needs attention";review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
     }else{
-      const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Ready for eBay"?"READY":"DRAFT";controls.append(status);
+      const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Ready for eBay"?"READY":"READY TO PUBLISH";controls.append(status);
     }
     const send=document.createElement("button");send.className="tiny-button";send.type="button";send.textContent=item.status==="Needs review"?"Fix details":"Publish now";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):stageBatchCardOnEbay(item));
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});

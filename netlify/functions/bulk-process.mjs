@@ -1,0 +1,97 @@
+import { getStore } from "@netlify/blobs";
+
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+function json(status, body) { return new Response(JSON.stringify(body), { status, headers }); }
+
+export default async (request) => {
+  if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+  try {
+    if (!process.env.OPENAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) {
+      return json(503, { ok: false, error: "Bulk AI processing is not configured. Check the secure Netlify environment variables." });
+    }
+    const body = await request.json();
+    if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
+    const photos = body.photos;
+    if (!Array.isArray(photos) || photos.length < 1 || photos.length > 40) {
+      return json(400, { ok: false, error: "Select between 1 and 40 photos for one bulk processing run." });
+    }
+    const totalBytes = photos.reduce((sum, photo) => sum + (typeof photo === "string" ? photo.length : 0), 0);
+    if (totalBytes > 5_400_000 || photos.some(photo => typeof photo !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(photo) || photo.length > 900_000)) {
+      return json(413, { ok: false, error: "The compressed photo batch is too large. Try fewer photos or lower-resolution copies." });
+    }
+
+    const store = getStore("doerfdugout-usage");
+    const monthKey = "bulk-process-" + new Date().toISOString().slice(0, 7);
+    const limit = Math.max(1, Number(process.env.DD_MONTHLY_BULK_PROCESS_LIMIT || 20));
+    const before = await store.get(monthKey, { type: "json" }) || { calls: 0, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+    if (before.calls >= limit) return json(429, { ok: false, error: "The monthly bulk AI processing limit of " + limit + " runs has been reached. This protects your API budget and resets next month." });
+    await store.setJSON(monthKey, { ...before, calls: before.calls + 1, updatedAt: new Date().toISOString() });
+
+    const prompt = `You are the combined photo-grouping and baseball-card identification assistant for DoerfDugout. The input contains numbered photos in the order captured. The seller normally photographs all views of one physical card before moving to the next card, but filenames are generic and must not be used as identity evidence.
+
+TASK A — GROUP PHOTOS:
+Group views of the SAME physical card. Assign each photo exactly one role: "front", "back", or "detail". A card may have one or more photos. Do not combine different physical cards just because they show the same player or design. Use visual identity, player, card number, design, and sequence context. If uncertain, create a separate low-confidence group and flag it for review. Every photo must appear exactly once.
+
+TASK B — IDENTIFY EACH GROUP:
+Use all photos in each group. Read only facts actually legible or supported by the images: player/card name, year, set/insert, card number, team, rookie status, parallel, serial fraction. Never infer a parallel from shine, foil, color, border, pattern, or design. Only report serial numbering when the stamped fraction is clearly legible. Do not invent missing fields. Provide a concise condition observation based only on visible corners, edges, surface, centering, print lines, glare, or obstructions; never assign a numeric grade. Draft an eBay title under 80 characters from verified facts and a concise photo-based description. Give a useful sold-search query.
+
+TASK C — CONSERVATIVE RESEARCH ROUTING:
+Return researchTier:
+- "skip": ONLY when it is clearly an ordinary, unnumbered base/common card with no obvious rookie, star-player, insert, parallel, variation, autograph, or other value signal. This means no automatic Trawl search; it is a conservative screening heuristic, NOT a price estimate.
+- "basic": a recognizable rookie, notable player, insert, or other card worth one basic sold-search credit to check its market.
+- "detailed": clearly numbered, autograph, rare/short-print/variation, or another strong premium indicator where detailed accepted-offer data may matter. This is a two-credit detailed sold search.
+- "review": identity or key details are too uncertain to choose safely. Do not spend Trawl credits automatically.
+Do not label a card valuable merely because it is shiny. When uncertain, choose "review", not "skip". Do not estimate a dollar value.
+
+Return ONLY valid JSON:
+{"groups":[{"photos":[{"index":1,"role":"front"},{"index":2,"role":"back"}],"confidence":"high","reason":"Same player, card number, and design","card":{"cardName":"","year":"","set":"","number":"","team":"","parallel":"","rookie":"","serialNumber":"","conditionRecommendation":"Needs review","conditionNotes":"","title":"","description":"","compsQuery":"","confidence":"high","uncertainties":[]},"researchTier":"basic","researchReason":"Rookie card; verify market"}]}
+Use empty strings for unknown text fields. Card confidence must be high, medium, or low. Group confidence must be high, medium, or low. Every input photo index must appear exactly once. Do not return markdown or extra commentary.`;
+    const content = [{ type: "input_text", text: prompt }];
+    photos.forEach((image_url, index) => {
+      content.push({ type: "input_text", text: "PHOTO " + (index + 1) });
+      content.push({ type: "input_image", image_url, detail: "high" });
+    });
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gpt-6.1-terra", input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 7000 })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      console.error("OpenAI bulk processing failed", response.status, result?.error?.type || "api_error");
+      return json(502, { ok: false, error: response.status === 429 ? "OpenAI rate limit or account quota reached. Check API billing and try again later." : "Bulk photo identification could not be completed." });
+    }
+    const outputText = (result.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
+    let processed;
+    try { processed = JSON.parse(outputText); } catch { return json(502, { ok: false, error: "The AI returned an unreadable bulk result. Your intake was not changed." }); }
+    if (!Array.isArray(processed.groups) || !processed.groups.length) return json(502, { ok: false, error: "The AI did not return any card groups." });
+    const seen = [];
+    for (const group of processed.groups) {
+      if (!Array.isArray(group.photos) || !group.photos.length || !group.card || typeof group.card !== "object") return json(502, { ok: false, error: "The AI returned an incomplete card group." });
+      if (!["high", "medium", "low"].includes(group.confidence)) group.confidence = "low";
+      if (!["high", "medium", "low"].includes(group.card.confidence)) group.card.confidence = "low";
+      if (!["skip", "basic", "detailed", "review"].includes(group.researchTier)) group.researchTier = "review";
+      if (!Array.isArray(group.card.uncertainties)) group.card.uncertainties = [];
+      for (const photo of group.photos) {
+        if (!Number.isInteger(photo.index) || photo.index < 1 || photo.index > photos.length || !["front", "back", "detail"].includes(photo.role)) return json(502, { ok: false, error: "The AI returned an invalid photo assignment." });
+        seen.push(photo.index);
+      }
+    }
+    if (seen.length !== photos.length || new Set(seen).size !== photos.length) return json(502, { ok: false, error: "The AI could not account for every photo exactly once. Your intake was not changed." });
+    const inputTokens = Number(result.usage?.input_tokens || 0);
+    const outputTokens = Number(result.usage?.output_tokens || 0);
+    const estimatedCostUsd = inputTokens * 1 / 1000000 + outputTokens * 5 / 1000000;
+    const usageAfter = {
+      calls: before.calls + 1,
+      inputTokens: before.inputTokens + inputTokens,
+      outputTokens: before.outputTokens + outputTokens,
+      estimatedCostUsd: Number((before.estimatedCostUsd + estimatedCostUsd).toFixed(6)),
+      updatedAt: new Date().toISOString()
+    };
+    await store.setJSON(monthKey, usageAfter);
+    return json(200, { ok: true, groups: processed.groups, usage: result.usage || null, estimatedCostUsd, monthlyUsage: usageAfter, monthlyCallLimit: limit });
+  } catch (error) {
+    console.error("DoerfDugout bulk processing failed", String(error?.name || "Error"));
+    return json(500, { ok: false, error: "Unexpected bulk AI processing error." });
+  }
+};

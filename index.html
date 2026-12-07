@@ -666,6 +666,8 @@ const SALES_CACHE_KEY="doerfdugout_sales_cache_v1";
 let salesRecords=[];
 try { const cached=JSON.parse(localStorage.getItem(SALES_CACHE_KEY)||"[]"); if(Array.isArray(cached))salesRecords=cached; } catch {}
 function renderSales(){
+  salesRecords.forEach(s=>{const card=batch.find(item=>item.id===s.cardId);if(card&&["Sold","Paid","Shipped","Cancelled"].includes(s.status)){card.status=s.status;card.soldOrderId=s.orderId;card.soldDate=s.saleDate;}});
+  persistBatch();
   const paid=salesRecords.filter(s=>s.status==="Paid"||s.status==="Shipped").reduce((sum,s)=>sum+Number(s.lineItemTotal?.value||0),0);
   $("salesSold").textContent=String(salesRecords.filter(s=>s.status==="Sold").length);
   $("salesPaid").textContent="$"+paid.toFixed(2);
@@ -730,16 +732,16 @@ function renderBatch(){
   $("batchList").hidden = batch.length === 0;
   $("batchList").innerHTML = "";
   batch.forEach((item,index)=>{
-    if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
+    if(!["Queued","In progress","Needs review","Ready for eBay","Sold","Paid","Shipped","Cancelled"].includes(item.status)) item.status="Queued";
     const row=document.createElement("div"); row.className="batch-row";
     const info=document.createElement("div");
     const open=document.createElement("button"); open.className="tiny-button"; open.type="button"; open.textContent=item.title || item.name || "Untitled card"; open.title="Open this card's saved details";
     open.addEventListener("click",()=>loadBatchCard(item.id));
-    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price+(item.offerId?" · eBay offer "+item.offerId+" ("+item.ebayStatus+")":"");
+    const meta=document.createElement("div"); meta.className="batch-meta"; meta.textContent="Saved on this browser · "+item.format+" · $"+item.price+(item.offerId?" · eBay offer "+item.offerId+" ("+item.ebayStatus+")":"")+(item.soldOrderId?" · Order "+item.soldOrderId:"");
     info.append(open,meta);
     const controls=document.createElement("div"); controls.className="batch-controls";
     const status=document.createElement("select"); status.className="batch-status"; status.setAttribute("aria-label","Status for "+(item.title || item.name || "card"));
-    ["Queued","In progress","Needs review","Ready for eBay"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;status.append(option);});
+    ["Queued","In progress","Needs review","Ready for eBay","Sold","Paid","Shipped","Cancelled"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;status.append(option);});
     status.value=item.status;
     status.addEventListener("change",()=>{item.status=status.value;persistBatch();$("statusLine").textContent="Status updated to "+item.status+". Saved in this browser only; nothing was sent to eBay.";});
     const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.disabled=Boolean(item.offerId); remove.title=item.offerId?"Keep this card in the queue so its staged eBay offer remains tracked.":"Remove this unsent card"; remove.addEventListener("click",async()=>{const removed=batch.splice(index,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch(error){}renderBatch();});

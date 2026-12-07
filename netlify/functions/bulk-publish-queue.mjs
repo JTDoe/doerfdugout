@@ -40,7 +40,7 @@ function safeJob(job) {
     },
     scheduleType: clean(job.scheduleType, 20) || "standard",
     scheduledAt: scheduledAt.toISOString(),
-    scheduledDate: scheduledAt.toISOString().slice(0, 10),
+    scheduledDate: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(job?.scheduledDate || "")) ? String(job.scheduledDate) : scheduledAt.toISOString().slice(0, 10),
     status: "scheduled", attempts: 0, createdAt: new Date().toISOString()
   };
 }
@@ -51,12 +51,35 @@ export default async (request) => {
     if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "Publishing queue is not configured. Add DD_APP_ACCESS_CODE in Netlify environment variables." });
     const body = await request.json();
     if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
+    const store = getStore("doerfdugout-publish-queue");
+    if (body.action === "list") {
+      const { blobs = [] } = await store.list({ prefix: "job-" });
+      const jobs = [];
+      for (const entry of blobs) {
+        const record = await store.get(entry.key, { type: "json" });
+        if (record) jobs.push({ id: record.id, title: record.card?.title || record.card?.name || "Untitled card", format: record.card?.format || "", status: record.status, scheduledAt: record.scheduledAt, scheduledDate: record.scheduledDate, listingId: record.listingId || null, lastError: record.lastError || "" });
+      }
+      jobs.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||"")));
+      return json(200, { ok: true, jobs });
+    }
+    if (body.action === "cancel") {
+      const ids = Array.isArray(body.ids) ? body.ids.slice(0, 40) : [];
+      let cancelled = 0;
+      for (const id of ids) {
+        const key = "job-" + clean(id, 100);
+        const record = await store.get(key, { type: "json" });
+        if (record && ["scheduled", "retry"].includes(record.status)) {
+          await store.setJSON(key, { ...record, status: "cancelled", cancelledAt: new Date().toISOString() });
+          cancelled++;
+        }
+      }
+      return json(200, { ok: true, cancelled });
+    }
     if (!Array.isArray(body.jobs) || !body.jobs.length || body.jobs.length > 40) return json(400, { ok: false, error: "Confirm between 1 and 40 cards at a time." });
 
     const jobs = body.jobs.map(safeJob);
     if (new Set(jobs.map(job => job.id)).size !== jobs.length) return json(400, { ok: false, error: "The bulk order contains duplicate card IDs." });
 
-    const store = getStore("doerfdugout-publish-queue");
     const all = await store.list();
     const records = [];
     for (const entry of all.blobs || []) {

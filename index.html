@@ -1320,7 +1320,7 @@ async function uploadBulkPhotoToEbay(file,cardId,side){
 }
 function findAvailableQueueDate(startKey,counts,format,destination){
   let key=startKey;for(let i=0;i<370;i++){
-    if((counts.get(key)||0)<8)return key;
+    if((counts.get(key)||0)<Number(schedulePrefs.dailyLimit||8))return key;
     key=destination==="sunday"?dateKeyShift(key,7):dateKeyShift(key,1);
   }
   throw new Error("Could not find an available publishing date.");
@@ -1378,7 +1378,7 @@ async function confirmBulkSchedule(){
       jobs.push({card:{...item,format,duration:format==="AUCTION"?"DAYS_7":"",photoUrls},scheduleType,scheduledAt,scheduledDate});
     }
     status.textContent="Saving "+jobs.length+" approved cards to the automatic publishing queue…";
-    const response=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,jobs})});
+    const response=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,jobs,dailyLimit:Number(schedulePrefs.dailyLimit||8)})});
     const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"Could not save the automatic publishing schedule.");
     jobs.forEach(job=>{const item=batch.find(card=>card.id===job.card.id);if(!item)return;item.publishJobId=item.id;item.bulkScheduleConfirmed=true;item.scheduledAt=job.scheduledAt;item.scheduledDate=job.scheduledDate;item.scheduleType=job.scheduleType;item.status="Scheduled";item.format=job.card.format;item.photoUrls=job.card.photoUrls;});
     persistBatch();renderBatch();$("bulkScheduleReview").hidden=true;status.textContent=data.queued+" cards confirmed. DoerfDugout will publish them automatically at their assigned times, even when this browser is closed.";

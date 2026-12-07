@@ -1232,8 +1232,9 @@ async function stageBatchCardOnEbay(item) {
     let data = {};
     try { data = await response.json(); } catch {}
     if (!response.ok || !data.ok) {
+      if(data.offerId){item.offerId=data.offerId;item.ebaySku=data.sku;item.ebayStatus="UNPUBLISHED";}
       item.status = "Needs review";
-      item.lastEbayError = data.error || data.errors?.[0]?.message || "eBay offer staging failed (HTTP " + response.status + ").";
+      item.lastEbayError = data.error || data.errors?.[0]?.message || "eBay publishing failed (HTTP " + response.status + ").";
       const ebayDetail = data.ebayErrors ? JSON.stringify(data.ebayErrors) : (data.stage ? "Stage: " + data.stage : "");
       const ebayStatus = data.status ? " eBay HTTP status: " + data.status + "." : "";
       persistBatch();
@@ -1246,13 +1247,15 @@ async function stageBatchCardOnEbay(item) {
     item.ebayStatus = data.status;
     item.ebayCreatedAt = data.createdAt;
     item.ebayImageCount = data.imageCount;
-    item.status = data.published ? "Needs review" : "Ready for eBay";
+    item.listingId = data.listingId || null;
+    item.status = data.published ? "Published" : "Needs review";
+    item.ebayStatus = data.status;
     item.lastEbayError = "";
     persistBatch();
     renderBatch();
-    $("statusLine").textContent = (data.published ? "WARNING: eBay reports published. " : "Successfully sent to eBay as an unpublished offer. ") +
+    $("statusLine").textContent = (data.published ? "Listing is live on eBay. " : "Offer exists, but publication was not confirmed. ") +
       "Offer ID " + data.offerId + " · Status " + data.status + " · " + new Date(data.createdAt).toLocaleString() +
-      (data.published ? ". Check Seller Hub immediately." : ". Nothing was published by DoerfDugout.");
+      (data.published ? (data.listingId ? " · Listing ID " + data.listingId : "") : ". Review the eBay error before retrying.");
   } catch (error) {
     item.status = "Needs review";
     item.lastEbayError = error.message || "Network error while staging the offer.";

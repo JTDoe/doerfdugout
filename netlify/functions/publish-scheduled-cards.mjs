@@ -24,7 +24,7 @@ function makeAspects(card) {
   };
   if (card.number) aspects["Card Number"] = [card.number];
   if (card.parallel) aspects["Parallel/Variety"] = [card.parallel];
-  if (/\\b(RC|rookie)\\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
+  if (/\b(RC|rookie)\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
   return Object.fromEntries(Object.entries(aspects).filter(([, values]) => values.every(Boolean)));
 }
 async function getEbayAuth() {

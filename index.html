@@ -71,6 +71,7 @@ main[data-view="offers"]>#workspace,main[data-view="offers"]>#salesTracker,main[
 main[data-view="sales"]>#workspace,main[data-view="sales"]>#offers,main[data-view="sales"]>#expensesTracker{display:none}
 main[data-view="sales"] .listing-workflow{display:none}
 main[data-view="expenses"]>#workspace,main[data-view="expenses"]>#offers,main[data-view="expenses"]>#salesTracker,main[data-view="expenses"]>#listingSchedule{display:none}
+main[data-view="listing"]>#listingSchedule,main[data-view="offers"]>#listingSchedule,main[data-view="sales"]>#listingSchedule{display:none}
 main[data-view="schedule"]>#workspace,main[data-view="schedule"]>#offers,main[data-view="schedule"]>#salesTracker,main[data-view="schedule"]>#expensesTracker,main[data-view="schedule"]>.listing-workflow{display:none}
 main[data-view="schedule"]>#listingSchedule{display:block}
 main[data-view="listing"] .intro h1{font-size:30px}
@@ -1250,10 +1251,11 @@ function nextSundayKey(fromKey=localDateKey()){const date=dateFromKey(fromKey);r
 function isActiveQueueCard(item){return !item.offerId&&!["Sold","Paid","Shipped","Cancelled"].includes(item.status);}
 function standardCountForDate(key){return batch.filter(item=>isActiveQueueCard(item)&&item.scheduleType!=="premium"&&item.scheduleType!=="priority"&&item.scheduledDate===key).length;}
 function nextStandardSlot(){let key=localDateKey();for(let i=0;i<366;i++,key=shiftDateKey(key,1)){if(standardCountForDate(key)<Number(schedulePrefs.dailyLimit||8))return key;}return shiftDateKey(localDateKey(),366);}
+function auctionDurationDays(item){const value=String(item.duration||"DAYS_7");const match=value.match(/DAYS_(3|5|7|10)/);return match?Number(match[1]):7;}
 function assignCardSchedule(item,type=schedulePrefs.mode||"standard"){
-  if(type==="premium"){const sunday=nextSundayKey();item.scheduleType="premium";item.scheduledDate=sunday;item.scheduledEndDate=shiftDateKey(sunday,7);}
-  else if(type==="priority"){item.scheduleType="priority";item.scheduledDate=localDateKey();item.scheduledEndDate=shiftDateKey(item.scheduledDate,7);}
-  else{item.scheduleType="standard";item.scheduledDate=nextStandardSlot();item.scheduledEndDate=shiftDateKey(item.scheduledDate,7);}
+  if(type==="premium"){const sunday=nextSundayKey();item.scheduleType="premium";item.scheduledDate=sunday;item.scheduledEndDate=shiftDateKey(sunday,auctionDurationDays(item));}
+  else if(type==="priority"){item.scheduleType="priority";item.scheduledDate=localDateKey();item.scheduledEndDate=shiftDateKey(item.scheduledDate,auctionDurationDays(item));}
+  else{item.scheduleType="standard";item.scheduledDate=nextStandardSlot();item.scheduledEndDate=shiftDateKey(item.scheduledDate,auctionDurationDays(item));}
   return item;
 }
 function backfillSchedule(){let changed=false;batch.forEach(item=>{if(!item.scheduledDate&&isActiveQueueCard(item)){assignCardSchedule(item,"standard");changed=true;}});if(changed)persistBatch();}
@@ -1276,7 +1278,7 @@ function renderSchedule(){
     info.append(name,meta);
     const controls=document.createElement("div");controls.className="batch-controls";
     const date=document.createElement("input");date.type="date";date.className="batch-status";date.value=item.scheduledDate||"";date.setAttribute("aria-label","Listing date for "+(item.title||item.name||"card"));
-    date.addEventListener("change",()=>{if(!date.value)return;item.scheduledDate=date.value;item.scheduledEndDate=shiftDateKey(date.value,7);item.scheduleType="manual";persistBatch();renderSchedule();renderBatch();});
+    date.addEventListener("change",()=>{if(!date.value)return;item.scheduledDate=date.value;item.scheduledEndDate=shiftDateKey(date.value,auctionDurationDays(item));item.scheduleType="manual";persistBatch();renderSchedule();renderBatch();});
     const sunday=document.createElement("button");sunday.type="button";sunday.className="tiny-button";sunday.textContent="Sunday premium";sunday.addEventListener("click",()=>{assignCardSchedule(item,"premium");persistBatch();renderSchedule();renderBatch();});
     const normal=document.createElement("button");normal.type="button";normal.className="tiny-button";normal.textContent="Auto queue";normal.addEventListener("click",()=>{assignCardSchedule(item,"standard");persistBatch();renderSchedule();renderBatch();});
     controls.append(date,sunday,normal);row.append(info,controls);$("scheduleList").append(row);

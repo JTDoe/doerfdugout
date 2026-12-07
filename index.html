@@ -1008,7 +1008,7 @@ async function refreshClaims() {
   try {
     const response=await fetch("/.netlify/functions/ebay-inquiry-notification");
     const data=await response.json();
-    if(!response.ok||!data.ok)throw new Error(data.error||"Claim records unavailable");
+    if(!response.ok||!data.ok){if(response.status===401){$("aiAccessCodeField").hidden=false;$("appAccessCode").focus();}throw new Error(data.error||"Claim records unavailable");}
     claimRecords=data.claims||[];
     renderClaims();
     status.textContent=claimRecords.length+" buyer refund inquiry record(s) · last checked "+new Date().toLocaleString()+". Tracking confirmation and status are saved in this browser.";

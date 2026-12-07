@@ -2199,12 +2199,13 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
 // Claims load when the Sales view is opened, not on every page load.
 
 function setListingMode(mode){
-  const chooser=$("listingModeChooser"),bulk=$("bulkIntake"),workspace=$("workspace");
+  const chooser=$("listingModeChooser"),bulk=$("bulkIntake"),workspace=$("workspace"),access=$("aiAccessCodeField");
   if(!chooser||!bulk||!workspace)return;
   const selected=mode==="single"||mode==="bulk"?mode:"choose";
   chooser.hidden=selected!=="choose";
   workspace.hidden=selected!=="single";
   bulk.hidden=selected!=="bulk";
+  if(access)access.hidden=selected==="choose";
   if(selected==="bulk"){bulk.open=true;renderBulkIntake();window.scrollTo({top:0,behavior:"smooth"});}
   if(selected==="single"){bulk.open=false;window.scrollTo({top:0,behavior:"smooth"});}
 }

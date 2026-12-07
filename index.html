@@ -445,6 +445,11 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
 #salesTracker .panel-head.sales-anchor{border-top:0}
 #expensesTracker .comp-summary{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
 
+
+.test-mode-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:11px 14px;border:1px solid #a66a35;border-radius:11px;background:linear-gradient(100deg,rgba(190,112,54,.18),rgba(26,27,29,.96));color:#eee5da;font-size:12px}
+.test-mode-bar label{display:flex;align-items:center;gap:8px;color:#f3a35e;cursor:pointer;font-size:13px}
+.test-mode-bar input{accent-color:#e98b3e;width:17px;height:17px}
+.test-mode-bar span{color:#c7c0b7;line-height:1.45}
 </style>
 </head>
 <body>
@@ -604,6 +609,10 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
         </div>
       </div>
     </section>
+    <div class="test-mode-bar" id="testModeBar">
+      <label><input id="localTestMode" type="checkbox" checked> <strong>Testing mode</strong></label>
+      <span id="testModeDescription">ON · API calls, photo uploads and eBay publishing are blocked. You can edit and queue saved cards safely.</span>
+    </div>
     <div class="simple-access" id="aiAccessCodeField">
       <label for="appAccessCode">AI access code</label>
       <input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter once to identify and research cards">
@@ -700,7 +709,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
           </div>
           <div class="actions"><button class="primary" id="addToBatch" type="button">Add to queue</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
-          <div class="notice">Saving keeps this card as a draft in DoerfDugout. It does not make the listing live on eBay. You can review it in Your listings before choosing when to publish.</div>
+          <div class="notice">Add to queue saves this card in DoerfDugout only. It does not use AI, upload photos, or publish to eBay.</div>
         </div>
       </div>
       <details class="assistant-drawer">
@@ -722,6 +731,48 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
 </main>
 <script>
 const $ = id => document.getElementById(id);
+// Safe local testing mode is ON by default. It blocks paid/provider and eBay write endpoints.
+const TEST_MODE_KEY="doerfdugout_local_test_mode";
+let localTestMode=true;
+try{const savedMode=localStorage.getItem(TEST_MODE_KEY);localTestMode=savedMode===null?true:savedMode!=="false";}catch{}
+function updateTestModeUI(){
+  const toggle=$("localTestMode"),description=$("testModeDescription");
+  if(toggle)toggle.checked=localTestMode;
+  if(description)description.textContent=localTestMode
+    ?"ON · AI, sold-comps, photo uploads and eBay publishing are blocked. Saved cards can be edited and queued safely."
+    :"OFF · AI, sold-comps, photo uploads and eBay actions are available and may use API credits.";
+}
+const nativeFetch=window.fetch.bind(window);
+window.fetch=async(input,init={})=>{
+  const raw=typeof input==="string"?input:(input&&input.url)||"";
+  const path=raw.split("?")[0];
+  const blocked=[
+    "/.netlify/functions/card-analyze",
+    "/.netlify/functions/bulk-process",
+    "/.netlify/functions/sold-comps",
+    "/.netlify/functions/ebay-image-upload",
+    "/.netlify/functions/ebay-stage-card",
+    "/.netlify/functions/publish-scheduled-cards",
+    "/.netlify/functions/bulk-publish-queue",
+    "/.netlify/functions/ebay-oauth-start"
+  ];
+  if(localTestMode&&blocked.some(endpoint=>path.endsWith(endpoint))){
+    const error=new Error("Testing mode is ON. This action is blocked to protect API credits and prevent eBay changes. Turn Testing mode OFF only when you are ready.");
+    $("statusLine")&&($("statusLine").textContent=error.message);
+    throw error;
+  }
+  return nativeFetch(input,init);
+};
+document.addEventListener("change",event=>{
+  if(event.target&&event.target.id==="localTestMode"){
+    localTestMode=!!event.target.checked;
+    try{localStorage.setItem(TEST_MODE_KEY,String(localTestMode));}catch{}
+    updateTestModeUI();
+    if(localTestMode&&$("statusLine"))$("statusLine").textContent="Testing mode is ON. AI, sold-comps, photo uploads and eBay actions are blocked.";
+    else if($("statusLine"))$("statusLine").textContent="Testing mode is OFF. Provider API and eBay actions are enabled.";
+  }
+});
+document.addEventListener("DOMContentLoaded",updateTestModeUI);
 let selectedPhotos = {front:null,back:null,details:[]};
 let uploadedPhotoUrls = {front:null,back:null,details:[]};
 let photoMode = "natural";

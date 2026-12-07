@@ -1037,7 +1037,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     $("cardDetails").open=true;
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
     if(editingCardId){const saved=batch.find(entry=>entry.id===editingCardId);if(saved){saved.aiDiscussionNotes=uncertainty;persistBatch();}}
-    $("description").value=buildBuyerDescription({title:$("title").value,name:$("cardName").value});
+    $("description").value=buyerSafeDescription(card.description,{year:card.year,set:card.set,name:card.cardName,number:card.number,team:card.team,parallel:card.parallel});
     if(editingCardId){const saved=batch.find(entry=>entry.id===editingCardId);if(saved){saved.description=$("description").value;saved.aiDiscussionNotes=uncertainty;persistBatch();}}
     $("aiImportStatus").textContent="Card identification complete · "+(currentCardConfidence||"Confidence not available")+". "+(uncertainty.length?"Please check: "+uncertainty.join(" · "):"Review the card details and photos before saving.");
     $("statusLine").textContent="AI identification complete. Verify the card identity and listing details. Condition is not a required manual step.";
@@ -1417,7 +1417,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    const name=String(card.cardName||"").trim();
    const title=String(card.title||"").trim()||name||"Baseball card — needs identification";
    const item={
-    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"Near Mint or Better",description:buildBuyerDescription({title,name}),aiDiscussionNotes:[...uncertainties],
+    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"Near Mint or Better",description:buyerSafeDescription(card.description,{year:card.year,set:card.set,name,number:card.number,team:card.team,parallel:card.parallel}),aiDiscussionNotes:[...uncertainties],
     format:"Auction",price:"1.49",duration:"7",weight:"3",compsQuery:String(card.compsQuery||"").trim(),confidence:String(card.confidence||group.confidence||"low"),
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
     researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true,bulkOrderId
@@ -1528,7 +1528,7 @@ async function loadBatchCard(id){
       team:"Toronto Blue Jays",
       parallel:"",
       title:"2026 Topps Black Gold Kazuma Okamoto #BG-4 RC Blue Jays",
-      description:"2026 Topps Black Gold Kazuma Okamoto #BG-4 with RC logo. Please review the photos.",
+      description:buildBuyerDescription({year:"2026",set:"Topps Black Gold",name:"Kazuma Okamoto",number:"BG-4",team:"Toronto Blue Jays"}),
       compsQuery:"2026 Topps Black Gold Kazuma Okamoto BG-4",
       confidence:"medium",
       conditionNotes:"The parent product or release is not identified in the photos. Foil appearance alone does not establish a parallel. No serial numbering is visible."
@@ -2092,8 +2092,19 @@ $("scheduleMode")?.addEventListener("change",()=>{schedulePrefs.mode=$("schedule
 $("fillSchedule")?.addEventListener("click",()=>{let count=0;batch.filter(item=>isActiveQueueCard(item)&&!item.scheduledDate).forEach(item=>{assignCardSchedule(item,"standard");count++;});persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=count?count+" unassigned card(s) added to the next available daily slots.":"All active cards already have a date.";});
 $("releaseToday")?.addEventListener("click",()=>{const release=batch.filter(item=>isActiveQueueCard(item));if(!release.length){$("scheduleStatus").textContent="There are no unsent cards to release.";return;}const today=localDateKey();release.forEach(item=>{item.scheduleType="priority";item.scheduledDate=today;item.scheduledEndDate=shiftDateKey(today,7);});schedulePrefs.mode="priority";$("scheduleMode").value="priority";saveSchedulePrefs();persistBatch();renderSchedule();renderBatch();$("scheduleStatus").textContent=release.length+" unsent card(s) moved to today's priority release queue. This changes the plan only; it does not publish them.";});
 
-function buildBuyerDescription(card){
-  return "You will receive the exact card shown in the photos. Please see the photos for the item included.";
+function buildBuyerDescription(card={}){
+  const clean=value=>String(value||"").replace(/\\s+/g," ").trim();
+  const parts=[clean(card.year),clean(card.set),clean(card.name||card.cardName)].filter(Boolean);
+  const identity=parts.join(" ");
+  const number=clean(card.number),team=clean(card.team),parallel=clean(card.parallel);
+  const verified=[identity,number?"#"+number:"",team,parallel].filter(Boolean).join(" · ");
+  const opening=verified?verified+".":"This baseball card is identified by the details shown in the listing title and photos.";
+  return opening+" The exact card pictured is the one you will receive. Please use the front and back photos to inspect the corners, edges, surface and centering. The card is sold as pictured.";
+}
+function buyerSafeDescription(description,card){
+  const value=String(description||"").trim();
+  const unsafe=/\\b(uncertain|uncertainty|unable to (?:identify|confirm)|not identified|needs identification|please review (?:the )?photos|glare|obscured|not visible|cannot confirm|low confidence|needs review)\\b/i.test(value);
+  return value&&!unsafe?value:buildBuyerDescription(card);
 }
 function hasInternalAiDescription(value){
   return /please review (the )?photos|glare.{0,50}obscure|stand obscure|not identified in the photos|unable to (?:identify|confirm)|uncertain|needs identification/i.test(String(value||""));

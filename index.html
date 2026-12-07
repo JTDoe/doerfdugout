@@ -271,7 +271,8 @@ a{color:#91c4ff}
   <section class="panel batch-panel" id="offers">
     <div class="panel-head"><h2>Drafts &amp; listings</h2><span class="batch-count" id="batchCount">0 drafts</span></div>
     <div class="panel-body">
-      <p class="muted" style="margin:0 0 14px">Follow each card from a saved draft to an eBay draft and, once published, a live listing. Sending a card to eBay does not publish it.</p>
+      <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Approved cards will publish automatically at their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Nothing will be sent to eBay until you confirm.</p></div></section>
+      <p class="muted" style="margin:0 0 14px">Follow each card from a saved draft through automatic scheduling to a confirmed live eBay listing.</p>
       <div class="comp-summary" id="listingQueueSummary">
         <div class="comp-stat"><b id="localDraftCount">0</b><span>Drafts · only in DoerfDugout</span></div>
         <div class="comp-stat"><b id="ebayDraftCount">0</b><span>eBay drafts · unpublished</span></div>
@@ -283,6 +284,7 @@ a{color:#91c4ff}
       <div class="batch-empty" id="batchEmpty">No drafts yet. Add or import cards to start your queue.</div>
       <div class="batch-list" id="batchList" hidden></div>
       <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear drafts not sent to eBay</button><span class="muted">Cards already sent to eBay are kept separate and protected.</span></div>
+      <div class="panel-head" style="padding:20px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">Automatic publishing queue</h3><span class="batch-count" id="autoScheduledCount">0 cards</span></div><p class="muted" style="margin:0 0 9px">Confirmed cards are stored on the server and publish automatically at their assigned times, even when your browser is closed.</p><div class="batch-list" id="autoScheduledList"><div class="batch-empty">No automatically scheduled cards yet.</div></div>
       <div class="panel-head" style="padding:20px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">eBay drafts</h3><span class="batch-count" id="stagedOfferCount">0 cards</span></div>
       <p class="muted" style="margin:0 0 9px">Sent to eBay, but not published. Buyers cannot see these yet.</p>
       <div class="batch-list" id="stagedOfferList" style="margin-bottom:14px"><div class="batch-empty">No eBay drafts yet.</div></div>
@@ -363,7 +365,7 @@ a{color:#91c4ff}
         <div class="field"><label for="bulkPhotoFiles">Select multiple card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
         <div class="field" id="aiAccessCodeField" style="margin:12px 0"><label for="appAccessCode">Workspace access code</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter your access code" style="max-width:360px"><small class="muted">Required to process cards with AI and search sold listings. Your OpenAI key stays on the server.</small></div>
-        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Process batch — identify &amp; research</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button></div><p class="muted" style="font-size:11px;margin:8px 0">One combined AI pass groups photos, identifies each card, and decides which cards warrant sold research. Up to 40 photos per run. Common base cards may skip Trawl; promising cards get one basic or one detailed search. Low-confidence cards are flagged. Review the finished queue before staging anything on eBay.</p>
+        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Process batch — identify &amp; research</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">One combined AI pass groups photos, identifies each card, and decides which cards warrant sold research. Up to 40 photos per run. Common base cards may skip Trawl; promising cards get one basic or one detailed search. Low-confidence cards are flagged. Review the finished queue before staging anything on eBay.</p>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
     </details>
@@ -1053,6 +1055,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   const processedGroups=result.groups||[];
   if(!processedGroups.length)throw new Error("The AI did not identify any card groups.");
   const created=[];
+  const bulkOrderId="DD-BULK-"+Date.now()+"-"+Math.floor(Math.random()*10000);
   for(let groupIndex=0;groupIndex<processedGroups.length;groupIndex++){
    const group=processedGroups[groupIndex],card=group.card||{};
    const members=[...group.photos].sort((a,b)=>a.index-b.index).map(photo=>({photo,file:originalIntake[photo.index-1]?.file})).filter(entry=>entry.file);
@@ -1077,7 +1080,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
     id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:String(card.conditionRecommendation||"Needs review"),description:String(card.description||"Please review photos for exact card details."),
     format:"Auction",price:"1.49",duration:"7",weight:"3",compsQuery:String(card.compsQuery||"").trim(),confidence:String(card.confidence||group.confidence||"low"),
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
-    researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true
+    researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true,bulkOrderId
    };
    assignCardSchedule(item,schedulePrefs.mode||"standard");
    batch.push(item);created.push({item,front:frontFile,back:backFile,details:detailFiles});
@@ -1110,12 +1113,14 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   }
   persistBatch();renderBatch();
   bulkIntake=[];await saveBulkIntake();renderBulkIntake();
+  activeBulkOrderId=bulkOrderId;
+  $("reviewBulkScheduleButton").hidden=false;
   const reviewCount=created.filter(entry=>entry.item.status==="Needs review").length;
   const basicCount=created.filter(entry=>entry.item.marketSignal?.level==="basic").length;
   const detailedCount=created.filter(entry=>entry.item.marketSignal?.level==="detailed").length;
   const skipCount=created.filter(entry=>entry.item.researchTier==="skip").length;
   status.textContent="Done: "+created.length+" card(s) added to your batch from one AI request. Trawl: "+searched+" search(es) ("+basicCount+" basic, "+detailedCount+" detailed); "+skipCount+" common-base candidate(s) skipped; "+reviewCount+" card(s) flagged for review. "+failed+" research/storage issue(s). Nothing was published to eBay.";
-  $("statusLine").textContent="Bulk batch created. Review flagged cards and confirm every identification before staging unpublished eBay offers.";
+  $("statusLine").textContent="Bulk batch created. Review the recommended publishing groups and confirm once; approved cards will then publish automatically on schedule.";
  }catch(error){
   bulkIntake=originalIntake;renderBulkIntake();
   status.textContent="Bulk processing did not finish: "+(error?.message||"unexpected error")+". Your original intake photos were kept. If processing stopped after cards were added, check the batch before retrying.";
@@ -1250,6 +1255,128 @@ async function stageBatchCardOnEbay(item) {
     renderBatch();
     $("statusLine").textContent = "We could not confirm the eBay result. " + item.lastEbayError + " Check eBay before retrying to avoid a duplicate offer.";
   }
+}
+let activeBulkOrderId=null;
+function recommendedBulkDestination(item){
+  if(item.status==="Needs review")return "review";
+  if(item.scheduleType==="priority")return "now";
+  if(item.researchTier==="detailed")return "sunday";
+  return "queue";
+}
+function getCentralParts(date=new Date()){
+  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(date);
+  const value={};parts.forEach(part=>{if(part.type!=="literal")value[part.type]=part.value;});
+  return value;
+}
+function centralDateKey(date=new Date()){const p=getCentralParts(date);return p.year+"-"+p.month+"-"+p.day;}
+function dateKeyShift(key,days){const [y,m,d]=key.split("-").map(Number);const date=new Date(Date.UTC(y,m-1,d+days));return date.toISOString().slice(0,10);}
+function centralDateTimeIso(key,hour,minute){
+  const [y,m,d]=key.split("-").map(Number);const target=Date.UTC(y,m-1,d,hour,minute,0,0);let guess=new Date(target);
+  for(let i=0;i<4;i++){const p=getCentralParts(guess);const represented=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute),0,0);guess=new Date(guess.getTime()+(target-represented));}
+  return guess.toISOString();
+}
+function centralMinutesNow(){const p=getCentralParts();return Number(p.hour)*60+Number(p.minute);}
+function nextAuctionDateKey(){const today=centralDateKey();return centralMinutesNow()<19*60+30?today:dateKeyShift(today,1);}
+function destinationLabel(value){return value==="now"?"Publish at next available time":value==="sunday"?"Sunday auction":value==="review"?"Needs review":"Regular queue";}
+function renderBulkScheduleReview(){
+  const panel=$("bulkScheduleReview");if(!panel)return;
+  const orderId=activeBulkOrderId||batch.find(item=>item.bulkOrderId&&!item.bulkScheduleConfirmed&&!item.publishJobId)?.bulkOrderId;
+  activeBulkOrderId=orderId||null;
+  const cards=batch.filter(item=>item.bulkOrderId===orderId&&!item.publishJobId&&!item.bulkScheduleConfirmed);
+  if(!cards.length){panel.hidden=true;return;}
+  cards.forEach(item=>{if(!item.bulkDestination)item.bulkDestination=recommendedBulkDestination(item);});
+  const eligible=cards.filter(item=>item.status!=="Needs review");
+  const counts={now:0,queue:0,sunday:0,review:cards.length-eligible.length};
+  eligible.forEach(item=>counts[item.bulkDestination]===undefined?counts.queue++:counts[item.bulkDestination]++);
+  $("bulkReviewCount").textContent=cards.length+" cards · "+eligible.length+" eligible";
+  $("bulkReviewSummary").innerHTML="";
+  [["now","Publish now"],["queue","Regular queue"],["sunday","Sunday auctions"],["review","Needs review"]].forEach(([key,label])=>{const stat=document.createElement("div");stat.className="comp-stat";const number=document.createElement("b");number.textContent=String(counts[key]);const caption=document.createElement("span");caption.textContent=label;stat.append(number,caption);$("bulkReviewSummary").append(stat);});
+  $("bulkReviewCards").replaceChildren();
+  cards.forEach(item=>{
+    const row=document.createElement("div");row.className="batch-row";const info=document.createElement("div");info.style.flex="1";info.style.minWidth="180px";
+    const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||item.name||"Untitled card";
+    const detail=document.createElement("div");detail.className="batch-meta";detail.textContent=(item.marketSignal?.summary?.median!=null?"90-day exact sold median $"+Number(item.marketSignal.summary.median).toFixed(2)+" · ":"")+(item.researchTier==="detailed"?"Detailed research signal":item.researchTier==="basic"?"Basic research signal":"No paid research signal")+(item.reviewReasons?.length?" · "+item.reviewReasons.join("; "):"");
+    info.append(name,detail);const controls=document.createElement("div");controls.className="batch-controls";
+    const select=document.createElement("select");select.className="batch-status";select.setAttribute("aria-label","Publishing destination for "+name.textContent);
+    [["now","Publish now / next auction window"],["queue","Regular queue"],["sunday","Sunday auction"],["review","Needs review"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);});
+    select.value=item.status==="Needs review"?"review":item.bulkDestination;select.disabled=item.status==="Needs review";select.addEventListener("change",()=>{item.bulkDestination=select.value;renderBulkScheduleReview();});
+    controls.append(select);row.append(info,controls);$("bulkReviewCards").append(row);
+  });
+  $("bulkReviewStatus").textContent="Auction start time: 7:30 PM Central, seven days. Sunday group starts Sunday at 7:30 PM and ends the following Sunday. BIN can publish at any time.";
+  panel.hidden=false;
+}
+async function uploadBulkPhotoToEbay(file,cardId,side){
+  const dataUrl=await fileToGroupingDataUrl(file);const imageBase64=dataUrl.split(",")[1]||"";
+  const response=await fetch("/.netlify/functions/ebay-image-upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:cardId+"-"+side+".jpg",contentType:"image/jpeg",imageBase64})});
+  const data=await response.json();if(!response.ok||!data.ok||!data.imageUrl)throw new Error(data.error||"eBay photo upload failed.");return data.imageUrl;
+}
+function findAvailableQueueDate(startKey,counts,format,destination){
+  let key=startKey;for(let i=0;i<370;i++){
+    if((counts.get(key)||0)<8)return key;
+    key=destination==="sunday"?dateKeyShift(key,7):dateKeyShift(key,1);
+  }
+  throw new Error("Could not find an available publishing date.");
+}
+async function confirmBulkSchedule(){
+  const button=$("confirmBulkSchedule"),status=$("bulkReviewStatus");const orderId=activeBulkOrderId;
+  const cards=batch.filter(item=>item.bulkOrderId===orderId&&!item.publishJobId&&!item.bulkScheduleConfirmed);
+  const eligible=cards.filter(item=>item.status!=="Needs review"&&item.bulkDestination!=="review");
+  if(!eligible.length){status.textContent="There are no approved cards to schedule. Resolve the review cards or move eligible cards into a publishing group.";return;}
+  button.disabled=true;button.textContent="Preparing approved cards…";
+  try{
+    status.textContent="Checking existing schedule and preparing eBay photos…";
+    const accessCode=$("appAccessCode").value.trim();if(!accessCode)throw new Error("Enter your workspace access code in Bulk photo intake before confirming.");
+    const queueResponse=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"list",accessCode})});
+    const queueData=await queueResponse.json();if(!queueResponse.ok||!queueData.ok)throw new Error(queueData.error||"Could not load the server publishing queue.");
+    const counts=new Map();
+    (queueData.jobs||[]).filter(job=>!["published","cancelled"].includes(job.status)).forEach(job=>{if(job.scheduledDate)counts.set(job.scheduledDate,(counts.get(job.scheduledDate)||0)+1);});
+    batch.filter(item=>item.publishJobId&&!item.offerId).forEach(item=>{if(item.scheduledDate)counts.set(item.scheduledDate,(counts.get(item.scheduledDate)||0)+1);});
+    const jobs=[];
+    for(let index=0;index<eligible.length;index++){
+      const item=eligible[index];status.textContent="Uploading photos for "+(index+1)+" of "+eligible.length+": "+(item.title||item.name)+"…";
+      let photos=await loadCardPhotos(item.id);const photoUrls={...(item.photoUrls||{})};
+      if(!photoUrls.front&&photos.front)photoUrls.front=await uploadBulkPhotoToEbay(photos.front,item.id,"front");
+      if(!photoUrls.back&&photos.back)photoUrls.back=await uploadBulkPhotoToEbay(photos.back,item.id,"back");
+      if(!photoUrls.front&&!photoUrls.back)throw new Error((item.title||item.name)+": no card photos could be loaded.");
+      item.photoUrls=photoUrls;
+      const format=String(item.format||"AUCTION").toUpperCase().includes("FIXED")||String(item.format||"").toUpperCase()==="BIN"?"FIXED_PRICE":"AUCTION";
+      let scheduledAt;let scheduledDate;let scheduleType=item.bulkDestination;
+      if(scheduleType==="now"&&format==="FIXED_PRICE"){scheduledAt=new Date().toISOString();scheduledDate=centralDateKey();}
+      else if(scheduleType==="now"&&format==="AUCTION"){
+        scheduledDate=findAvailableQueueDate(nextAuctionDateKey(),counts,format,"queue");scheduledAt=centralDateTimeIso(scheduledDate,19,30);
+      }else if(scheduleType==="sunday"&&format==="AUCTION"){
+        const today=centralDateKey();const dow=new Date(today+"T12:00:00").getDay();let sunday=dateKeyShift(today,(7-dow)%7);
+        if(sunday===today&&centralMinutesNow()>=19*60+30)sunday=dateKeyShift(sunday,7);
+        scheduledDate=findAvailableQueueDate(sunday,counts,format,"sunday");scheduledAt=centralDateTimeIso(scheduledDate,19,30);
+      }else{
+        let start=centralDateKey();if(format==="AUCTION"&&centralMinutesNow()>=19*60+30)start=dateKeyShift(start,1);
+        if(format==="FIXED_PRICE"&&centralMinutesNow()>=9*60)start=dateKeyShift(start,1);
+        scheduledDate=findAvailableQueueDate(start,counts,format,"queue");scheduledAt=format==="AUCTION"?centralDateTimeIso(scheduledDate,19,30):centralDateTimeIso(scheduledDate,9,0);
+      }
+      counts.set(scheduledDate,(counts.get(scheduledDate)||0)+1);
+      jobs.push({card:{...item,format,duration:format==="AUCTION"?"DAYS_7":"",photoUrls},scheduleType,scheduledAt,scheduledDate});
+    }
+    status.textContent="Saving "+jobs.length+" approved cards to the automatic publishing queue…";
+    const response=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,jobs})});
+    const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"Could not save the automatic publishing schedule.");
+    jobs.forEach(job=>{const item=batch.find(card=>card.id===job.card.id);if(!item)return;item.publishJobId=item.id;item.bulkScheduleConfirmed=true;item.scheduledAt=job.scheduledAt;item.scheduledDate=job.scheduledDate;item.scheduleType=job.scheduleType;item.status="Scheduled";item.format=job.card.format;item.photoUrls=job.card.photoUrls;});
+    persistBatch();renderBatch();$("bulkScheduleReview").hidden=true;status.textContent=data.queued+" cards confirmed. DoerfDugout will publish them automatically at their assigned times, even when this browser is closed.";
+    $("statusLine").textContent=data.queued+" approved cards are now in the automatic eBay publishing queue. No further manual sending is required.";
+    activeBulkOrderId=null;
+  }catch(error){status.textContent="Schedule not confirmed: "+(error.message||"Unexpected error")+". No cards were added to the server queue unless the server confirmed the request."; }
+  finally{button.disabled=false;button.textContent="Confirm bulk schedule";}
+}
+$("reviewBulkScheduleButton")?.addEventListener("click",()=>{document.querySelector('.top-nav a[href="#offers"]')?.click();renderBulkScheduleReview();});
+$("closeBulkScheduleReview")?.addEventListener("click",()=>{$("bulkScheduleReview").hidden=true;});
+$("confirmBulkSchedule")?.addEventListener("click",confirmBulkSchedule);
+async function refreshScheduledPublishJobs(){
+  const accessCode=$("appAccessCode")?.value.trim();if(!accessCode)return;
+  try{
+    const response=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"list",accessCode})});
+    const data=await response.json();if(!response.ok||!data.ok)return;
+    (data.jobs||[]).forEach(job=>{const item=batch.find(card=>card.id===job.id);if(!item)return;item.status=job.status==="published"?"Published":job.status==="failed"?"Publishing failed":job.status==="retry"?"Retrying":job.status==="cancelled"?"Cancelled":"Scheduled";if(job.offerId)item.offerId=job.offerId;if(job.listingId)item.listingId=job.listingId;if(job.status==="published")item.ebayStatus="PUBLISHED";if(job.lastError)item.lastEbayError=job.lastError;});
+    persistBatch();renderBatch();
+  }catch{}
 }
 const EXPENSE_KEY="doerfdugout_expenses_v1";
 let expenses=[];
@@ -1436,7 +1563,7 @@ function renderBatch(){
   const allEbay=[...stagedMap.values()];
   const live=allEbay.filter(item=>String(item.ebayStatus||item.status||"").toUpperCase()==="PUBLISHED");
   const ebayDrafts=allEbay.filter(item=>String(item.ebayStatus||item.status||"").toUpperCase()!=="PUBLISHED");
-  const drafts=batch.filter(item=>!item.offerId);
+  const drafts=batch.filter(item=>!item.offerId&&!item.publishJobId);
   const needsReview=drafts.filter(item=>item.status==="Needs review");
   $("batchCount").textContent=drafts.length+(drafts.length===1?" draft":" drafts");
   $("localDraftCount").textContent=String(drafts.length);
@@ -1446,6 +1573,12 @@ function renderBatch(){
   $("liveListingCount").textContent=String(live.length);
   $("liveListingLabel").textContent=live.length+(live.length===1?" card":" cards");
   $("reviewCardCount").textContent=String(needsReview.length);
+  const scheduledItems=batch.filter(item=>item.publishJobId&&!item.offerId);
+  $("autoScheduledCount").textContent=scheduledItems.length+(scheduledItems.length===1?" card":" cards");
+  $("autoScheduledList").replaceChildren();
+  if(!scheduledItems.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No automatically scheduled cards yet."; $("autoScheduledList").append(empty);}
+  scheduledItems.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||""))).forEach(item=>{const row=document.createElement("div");row.className="batch-row";const info=document.createElement("div");const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||item.name||"Untitled card";const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=(item.scheduleType==="sunday"?"Sunday auction":item.scheduleType==="now"?"Publish next window":"Regular queue")+" · "+new Date(item.scheduledAt).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});info.append(name,meta);const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Publishing failed"?"FAILED":item.status==="Retrying"?"RETRYING":"SCHEDULED";row.append(info,status);$("autoScheduledList").append(row);});
+  $("reviewBulkScheduleButton").hidden=!batch.some(item=>item.bulkOrderId&&!item.bulkScheduleConfirmed&&!item.publishJobId);
   $("batchEmpty").hidden=drafts.length>0;
   $("batchList").hidden=drafts.length===0;
   $("batchList").innerHTML="";

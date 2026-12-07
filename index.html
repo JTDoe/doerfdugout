@@ -94,13 +94,13 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
     </section>
     <section>
       <div class="panel chat">
-        <div class="panel-head"><h2>2. Listing notes</h2><span class="muted">Card-specific notes</span></div>
+        <div class="panel-head"><h2>2. AI listing assistant</h2><span class="muted">Card-specific help</span></div>
         <div class="chat-log" id="chatLog" aria-live="polite">
           <div class="bubble assistant"><small>DoerfDugout assistant</small>Upload a card to start a new listing. This conversation will be dedicated to that card.</div>
           
         </div>
-        <form class="chat-compose" id="chatForm"><textarea id="chatInput" placeholder="Suggest a change or ask a question…" aria-label="Message about this listing"></textarea><button class="send" type="submit">Add</button></form>
-        <div class="chat-foot">Notes are saved with this card. AI replies are not connected yet.</div>
+        <form class="chat-compose" id="chatForm"><textarea id="chatInput" placeholder="Suggest a change or ask a question…" aria-label="Message about this listing"></textarea><button class="send" type="submit">Ask</button></form>
+        <div class="chat-foot">Ask for title or description edits, listing suggestions, or help with this card. AI usage is protected by your workspace code and monthly limit.</div>
       </div>
       <div class="panel preview">
         <div class="panel-head"><h2>3. Listing preview</h2><span class="muted">Editable fields</span></div>
@@ -253,17 +253,57 @@ function syncPreview(){
   $("previewPrice").textContent = "$" + (Number($("startingPrice").value || 0).toFixed(2));
 }
 ["title","description","startingPrice"].forEach(id => $(id).addEventListener("input",syncPreview));
-$("chatForm").addEventListener("submit", event => {
+let listingChatHistory=[];
+$("chatForm").addEventListener("submit", async event => {
   event.preventDefault();
-  const value = $("chatInput").value.trim();
-  if(!value) return;
-  const bubble = document.createElement("div");
-  bubble.className = "bubble user";
-  const label = document.createElement("small"); label.textContent = "Your suggestion";
-  const text = document.createElement("div"); text.textContent = value;
-  bubble.append(label,text); $("chatLog").appendChild(bubble); $("chatInput").value = "";
-  $("chatLog").scrollTop = $("chatLog").scrollHeight;
-  $("statusLine").textContent = "Suggestion added to this session. Live AI conversation will be connected in the next phase.";
+  const message=$("chatInput").value.trim();
+  if(!message)return;
+  const accessCode=$("appAccessCode").value.trim();
+  if(!accessCode){
+    $("aiAccessCodeField").hidden=false;
+    $("appAccessCode").focus();
+    $("aiImportStatus").textContent="Enter your workspace access code to use the AI listing assistant.";
+    $("statusLine").textContent="Your message is ready. Enter the access code to send it to the AI assistant.";
+    return;
+  }
+  const bubble=document.createElement("div");bubble.className="bubble user";
+  const label=document.createElement("small");label.textContent="You";
+  const textNode=document.createElement("div");textNode.textContent=message;
+  bubble.append(label,textNode);$("chatLog").appendChild(bubble);$("chatInput").value="";
+  const send=$("chatForm").querySelector("button[type=submit]");send.disabled=true;send.textContent="Thinking…";
+  $("chatLog").scrollTop=$("chatLog").scrollHeight;
+  try{
+    const card={
+      name:$("cardName").value,year:$("year").value,set:$("set").value,number:$("number").value,
+      team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,
+      title:$("title").value,description:$("description").value
+    };
+    const response=await fetch("/.netlify/functions/listing-chat",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({accessCode,message,card,history:listingChatHistory})
+    });
+    const data=await response.json();
+    if(!response.ok||!data.ok)throw new Error(data.error||"AI listing assistant failed.");
+    listingChatHistory.push({role:"user",content:message},{role:"assistant",content:data.reply});
+    for(const [key,value] of Object.entries(data.updates||{})){
+      const field=({name:"cardName",year:"year",set:"set",number:"number",team:"team",parallel:"parallel",title:"title",description:"description"})[key];
+      if(field)$(field).value=value;
+    }
+    syncPreview();
+    const answer=document.createElement("div");answer.className="bubble assistant";
+    const answerLabel=document.createElement("small");answerLabel.textContent="DoerfDugout assistant";
+    const answerText=document.createElement("div");answerText.textContent=data.reply;
+    answer.append(answerLabel,answerText);$("chatLog").appendChild(answer);
+    if(Object.keys(data.updates||{}).length)$("statusLine").textContent="The assistant updated the requested listing fields. Review them, then click "+(editingCardId?"Update card in batch":"Add card to batch")+" to save.";
+    else $("statusLine").textContent="AI assistant replied. No listing fields were changed.";
+  }catch(error){
+    const answer=document.createElement("div");answer.className="bubble assistant";
+    const answerLabel=document.createElement("small");answerLabel.textContent="Assistant unavailable";
+    const answerText=document.createElement("div");answerText.textContent=error.message||"Please try again.";
+    answer.append(answerLabel,answerText);$("chatLog").appendChild(answer);
+  }finally{
+    send.disabled=false;send.textContent="Ask";$("chatLog").scrollTop=$("chatLog").scrollHeight;
+  }
 });
 let currentCompsQuery = "";
 let currentCardConfidence = "";

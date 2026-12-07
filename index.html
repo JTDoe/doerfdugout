@@ -625,7 +625,7 @@ const SALES_CACHE_KEY="doerfdugout_sales_cache_v1";
 let salesRecords=[];
 try { const cached=JSON.parse(localStorage.getItem(SALES_CACHE_KEY)||"[]"); if(Array.isArray(cached))salesRecords=cached; } catch {}
 function renderSales(){
-  const paid=salesRecords.filter(s=>s.status==="Paid").reduce((sum,s)=>sum+Number(s.lineItemTotal?.value||0),0);
+  const paid=salesRecords.filter(s=>s.status==="Paid"||s.status==="Shipped").reduce((sum,s)=>sum+Number(s.lineItemTotal?.value||0),0);
   $("salesSold").textContent=String(salesRecords.filter(s=>s.status==="Sold").length);
   $("salesPaid").textContent="$"+paid.toFixed(2);
   $("salesShipped").textContent=String(salesRecords.filter(s=>s.status==="Shipped").length);

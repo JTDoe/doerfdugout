@@ -984,8 +984,8 @@ function renderClaims() {
     const meta = document.createElement("div"); meta.className = "batch-meta"; meta.textContent = "Order " + claim.orderId + " · Inquiry " + claim.inquiryId + " · Ship date " + claimDate(claim.shippedDate);
     const timing = document.createElement("div"); timing.className = "batch-meta";
     timing.textContent = claim.needsShipmentReview ? "Shipment service/date needs review before calculating claim dates." :
-      (eligible ? "30-day window reached · review tracking before filing." : "30-day eligibility: " + claimDate(claim.claimEligibleAt)) +
-      " · 90-day deadline: " + claimDate(claim.claimDeadlineAt);
+      (eligible ? "Estimated 30-day window reached · review tracking before filing." : "Estimated 30-day eligibility: " + claimDate(claim.claimEligibleAt)) +
+      " · estimated 90-day deadline: " + claimDate(claim.claimDeadlineAt) + (claim.dateBasis ? " · " + claim.dateBasis : "");
     const service = document.createElement("div"); service.className = "batch-meta";
     service.textContent = (claim.shippingService || "Shipping service not confirmed") + (claim.trackingNumber ? " · Tracking " + claim.trackingNumber : "");
     info.append(name, meta, timing, service);

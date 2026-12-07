@@ -418,6 +418,18 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
 #offers .draft-row-attention{background:linear-gradient(90deg,rgba(208,128,37,.18),#191c20 30%)!important}
 @media(prefers-reduced-motion:no-preference){button,.top-nav a{transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}}
 
+
+.simple-advanced{margin:12px 0;padding:0 13px;border:1px solid #45484d;border-radius:11px;background:#191b1e}
+.simple-advanced>summary{padding:12px 0;color:#e9e3da;font-size:13px;font-weight:700;cursor:pointer;list-style:none}
+.simple-advanced>summary::-webkit-details-marker{display:none}
+.simple-advanced>summary:after{content:"＋";float:right;color:#f0a06a;font-size:15px}
+.simple-advanced[open]>summary:after{content:"−"}
+.simple-advanced[open]{padding-bottom:12px}
+#expensesTracker .fields{gap:13px}
+#expensesTracker .actions{margin-top:14px}
+#listingSchedule .simple-advanced{margin:12px 0 16px}
+#salesTracker .comp-summary{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+
 </style>
 </head>
 <body>
@@ -434,20 +446,22 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
     <div class="panel-head"><h2>Listing schedule</h2><span class="batch-count" id="scheduleQueueCount">0 planned</span></div>
     <div class="panel-body">
       <p class="muted" style="margin:0 0 15px">Plan your automatic eBay publishing calendar. Approved auctions start at 7:30 PM Central and run for 7 days; BIN listings can publish any time. The server publishes confirmed cards even when your browser is closed.</p>
-      <div class="fields" style="margin-top:0;align-items:end">
-        <div class="field"><label for="dailyListingLimit">Normal daily listing target</label><select id="dailyListingLimit"><option value="5">5 cards / day</option><option value="6">6 cards / day</option><option value="7">7 cards / day</option><option value="8" selected>8 cards / day</option><option value="9">9 cards / day</option><option value="10">10 cards / day</option></select></div>
-        <div class="field"><label for="scheduleMode">New card scheduling</label><select id="scheduleMode"><option value="standard" selected>Automatic daily queue</option><option value="priority">Priority release · today</option></select></div>
-      </div>
       <div class="comp-summary" id="scheduleSummary">
-        <div class="comp-stat"><b id="scheduleToday">0</b><span>Today</span></div>
+        <div class="comp-stat"><b id="scheduleToday">0</b><span>Publishing today</span></div>
         <div class="comp-stat"><b id="scheduleNext">—</b><span>Next available date</span></div>
-        <div class="comp-stat"><b id="schedulePremium">0</b><span>Sunday premium</span></div>
+        <div class="comp-stat"><b id="schedulePremium">0</b><span>Sunday priority</span></div>
         <div class="comp-stat"><b id="scheduleUnassigned">0</b><span>Needs scheduling</span></div>
       </div>
-      <div class="ai-import-actions" style="margin:0 0 14px">
-        <button class="secondary" id="fillSchedule" type="button">Schedule unassigned cards</button>
-        <button class="secondary" id="releaseToday" type="button">Release queued cards today</button>
-      </div>
+      <details class="simple-advanced"><summary>Change scheduling settings</summary>
+        <div class="fields" style="margin-top:10px;align-items:end">
+          <div class="field"><label for="dailyListingLimit">Daily listing target</label><select id="dailyListingLimit"><option value="5">5 cards / day</option><option value="6">6 cards / day</option><option value="7">7 cards / day</option><option value="8" selected>8 cards / day</option><option value="9">9 cards / day</option><option value="10">10 cards / day</option></select></div>
+          <div class="field"><label for="scheduleMode">New card scheduling</label><select id="scheduleMode"><option value="standard" selected>Automatic daily queue</option><option value="priority">Publish priority cards today</option></select></div>
+        </div>
+        <div class="ai-import-actions" style="margin:12px 0 0">
+          <button class="secondary" id="fillSchedule" type="button">Schedule unassigned cards</button>
+          <button class="secondary" id="releaseToday" type="button">Move queued cards to today</button>
+        </div>
+      </details>
       <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">Local drafts stay in this browser. Once you confirm a bulk schedule, its publishing jobs are saved on the server and publish automatically at the assigned times. Auctions start at 7:30 PM Central for 7 days; BIN can publish any time.</p>
       <div class="batch-list" id="scheduleList"><div class="batch-empty">Add cards to your batch and they'll appear here automatically.</div></div>
     </div>
@@ -499,9 +513,9 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
       </details>
     </div>
   </section>
-  <section class="panel batch-panel" id="salesTracker"><div class="panel-body">      <div class="panel-head sales-anchor" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
-      <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Authorize read-only eBay order access once. Matched sales will sync automatically every 15 minutes.</p>
-      <p class="muted" style="margin:0 0 10px">This sync covers completed-checkout orders. Unpaid auction wins need a separate order-commitment integration.</p><p style="margin:0 0 10px;font-size:11px"><a href="/.netlify/functions/ebay-oauth-start" style="color:#93c5fd">Reconnect eBay for sales tracking</a></p>
+  <section class="panel batch-panel" id="salesTracker"><div class="panel-body">      <div class="panel-head sales-anchor" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:15px;margin:0">Sales overview</h3><button class="primary" id="syncSales" type="button">Refresh sales</button></div>
+      <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Sales sync status will appear here.</p>
+      <details class="simple-advanced"><summary>eBay sales connection</summary><p class="muted" style="margin:10px 0">Sales sync reads completed-checkout orders. Unpaid auction wins are not included in this view.</p><a href="/.netlify/functions/ebay-oauth-start">Reconnect eBay for sales tracking</a></details>
       <div class="comp-summary" id="salesSummary">
         <div class="comp-stat"><b id="salesSold">0</b><span>Sold · awaiting payment</span></div>
         <div class="comp-stat"><b id="salesPaid">$0.00</b><span>Paid sales</span></div>
@@ -541,16 +555,16 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
   <section class="panel batch-panel" id="expensesTracker">
     <div class="panel-head"><h2>Expenses &amp; tax records</h2><span class="batch-count" id="expenseCount">0 expenses</span></div>
     <div class="panel-body">
-      <p class="muted" style="margin:0 0 12px">Upload receipts or import a credit-card CSV. No bank connections. Review categories and remove duplicates before exporting. The 90-day sales-minus-expenses figure is a rough cash view, not tax or net-profit accounting.</p>
+      <p class="muted" style="margin:0 0 12px">Add what you spent and how much. Your expense list and totals update below.</p>
       <div class="fields" style="margin-top:0">
+        <div class="field"><label for="expenseVendor">What did you buy?</label><input id="expenseVendor" placeholder="e.g. Topps box, USPS shipping"></div>
+        <div class="field"><label for="expenseAmount">How much? (USD)</label><input id="expenseAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
         <div class="field"><label for="expenseDate">Date</label><input id="expenseDate" type="date"></div>
-        <div class="field"><label for="expenseVendor">Vendor / description</label><input id="expenseVendor" placeholder="e.g. USPS, card shop"></div>
-        <div class="field"><label for="expenseAmount">Amount (USD)</label><input id="expenseAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
         <div class="field"><label for="expenseCategory">Category</label><select id="expenseCategory"><option>Card inventory</option><option>Shipping &amp; supplies</option><option>eBay fees</option><option>Equipment</option><option>Software &amp; services</option><option>Other</option></select></div>
-        <div class="field full"><label for="expenseNote">Notes (optional)</label><input id="expenseNote" placeholder="Card purchase, shipping supplies, receipt details…"></div>
-        <div class="field full"><label for="expenseReceipt">Receipt photo or PDF (optional)</label><input id="expenseReceipt" type="file" accept="image/*,application/pdf"></div>
       </div>
-      <div class="actions"><button class="primary" id="addExpense" type="button">Save expense</button><label class="secondary" for="expenseCsv" style="cursor:pointer">Import credit-card CSV</label><input id="expenseCsv" type="file" accept=".csv,text/csv" hidden><button class="secondary" id="exportExpenses" type="button">Export tax CSV</button></div>
+      <details class="simple-advanced"><summary>More options · notes and receipt</summary><div class="fields" style="margin-top:10px"><div class="field full"><label for="expenseNote">Notes (optional)</label><input id="expenseNote" placeholder="Extra details…"></div><div class="field full"><label for="expenseReceipt">Receipt photo or PDF (optional)</label><input id="expenseReceipt" type="file" accept="image/*,application/pdf"></div></div></details>
+      <div class="actions"><button class="primary" id="addExpense" type="button">Save expense</button></div>
+      <details class="simple-advanced"><summary>Import or export expenses</summary><div class="actions" style="margin-top:10px"><label class="secondary" for="expenseCsv" style="cursor:pointer">Import credit-card CSV</label><input id="expenseCsv" type="file" accept=".csv,text/csv" hidden><button class="secondary" id="exportExpenses" type="button">Export tax CSV</button></div></details>
       <p class="muted" id="expenseStatus" aria-live="polite">Expenses and receipt files stay in this browser. CSV imports are checked for duplicates; review refunds and payments before tax export.</p>
       <div class="comp-summary">
         <div class="comp-stat"><b id="expenseTotal">$0.00</b><span>Recorded expenses</span></div>

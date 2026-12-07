@@ -45,7 +45,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
     </div>
   </section>
   <section class="panel batch-panel" id="salesTracker"><div class="panel-body">      <div class="panel-head sales-anchor" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
-      <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Automatic order tracking needs one-time eBay reauthorization.</p><p style="margin:0 0 10px;font-size:11px"><a href="/.netlify/functions/ebay-oauth-start" style="color:#93c5fd">Reconnect eBay for sales tracking</a></p>
+      <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Authorize read-only eBay order access once. Matched sales will sync automatically every 15 minutes.</p><p style="margin:0 0 10px;font-size:11px"><a href="/.netlify/functions/ebay-oauth-start" style="color:#93c5fd">Reconnect eBay for sales tracking</a></p>
       <div class="comp-summary" id="salesSummary">
         <div class="comp-stat"><b id="salesSold">0</b><span>Sold · awaiting payment</span></div>
         <div class="comp-stat"><b id="salesPaid">$0.00</b><span>Paid sales</span></div>
@@ -67,7 +67,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
         <div class="photo-file-status"><span id="frontFileName">No front photo selected</span><span id="backFileName">No back photo selected</span></div>
         <div class="studio-tools"><div><strong style="font-size:12px">Photo Studio</strong><div class="studio-label">One consistent treatment for front and back</div></div><div class="studio-switch"><button type="button" id="photoNatural" aria-pressed="true">Natural</button><button type="button" id="photoEnhanced" aria-pressed="false">Enhanced</button></div><div class="studio-note" id="photoStudioNote">Natural is selected. Original photos are preserved unchanged.</div></div>
         <div class="upload-note">Photos are saved in this browser. Upload them securely to eBay before creating a listing—no Imgur or public image-hosting account.</div>
-         <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button">Test upload selected photos to eBay</button></div>
+         <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button">Upload photos to eBay</button></div>
          <div class="muted" id="photoUploadStatus" aria-live="polite">Select a front and/or back photo, then test the eBay upload.</div>
         <div class="ai-import">
           <div class="ai-import-head"><strong>AI card recognition</strong><span>Direct photo analysis</span></div>
@@ -117,7 +117,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
           </div>
           <div class="actions"><button class="primary" id="addToBatch" type="button">Add card to batch</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
-          <div class="notice">Safety check: Create eBay draft creates an unpublished eBay Inventory API offer. It may not appear in Seller Hub Drafts. DoerfDugout does not publish offers.</div>
+          <div class="notice">Safety check: Stage eBay offer creates an unpublished eBay Inventory API offer. It may not appear in Seller Hub Drafts. DoerfDugout does not publish offers.</div>
         </div>
       </div>
     </section>

@@ -1066,6 +1066,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
     researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true
    };
+   assignCardSchedule(item,schedulePrefs.mode||"standard");
    batch.push(item);created.push({item,front:frontFile,back:backFile,details:detailFiles});
    selectedPhotos={front:frontFile,back:backFile,details:detailFiles};
    try{await saveCardPhotos(id);}catch(error){item.status="Needs review";item.reviewReasons.push("Photo storage failed; reattach photos before listing");}
@@ -1087,6 +1088,8 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
     const compData=await compResponse.json();
     if(!compResponse.ok||!compData.ok)throw new Error(compData.error||"Sold search failed");
     item.marketSignal={level:item.researchTier,creditsCharged:compData.creditsCharged,summary:compData.summary||null,exactMatchCount:compData.exactMatchCount||0,resultCount:compData.resultCount||0,checkedAt:new Date().toISOString()};
+    if(Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){item.price=Number(compData.summary.median).toFixed(2);item.priceBasis="Suggested from 90-day exact sold median; review before staging";}
+    else{item.status="Needs review";item.reviewReasons.push("Fewer than 3 exact priced sold comps; confirm price manually");}
     searched++;
    }catch(error){item.marketSignal={level:item.researchTier,error:String(error.message||"Sold search unavailable")};item.status="Needs review";item.reviewReasons.push("Sold comps lookup failed");failed++;}
    persistBatch();

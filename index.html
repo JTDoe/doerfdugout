@@ -58,7 +58,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
   <section class="panel batch-panel" id="expensesTracker">
     <div class="panel-head"><h2>Expenses &amp; tax records</h2><span class="batch-count" id="expenseCount">0 expenses</span></div>
     <div class="panel-body">
-      <p class="muted" style="margin:0 0 12px">Upload receipts or import a credit-card CSV. No bank connections. Review categories and remove duplicates before exporting.</p>
+      <p class="muted" style="margin:0 0 12px">Upload receipts or import a credit-card CSV. No bank connections. Review categories and remove duplicates before exporting. The 90-day sales-minus-expenses figure is a rough cash view, not tax or net-profit accounting.</p>
       <div class="fields" style="margin-top:0">
         <div class="field"><label for="expenseDate">Date</label><input id="expenseDate" type="date"></div>
         <div class="field"><label for="expenseVendor">Vendor / description</label><input id="expenseVendor" placeholder="e.g. USPS, card shop"></div>
@@ -74,6 +74,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
         <div class="comp-stat"><b id="expenseInventory">$0.00</b><span>Card inventory</span></div>
         <div class="comp-stat"><b id="expenseSupplies">$0.00</b><span>Shipping &amp; supplies</span></div>
         <div class="comp-stat"><b id="expenseOther">$0.00</b><span>Other categories</span></div>
+        <div class="comp-stat"><b id="expenseContribution">$0.00</b><span>90-day sales − expenses</span></div>
       </div>
       <div class="batch-list" id="expenseList"><div class="batch-empty">No expenses recorded yet.</div></div>
     </div>
@@ -707,6 +708,11 @@ function renderExpenses(){
   $("expenseInventory").textContent="$"+categoryTotal("Card inventory").toFixed(2);
   $("expenseSupplies").textContent="$"+categoryTotal("Shipping & supplies").toFixed(2);
   $("expenseOther").textContent="$"+expenses.filter(x=>!["Card inventory","Shipping & supplies"].includes(x.category)).reduce((s,x)=>s+Number(x.amount||0),0).toFixed(2);
+  const cutoff=new Date(Date.now()-90*24*60*60*1000).toISOString().slice(0,10);
+  const recentExpenses=expenses.filter(x=>String(x.date||"")>=cutoff).reduce((s,x)=>s+Number(x.amount||0),0);
+  let recentSales=[];try{recentSales=JSON.parse(localStorage.getItem("doerfdugout_sales_cache_v1")||"[]");}catch{}
+  const paidSales=recentSales.filter(x=>(x.status==="Paid"||x.status==="Shipped")&&String(x.saleDate||"")>=cutoff).reduce((s,x)=>s+Number(x.lineItemTotal?.value||0),0);
+  $("expenseContribution").textContent="$"+(paidSales-recentExpenses).toFixed(2);
   $("expenseList").innerHTML="";
   if(!expenses.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No expenses recorded yet."; $("expenseList").append(empty);return;}
   [...expenses].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,100).forEach(item=>{

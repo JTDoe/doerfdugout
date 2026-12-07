@@ -10,7 +10,7 @@
 button,input,textarea,select{font:inherit}button{cursor:pointer}
 header{height:72px;border-bottom:1px solid #25334b;background:#0b1020dd;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1440px)/2));position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
 .brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.01em}.mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#2563eb,#1e40af);display:grid;place-items:center;font-size:19px}.brand small{display:block;color:#94a3b8;font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
-.header-right{display:flex;align-items:center;gap:12px}.connection{font-size:12px;color:#86efac;background:#123225;border:1px solid #22543d;padding:8px 11px;border-radius:30px}.avatar{width:34px;height:34px;border-radius:50%;background:#334155;display:grid;place-items:center;font-weight:700}
+.header-right{display:flex;align-items:center;gap:12px}.top-nav{display:flex;gap:14px;margin-right:8px}.top-nav a{color:#9fb0c8;text-decoration:none;font-size:11px;font-weight:700}.top-nav a:hover{color:#fff}.batch-panel,.workspace,.sales-anchor{scroll-margin-top:88px}.connection{font-size:12px;color:#86efac;background:#123225;border:1px solid #22543d;padding:8px 11px;border-radius:30px}.avatar{width:34px;height:34px;border-radius:50%;background:#334155;display:grid;place-items:center;font-weight:700}
 main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:24px}.eyebrow{color:#93c5fd;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}.intro h1{font-size:clamp(27px,4vw,38px);margin:7px 0 5px;letter-spacing:-.035em}.intro p{color:#9fb0c8;margin:0;font-size:14px}.pill{border:1px solid #334155;color:#cbd5e1;background:#111c30;padding:9px 12px;border-radius:10px;font-size:12px;white-space:nowrap}
 .workspace{display:grid;grid-template-columns:minmax(280px,.88fr) minmax(360px,1.12fr);gap:18px;align-items:start}.panel{border:1px solid #293951;background:linear-gradient(180deg,#121d30,#101827);border-radius:17px;overflow:hidden;box-shadow:0 12px 35px #0002}.panel-head{padding:17px 19px;border-bottom:1px solid #26354b;display:flex;align-items:center;justify-content:space-between}.panel-head h2{font-size:15px;margin:0}.muted{color:#8fa1ba;font-size:12px}.panel-body{padding:18px}
 .upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.drop{min-height:190px;border:1px dashed #49617f;background:#0c1627;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;position:relative;overflow:hidden;transition:.15s}.drop:hover{border-color:#60a5fa;background:#101f35}.photo-input{display:block;position:relative;z-index:2;width:100%;max-width:100%;margin:4px 0 12px;padding:8px;background:#101e31;border:1px solid #49617f;border-radius:8px;color:#dce7f5;font-size:12px;cursor:pointer;opacity:1}.upload-copy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;line-height:1.25;max-width:100%;pointer-events:none}.drop .plus{font-size:26px;line-height:1;color:#93c5fd;margin:0 0 2px}.drop strong{font-size:13px;line-height:1.3;font-weight:700}.drop span{font-size:11px;line-height:1.35;color:#8294ad;margin:0}.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#080e18;display:none}.drop.has-image img{display:block}.drop.has-image .upload-copy{display:none}.studio-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0;padding:11px 12px;border:1px solid #2b405e;border-radius:11px;background:#0d192b}.studio-label{font-size:11px;color:#9fb0c8}.studio-switch{display:flex;gap:6px}.studio-switch button{border:1px solid #3a4d68;background:#101e31;color:#cbd5e1;border-radius:8px;padding:7px 11px;font-size:11px}.studio-switch button[aria-pressed="true"]{background:#1d4ed8;border-color:#3b82f6;color:white}.studio-tools .studio-note{width:100%;font-size:10px;color:#8192a9;line-height:1.4}.photo-file-status{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;color:#91a2b9;font-size:10px;overflow-wrap:anywhere}.photo-file-status span{padding:7px 2px}.upload-note{font-size:11px;color:#8192a9;line-height:1.5;margin:12px 1px 0}
@@ -26,20 +26,20 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
 <body>
 <header>
   <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
-  <div class="header-right"><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Workspace</a><a href="#offers">Offers</a><a href="#salesTracker">Sales</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
 </header>
 <main>
   <div class="intro">
-    <div><div class="eyebrow">Listing studio · 01</div><h1>Build your next listing</h1><p>Upload the card, work through the details, and review everything before it becomes an eBay draft.</p></div>
+    <div><div class="eyebrow">Listing studio · 01</div><h1>Build your next listing</h1><p>Upload the card, prepare your listing, and review everything before staging an unpublished eBay offer.</p></div>
     <div class="pill">Private seller workspace · Unpublished offers only</div>
   </div>
-  <section class="panel batch-panel">
+  <section class="panel batch-panel" id="offers">
     <div class="panel-head"><h2>Batch &amp; staged offers</h2><span class="batch-count" id="batchCount">0 cards queued</span></div>
     <div class="panel-body">
       <p class="muted" style="margin:0 0 12px">Unpublished Inventory API offers are tracked here. They may not appear in Seller Hub Drafts. Keep this queue until each offer is managed.</p>
       <div class="panel-head" style="padding:0 0 8px;border:0"><h3 style="font-size:12px;margin:0">Staged eBay offers</h3><span class="batch-count" id="stagedOfferCount">0 offers</span></div>
       <div class="batch-list" id="stagedOfferList" style="margin-bottom:14px"><div class="batch-empty">No eBay offers have been staged yet.</div></div>
-      <div class="panel-head" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
+      <div class="panel-head sales-anchor" id="salesTracker" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
       <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Automatic order tracking needs one-time eBay reauthorization.</p><p style="margin:0 0 10px;font-size:11px"><a href="/.netlify/functions/ebay-oauth-start" style="color:#93c5fd">Reconnect eBay for sales tracking</a></p>
       <div class="comp-summary" id="salesSummary">
         <div class="comp-stat"><b id="salesSold">0</b><span>Sold · awaiting payment</span></div>
@@ -54,7 +54,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
       <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear session queue</button><span class="muted">Statuses save in this browser · eBay updates will be verified separately</span></div>
     </div>
   </section>
-  <div class="workspace">
+  <div class="workspace" id="workspace">
     <section class="panel">
       <div class="panel-head"><h2>1. Card photos & details</h2><span class="muted">Front + back</span></div>
       <div class="panel-body">
@@ -94,13 +94,13 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
     </section>
     <section>
       <div class="panel chat">
-        <div class="panel-head"><h2>2. Talk through the listing</h2><span class="muted">AI listing chat</span></div>
+        <div class="panel-head"><h2>2. Listing notes</h2><span class="muted">Card-specific notes</span></div>
         <div class="chat-log" id="chatLog" aria-live="polite">
           <div class="bubble assistant"><small>DoerfDugout assistant</small>Upload a card to start a new listing. This conversation will be dedicated to that card.</div>
           
         </div>
         <form class="chat-compose" id="chatForm"><textarea id="chatInput" placeholder="Suggest a change or ask a question…" aria-label="Message about this listing"></textarea><button class="send" type="submit">Add</button></form>
-        <div class="chat-foot">Conversation notes are captured in this prototype. Live AI replies and listing-aware edits are the next integration step.</div>
+        <div class="chat-foot">Notes are saved with this card. AI replies are not connected yet.</div>
       </div>
       <div class="panel preview">
         <div class="panel-head"><h2>3. Listing preview</h2><span class="muted">Editable fields</span></div>

@@ -264,7 +264,7 @@ a{color:#91c4ff}
         <button class="secondary" id="fillSchedule" type="button">Schedule unassigned cards</button>
         <button class="secondary" id="releaseToday" type="button">Release queued cards today</button>
       </div>
-      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">Your queue is saved in this browser. Scheduling here plans your listing dates; it does not publish or schedule anything on eBay yet.</p>
+      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">Local drafts stay in this browser. Once you confirm a bulk schedule, its publishing jobs are saved on the server and publish automatically at the assigned times. Auctions start at 7:30 PM Central for 7 days; BIN can publish any time.</p>
       <div class="batch-list" id="scheduleList"><div class="batch-empty">Add cards to your batch and they'll appear here automatically.</div></div>
     </div>
   </section>
@@ -366,7 +366,7 @@ a{color:#91c4ff}
         <div class="field"><label for="bulkPhotoFiles">Select multiple card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
         <div class="field" id="aiAccessCodeField" style="margin:12px 0"><label for="appAccessCode">Workspace access code</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter your access code" style="max-width:360px"><small class="muted">Required to process cards with AI and search sold listings. Your OpenAI key stays on the server.</small></div>
-        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Process batch — identify &amp; research</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">One combined AI pass groups photos, identifies each card, and decides which cards warrant sold research. Up to 40 photos per run. Common base cards may skip Trawl; promising cards get one basic or one detailed search. Low-confidence cards are flagged. Review the finished queue before staging anything on eBay.</p>
+        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Process batch — identify &amp; research</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">One combined AI pass groups photos, identifies each card, and decides which cards warrant sold research. Up to 40 photos per run. Common base cards may skip Trawl; promising cards get one basic or one detailed search. Low-confidence cards are flagged. Review the recommended publishing groups and confirm once; approved cards publish automatically at their assigned times.</p>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
     </details>
@@ -374,7 +374,7 @@ a{color:#91c4ff}
       <div class="workflow-step active"><span>01</span><b>Add photos</b></div><div class="workflow-line"></div>
       <div class="workflow-step"><span>02</span><b>Identify card</b></div><div class="workflow-line"></div>
       <div class="workflow-step"><span>03</span><b>Review listing</b></div><div class="workflow-line"></div>
-      <div class="workflow-step"><span>04</span><b>Stage offer</b></div>
+      <div class="workflow-step"><span>04</span><b>Publish listing</b></div>
     </div>
   <div class="workspace" id="workspace">
     <section class="panel">

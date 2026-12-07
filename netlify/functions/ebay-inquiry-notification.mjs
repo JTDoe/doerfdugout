@@ -58,16 +58,22 @@ async function verifyNotification(notificationBody, signatureHeader) {
     throw new Error("eBay public-key lookup failed (HTTP " + keyResponse.status + ").");
   }
 
-  // Match eBay's official Event Notification Node.js SDK:
-  // format its PEM key, serialize the parsed JSON payload, and verify with ssl3-sha1.
-  // eBay's public-key response may be returned as either a complete PEM
-  // or the base64-encoded SubjectPublicKeyInfo body. Normalize both safely.
+  // eBay's signature header identifies ECC with SHA256. The legacy Node SDK
+  // uses the retired OpenSSL alias "ssl3-sha1", which is unsupported by the
+  // current Netlify Node/OpenSSL runtime. Normalize the returned SPKI key and
+  // verify using the declared SHA256 digest instead.
   const returnedKey = String(keyData.key).trim();
-  const pem = returnedKey.includes("-----BEGIN PUBLIC KEY-----")
-    ? returnedKey.replace(/\\r?\\n/g, "\\n").replace(/-----BEGIN PUBLIC KEY-----\\s*/, "-----BEGIN PUBLIC KEY-----\\n").replace(/\\s*-----END PUBLIC KEY-----/, "\\n-----END PUBLIC KEY-----")
-    : "-----BEGIN PUBLIC KEY-----\\n" + returnedKey.replace(/\\s+/g, "") + "\\n-----END PUBLIC KEY-----";
-  const verifier = crypto.createVerify("ssl3-sha1");
-  verifier.update(JSON.stringify(notificationBody));
+  const keyBody = returnedKey
+    .replace(/-----BEGIN PUBLIC KEY-----/g, "")
+    .replace(/-----END PUBLIC KEY-----/g, "")
+    .replace(/\\s+/g, "");
+  if (!keyBody || !/^[A-Za-z0-9+/=]+$/.test(keyBody)) {
+    throw new Error("eBay public key response was not a valid PEM public key.");
+  }
+  const pem = "-----BEGIN PUBLIC KEY-----\\n" + keyBody + "\\n-----END PUBLIC KEY-----";
+  const verifier = crypto.createVerify("sha256");
+  verifier.update(JSON.stringify(notificationBody), "utf8");
+  verifier.end();
   return verifier.verify(pem, signature.signature, "base64");
 }
 function firstString(...values) {

@@ -718,7 +718,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
           <div class="card-review-panel" id="cardReviewPanel" hidden aria-live="polite">
             <strong id="cardReviewHeading">What needs attention?</strong>
             <ul id="cardReviewReasons"></ul>
-            <label class="review-confirm"><input id="confirmCardReview" type="checkbox"> I checked the card details, photos, condition and price. Any uncertain AI suggestions have been verified or corrected.</label>
+            <label class="review-confirm"><input id="confirmCardReview" type="checkbox"> I checked and corrected the flagged details. Save & Add to Queue will not run AI or sold-comps again.</label>
           </div>
           <div class="actions"><button class="primary" id="addToBatch" type="button">Add to queue</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
@@ -1495,7 +1495,7 @@ function openDraftForEditing(id){
   document.querySelector('.top-nav a[href="#workspace"]')?.click();
   setListingMode("single");
   loadBatchCard(id);
-  $("statusLine").textContent="Editing "+(item.title||item.name||"card")+". Make changes, then choose Save changes.";
+  $("statusLine").textContent="Editing "+(item.title||item.name||"card")+". Correct the details, then choose Save & Add to Queue. No AI or sold-comps calls will run.";
 }
 async function loadBatchCard(id){
   const item=batch.find(card=>card.id===id);
@@ -1539,7 +1539,7 @@ async function loadBatchCard(id){
   if(hasInternalAiDescription(item.description)){item.description=buildBuyerDescription(item);persistBatch();}
   currentCompsQuery=item.compsQuery||"";currentCardConfidence=item.confidence||"";currentConditionNotes=item.conditionNotes||"";setPhotoMode(item.photoMode||"natural");uploadedPhotoUrls={front:item.photoUrls?.front||null,back:item.photoUrls?.back||null};$("photoUploadStatus").textContent=(uploadedPhotoUrls.front||uploadedPhotoUrls.back)?"Saved eBay photo URLs are available for this card.":"No eBay photo uploads saved for this card yet.";const values={cardName:item.name,year:item.year,set:item.set,number:item.number,team:item.team,parallel:item.parallel,condition:item.condition,title:item.title,description:item.description,format:item.format,startingPrice:item.price,duration:item.format==="AUCTION"?(item.duration||"DAYS_7"):"",weight:item.weight};
   cardFieldIds.forEach(field=>{if(values[field]!==undefined && values[field]!==null) $(field).value=values[field];});
-  $("addToBatch").textContent="Save changes";
+  $("addToBatch").textContent="Save & Add to Queue";
   $("cancelEdit").hidden=false;
   $("confirmCardReview").checked=false;
   renderCardReview(item,item.reviewReasons||[]);
@@ -1556,19 +1556,15 @@ async function loadBatchCard(id){
     else if(photos.back)$("backFileName").textContent="Saved photo needs to be selected again";
   } catch(error) { $("statusLine").textContent="Card details loaded, but saved photos could not be read in this browser."; }
   syncPreview();
-  const savedCompsQuery=currentCompsQuery||[$("cardName").value,$("year").value,$("set").value,$("number").value,$("parallel").value].filter(Boolean).join(" ").trim();
-  if(savedCompsQuery.length>=4 && readCachedComps(currentCompsCacheKey(savedCompsQuery))){
-    $("findComps").dataset.forceRefresh="false";
-    $("findComps").click();
-  }
-  $("statusLine").textContent=item.status==="Needs review"?"This card needs attention. See the checklist above, correct the details, then save changes.":"Editing saved card. Make changes, then save changes.";
+  // Editing a saved card is a local-only workflow. Never refresh sold comps here.
+  $("statusLine").textContent=item.status==="Needs review"?"This card needs attention. Correct the details, then choose Save & Add to Queue. No AI or sold-comps calls will run.":"Editing saved card. Correct the details, then choose Save & Add to Queue. No AI or sold-comps calls will run.";
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function stopEditing(){
   editingCardId=null;
   $("cardReviewPanel").hidden=true;$("cardReviewReasons").replaceChildren();$("confirmCardReview").checked=false;
   uploadedPhotoUrls={front:null,back:null};
-  $("addToBatch").textContent="Add card to batch";
+  $("addToBatch").textContent="Add to Queue";
   $("cancelEdit").hidden=true;
 }
 $("cancelEdit").addEventListener("click",()=>{stopEditing();$("statusLine").textContent="Editing cancelled. Saved queue was not changed.";});

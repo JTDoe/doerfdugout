@@ -350,6 +350,7 @@ a{color:#91c4ff}
       <div class="panel-body" style="border-top:1px solid #26354b">
         <div class="field"><label for="bulkPhotoFiles">Select multiple card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
+        <div class="field" id="aiAccessCodeField" style="margin:12px 0"><label for="appAccessCode">Workspace access code</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter your access code" style="max-width:360px"><small class="muted">Required to process cards with AI and search sold listings. Your OpenAI key stays on the server.</small></div>
         <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Process batch — identify &amp; research</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button></div><p class="muted" style="font-size:11px;margin:8px 0">One combined AI pass groups photos, identifies each card, and decides which cards warrant sold research. Up to 40 photos per run. Common base cards may skip Trawl; promising cards get one basic or one detailed search. Low-confidence cards are flagged. Review the finished queue before staging anything on eBay.</p>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
@@ -386,7 +387,7 @@ a{color:#91c4ff}
           <div class="ai-import">
             <div class="ai-import-head"><strong>AI card recognition</strong><span>Direct photo analysis</span></div>
             <p>Enter your workspace access code only when using AI card identification, the AI listing assistant, or a fresh sold-comps search. Your OpenAI key stays on the server.</p>
-            <div class="field" id="aiAccessCodeField" hidden><label for="appAccessCode">Workspace access code (AI features and comps)</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter access code when prompted"></div>
+            
             <div class="ai-import-actions"><button class="primary" id="analyzeCard" type="button">Identify card + find comps</button></div>
             <div class="muted" id="aiImportStatus" aria-live="polite">One click identifies the card and automatically searches 90-day sold listings. Review every match before using the price guidance.</div>
           </div>

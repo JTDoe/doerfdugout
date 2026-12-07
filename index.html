@@ -1354,7 +1354,7 @@ async function confirmBulkSchedule(){
       activeBulkOrderId=null;return;
     }
     const counts=new Map();
-    (queueData.jobs||[]).filter(job=>!["published","cancelled"].includes(job.status)).forEach(job=>{if(job.scheduledDate)counts.set(job.scheduledDate,(counts.get(job.scheduledDate)||0)+1);});
+    (queueData.jobs||[]).filter(job=>job.status!=="cancelled").forEach(job=>{if(job.scheduledDate)counts.set(job.scheduledDate,(counts.get(job.scheduledDate)||0)+1);});
     batch.filter(item=>!item.publishJobId&&!item.offerId&&item.bulkOrderId!==orderId).forEach(item=>{if(item.scheduledDate)counts.set(item.scheduledDate,(counts.get(item.scheduledDate)||0)+1);});
     const jobs=[];
     for(let index=0;index<remaining.length;index++){

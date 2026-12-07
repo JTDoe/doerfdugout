@@ -646,11 +646,11 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
           </div>
         </details>
         <div class="upload-note">Photos are saved in this browser. Upload them securely to eBay before creating a listing—no Imgur or public image-hosting account.</div>
-         <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button">Upload photos to eBay</button></div>
-         <div class="muted" id="photoUploadStatus" aria-live="polite">Select a front and/or back photo, then test the eBay upload.</div>
+         <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button" hidden>Upload photos to eBay</button></div>
+         <div class="muted" id="photoUploadStatus" aria-live="polite">Photos upload automatically when you prepare the listing.</div>
         <div class="single-identify">
-          <button class="primary" id="analyzeCard" type="button">Identify card &amp; prepare listing</button>
-          <span class="muted" id="aiImportStatus" aria-live="polite">Add the front and back photos, then let DoerfDugout fill in the card details.</span>
+          <button class="primary" id="analyzeCard" type="button">Prepare listing</button>
+          <span class="muted" id="aiImportStatus" aria-live="polite">One click uploads your photos to eBay, identifies the card, and fills in the listing details.</span>
         </div>
         <details class="workflow-tools" id="researchTools">
           <summary><span><strong>Sold-price research</strong><small>Look up recent matching sales</small></span><span class="tools-state">Optional</span></summary>
@@ -819,47 +819,6 @@ async function uploadPhotoToEbay(file, side) {
   return data;
 }
 
-$("uploadEbayPhotos").addEventListener("click", async () => {
-  const button = $("uploadEbayPhotos");
-  button.disabled = true;
-  const uploaded = [];
-  const failures = [];
-  try {
-    // Prefer newly selected files; otherwise recover the saved photos for the card being edited.
-    let photosToUpload = {...selectedPhotos};
-    if (!photosToUpload.front && !photosToUpload.back && editingCardId) {
-      try { photosToUpload = await loadCardPhotos(editingCardId); }
-      catch (error) {
-        $("photoUploadStatus").textContent = "Could not read this card's saved photos from browser storage.";
-        return;
-      }
-    }
-    const files = ["front","back"].filter(side => photosToUpload[side]);
-    if (!files.length) {
-      $("photoUploadStatus").textContent = "No front or back photo is available. Select a photo or open a saved card from the batch first.";
-      return;
-    }
-    for (const side of files) {
-      $("photoUploadStatus").textContent = "Uploading saved " + side + " photo to eBay…";
-      try {
-        const result = await uploadPhotoToEbay(photosToUpload[side], side);
-        uploadedPhotoUrls[side] = result.imageUrl;
-        uploaded.push(side);
-      } catch (error) {
-        uploadedPhotoUrls[side] = null;
-        failures.push(side + ": " + error.message);
-      }
-    }
-    if (uploaded.length) {
-      $("photoUploadStatus").textContent = "Uploaded to eBay: " + uploaded.join(" and ") + ". " +
-        (failures.length ? "Other upload failed — " + failures.join("; ") : "URLs are ready to save with this card in the batch. Click Update card in batch to keep them.");
-    } else {
-      $("photoUploadStatus").textContent = "No photos uploaded. " + failures.join("; ");
-    }
-  } finally {
-    button.disabled = false;
-  }
-});
 function syncPreview(){
   $("previewTitle").textContent = $("title").value;
   $("previewDescription").textContent = $("description").value;
@@ -956,11 +915,29 @@ async function getCurrentCardPhotos(){
 $("analyzeCard").addEventListener("click",async()=>{
   const accessCode=$("appAccessCode").value.trim();
   if(!accessCode){$("aiAccessCodeField").hidden=false;$("appAccessCode").focus();$("aiImportStatus").textContent="Enter your workspace access code to use AI card identification.";return;}
-  const button=$("analyzeCard");button.disabled=true;button.textContent="Analyzing photos…";
-  $("aiImportStatus").textContent="Preparing smaller, secure photo copies for analysis, then checking the printed details.";
+  const button=$("analyzeCard");button.disabled=true;button.textContent="Uploading photos…";
+  $("aiImportStatus").textContent="Step 1 of 2 · Sending your card photos securely to eBay.";
   try{
     const photos=await getCurrentCardPhotos();
     if(!photos.front&&!photos.back)throw new Error("Choose at least one card photo first.");
+    const sides=["front","back"].filter(side=>photos[side]);
+    const failures=[];
+    for(const side of sides){
+      if(uploadedPhotoUrls[side])continue;
+      $("photoUploadStatus").textContent="Uploading "+side+" photo to eBay…";
+      try{
+        const uploaded=await uploadPhotoToEbay(photos[side],side);
+        uploadedPhotoUrls[side]=uploaded.imageUrl;
+      }catch(error){
+        uploadedPhotoUrls[side]=null;
+        failures.push(side+": "+(error.message||"upload failed"));
+      }
+    }
+    const uploadedCount=sides.filter(side=>uploadedPhotoUrls[side]).length;
+    if(!uploadedCount)throw new Error("Photos could not be uploaded to eBay. "+failures.join("; "));
+    $("photoUploadStatus").textContent="Photos ready on eBay: "+sides.filter(side=>uploadedPhotoUrls[side]).join(" and ")+(failures.length?". One photo failed: "+failures.join("; "):".");
+    button.textContent="Identifying card…";
+    $("aiImportStatus").textContent="Step 2 of 2 · Identifying the card and preparing your listing.";
     const frontImage=photos.front?await fileToDataUrl(photos.front):null;
     const backImage=photos.back?await fileToDataUrl(photos.back):null;
     const response=await fetch("/.netlify/functions/card-analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,frontImage,backImage})});
@@ -999,7 +976,7 @@ $("analyzeCard").addEventListener("click",async()=>{
       $("compsStatus").textContent="Card identification did not produce a reliable search query. Review the fields and run sold comps manually when ready.";
     }
   }catch(error){$("aiImportStatus").textContent=error.message||"Could not analyze card photos.";}
-  finally{button.disabled=false;button.textContent="Identify card + find comps";}
+  finally{button.disabled=false;button.textContent="Prepare listing";}
 });
 const COMPS_CACHE_PREFIX="doerfdugout_sold_comps_v1:";
 const COMPS_CACHE_TTL_MS=24*60*60*1000;

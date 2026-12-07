@@ -2,7 +2,14 @@ import { getStore } from "@netlify/blobs";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MARKETPLACE = "EBAY_US";
-const IMAGE_HOST = /(^|\.)ebayimg\.com$/i;
+const CATEGORY_ID = "261328";
+const MERCHANT_LOCATION_KEY = "doerfdugout-home-77316";
+const LISTING_POLICIES = {
+  fulfillmentPolicyId: "405963247023",
+  paymentPolicyId: "405963249023",
+  returnPolicyId: "405963248023"
+};
+const IMAGE_HOST = /(^|\\.)ebayimg\\.com$/i;
 
 function json(status, body) {
   return new Response(JSON.stringify(body), { status, headers });
@@ -15,6 +22,43 @@ function validImage(value) {
 }
 function clean(value, max = 5000) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+async function readJson(response) {
+  const raw = await response.text();
+  try { return raw ? JSON.parse(raw) : {}; }
+  catch { return { raw: raw.slice(0, 500) }; }
+}
+async function ebayFetch(url, auth, options = {}) {
+  const response = await fetch(url, { ...options, headers: { ...auth, ...(options.headers || {}) } });
+  const data = await readJson(response);
+  return { response, data };
+}
+async function getEbayAuth() {
+  const secrets = getStore("doerfdugout-secrets");
+  const saved = await secrets.get("ebay-oauth", { type: "json" });
+  if (!saved?.refresh_token) throw new Error("No saved eBay authorization.");
+  const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env;
+  if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET) throw new Error("eBay credentials are not configured.");
+  const basic = Buffer.from(EBAY_CLIENT_ID + ":" + EBAY_CLIENT_SECRET).toString("base64");
+  const response = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
+    method: "POST",
+    headers: { Authorization: "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: saved.refresh_token })
+  });
+  const token = await readJson(response);
+  if (!response.ok || !token.access_token) throw new Error(token.error || "eBay authorization refresh failed.");
+  return { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US" };
+}
+function makeAspects(card) {
+  const aspects = {
+    "Sport": ["Baseball"], "Player/Athlete": [card.name], "Season": [card.year],
+    "Set": [card.set], "Team": [card.team], "Type": ["Sports Trading Card"],
+    "Year Manufactured": [card.year]
+  };
+  if (card.number) aspects["Card Number"] = [card.number];
+  if (card.parallel) aspects["Parallel/Variety"] = [card.parallel];
+  if (/\\b(RC|rookie)\\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
+  return Object.fromEntries(Object.entries(aspects).filter(([, values]) => values.every(Boolean)));
 }
 function safeJob(job) {
   const card = job?.card || {};
@@ -29,7 +73,6 @@ function safeJob(job) {
   if (format === "AUCTION" && clean(card.duration || "DAYS_7", 20) !== "DAYS_7") throw new Error("DoerfDugout bulk auctions must use the approved 7-day duration.");
   if (!Number.isFinite(scheduledAt.getTime())) throw new Error("A card has an invalid scheduled publishing time.");
   const photoUrls = card.photoUrls || {};
-  const urls = [photoUrls.front, photoUrls.back].filter(Boolean);
   if (!validImage(photoUrls.front) || !validImage(photoUrls.back)) throw new Error("Both front and back photos must be uploaded to eBay before confirming the schedule.");
   return {
     id, card: {
@@ -37,13 +80,76 @@ function safeJob(job) {
       number: clean(card.number, 40), team: clean(card.team, 100), parallel: clean(card.parallel, 100),
       title: clean(card.title, 80), description: clean(card.description, 4000),
       condition: clean(card.condition, 40), format, price, duration: format === "AUCTION" ? "DAYS_7" : "",
-      photoUrls: { front: validImage(photoUrls.front) ? photoUrls.front : "", back: validImage(photoUrls.back) ? photoUrls.back : "" }
+      photoUrls: { front: photoUrls.front, back: photoUrls.back }
     },
     scheduleType: clean(job.scheduleType, 20) || "standard",
     scheduledAt: scheduledAt.toISOString(),
-    scheduledDate: /^\d{4}-\d{2}-\d{2}$/.test(String(job?.scheduledDate || "")) ? String(job.scheduledDate) : scheduledAt.toISOString().slice(0, 10),
+    scheduledDate: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(job?.scheduledDate || "")) ? String(job.scheduledDate) : scheduledAt.toISOString().slice(0, 10),
     status: "scheduled", attempts: 0, createdAt: new Date().toISOString()
   };
+}
+
+// Create and verify an eBay offer without publishing it. This function intentionally
+// contains no call to the eBay /publish endpoint.
+async function createHeldOffer(job, auth, offerStore) {
+  const card = job.card;
+  const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
+  const sku = "DD-" + (suffix || card.id);
+  const recorded = await offerStore.get(sku, { type: "json" });
+  const search = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth);
+  if (!search.response.ok) throw new Error(card.title + ": eBay could not check existing offers. No new offer was created.");
+  const matches = Array.isArray(search.data.offers) ? search.data.offers : [];
+  let offer = matches.find(item => recorded?.offerId && item.offerId === recorded.offerId) || (matches.length === 1 ? matches[0] : null);
+  if (matches.length > 1 && !offer) throw new Error(card.title + ": multiple eBay offers exist for this card. Manual review is required.");
+  if (recorded?.offerId && !offer) throw new Error(card.title + ": a previously recorded offer was not returned by eBay. No replacement was created.");
+  if (recorded?.offerId && offer && offer.offerId !== recorded.offerId) throw new Error(card.title + ": the eBay offer ID does not match the saved record.");
+  if (offer?.status === "PUBLISHED") throw new Error(card.title + ": this offer is already live on eBay. It cannot be added as a held draft.");
+  if (!offer) {
+    const conditionMap = {
+      "Near Mint or Better": "USED_EXCELLENT", "Excellent": "USED_EXCELLENT",
+      "Very Good": "USED_VERY_GOOD", "Good": "USED_GOOD", "Acceptable": "USED_ACCEPTABLE"
+    };
+    const description = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
+    const inventoryItem = {
+      availability: { shipToLocationAvailability: { quantity: 1 } },
+      condition: conditionMap[card.condition],
+      product: { title: card.title, description, imageUrls: [card.photoUrls.front, card.photoUrls.back], aspects: makeAspects(card) }
+    };
+    const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      body: JSON.stringify(inventoryItem)
+    });
+    if (!item.response.ok && item.response.status !== 204) throw new Error(item.data.errors?.[0]?.message || (card.title + ": eBay could not save the inventory item."));
+    const pricingSummary = card.format === "AUCTION"
+      ? { auctionStartPrice: { value: card.price.toFixed(2), currency: "USD" } }
+      : { price: { value: card.price.toFixed(2), currency: "USD" } };
+    const payload = {
+      sku, marketplaceId: MARKETPLACE, format: card.format, categoryId: CATEGORY_ID,
+      listingDescription: description, listingDuration: card.format === "AUCTION" ? "DAYS_7" : "GTC",
+      pricingSummary, merchantLocationKey: MERCHANT_LOCATION_KEY, listingPolicies: LISTING_POLICIES
+    };
+    const created = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer", auth, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      body: JSON.stringify(payload)
+    });
+    if (!created.response.ok || !created.data.offerId) throw new Error(created.data.errors?.[0]?.message || (card.title + ": eBay could not create the held offer."));
+    offer = { offerId: created.data.offerId, status: "UNPUBLISHED" };
+  }
+  const verified = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offer.offerId), auth, {
+    headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+  });
+  if (!verified.response.ok) throw new Error(card.title + ": eBay created/found the offer but verification failed. Do not recreate it.");
+  if (verified.data.status === "PUBLISHED") throw new Error(card.title + ": eBay reports this offer is already published.");
+  if (verified.data.status !== "UNPUBLISHED") throw new Error(card.title + ": eBay returned unexpected offer status " + String(verified.data.status || "unknown") + ".");
+  const record = {
+    offerId: offer.offerId, createdAt: recorded?.createdAt || new Date().toISOString(),
+    cardId: card.id, title: card.title, format: card.format, price: card.price,
+    status: "UNPUBLISHED", sku
+  };
+  await offerStore.setJSON(sku, record);
+  return { offerId: offer.offerId, sku, status: "UNPUBLISHED" };
 }
 
 export default async (request) => {
@@ -58,7 +164,7 @@ export default async (request) => {
       const jobs = [];
       for (const entry of blobs) {
         const record = await store.get(entry.key, { type: "json" });
-        if (record) jobs.push({ id: record.id, title: record.card?.title || record.card?.name || "Untitled card", format: record.card?.format || "", status: record.status, scheduledAt: record.scheduledAt, scheduledDate: record.scheduledDate, listingId: record.listingId || null, offerId: record.offerId || null, publishedAt: record.publishedAt || null, attempts: Number(record.attempts || 0), lastAttemptAt: record.lastAttemptAt || null, lastError: record.lastError || "" });
+        if (record) jobs.push({ id: record.id, title: record.card?.title || record.card?.name || "Untitled card", format: record.card?.format || "", status: record.status, scheduledAt: record.scheduledAt, scheduledDate: record.scheduledDate, listingId: record.listingId || null, offerId: record.offerId || null, sku: record.sku || null, offerStatus: record.offerStatus || null, publishedAt: record.publishedAt || null, attempts: Number(record.attempts || 0), lastAttemptAt: record.lastAttemptAt || null, lastError: record.lastError || "" });
       }
       jobs.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||"")));
       return json(200, { ok: true, jobs });
@@ -100,9 +206,24 @@ export default async (request) => {
       if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + ". Adjust the schedule and confirm again." });
       counts.set(job.scheduledDate, count + 1);
     }
+
+    // Draft creation happens only after schedule validation. If one card fails,
+    // any earlier eBay drafts remain unpublished and are safely reused on retry.
+    const auth = await getEbayAuth();
+    const offerStore = getStore("doerfdugout-ebay-offers");
+    for (const job of jobs) {
+      const held = await createHeldOffer(job, auth, offerStore);
+      job.offerId = held.offerId;
+      job.sku = held.sku;
+      job.offerStatus = held.status;
+    }
     for (const job of jobs) await store.setJSON("job-" + job.id, job, { onlyIfNew: true });
-    return json(201, { ok: true, queued: jobs.length, jobs: jobs.map(job => ({ id: job.id, status: job.status, scheduledAt: job.scheduledAt })) });
+    return json(201, {
+      ok: true, queued: jobs.length,
+      jobs: jobs.map(job => ({ id: job.id, status: job.status, scheduledAt: job.scheduledAt, offerId: job.offerId, sku: job.sku, offerStatus: job.offerStatus })),
+      message: "eBay offers were created and verified as UNPUBLISHED. They will remain held until their scheduled publishing time."
+    });
   } catch (error) {
-    return json(400, { ok: false, error: error.message || "Could not save the publishing schedule." });
+    return json(400, { ok: false, error: error.message || "Could not create held offers and save the publishing schedule." });
   }
 };

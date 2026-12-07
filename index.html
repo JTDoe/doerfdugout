@@ -1025,6 +1025,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
  if(bulkIntake.length>20){status.textContent="AI grouping handles up to 20 photos per run. Please split this intake into smaller batches, or use the manual boundary controls.";return;}
  const accessCode=$("appAccessCode")?.value.trim()||"";
  if(!accessCode){$("aiAccessCodeField").hidden=false;$("appAccessCode").focus();status.textContent="Enter your workspace access code to group photos with AI. Your photos will be sent as compressed images for visual comparison.";return;}
+ const originalIntake=bulkIntake.map(item=>({...item}));
  button.disabled=true;button.textContent="Preparing photos…";
  status.textContent="Preparing "+bulkIntake.length+" compressed photos. Nothing will change in your intake until the AI result has been checked.";
  try{
@@ -1043,10 +1044,10 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   bulkIntake=reordered;await persistBulkSequence();
   const uncertain=(grouping.uncertain||[]).length;
   status.textContent="AI suggested "+allGroups.length+" card group(s). "+uncertain+" photo(s) need manual review. Photos have been arranged into proposed groups; check every front/back assignment and boundary before loading.";
- }catch(error){status.textContent="AI grouping was not applied: "+(error?.message||"unexpected error")+". Your existing groups were kept.";}
+ }catch(error){bulkIntake=originalIntake;renderBulkIntake();status.textContent="AI grouping was not applied: "+(error?.message||"unexpected error")+". Your existing groups were kept.";}
  finally{button.disabled=false;button.textContent="Group photos with AI";}
 });
-$("bulkPairByName")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;bulkIntake.forEach((item,index)=>item.startsGroup=index===0);await persistBulkSequence();$("bulkIntakeStatus").textContent="Grouping reset to one continuous photo sequence. Add a 'Start new card here' boundary at the first photo of each following card.";});
+$("bulkPairByName")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;bulkIntake.forEach((item,index)=>{item.startsGroup=index===0;delete item.aiRole;delete item.aiUncertain;delete item.aiConfidence;delete item.aiReason;});await persistBulkSequence();$("bulkIntakeStatus").textContent="Grouping reset to the original photo sequence. AI role labels were cleared; add a 'Start new card here' boundary at the first photo of each following card.";});
 $("bulkClearIntake")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;if(!confirm("Remove all photos from bulk intake? Cards already saved to your batch will not be affected."))return;bulkIntake=[];await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Bulk intake cleared. Saved batch cards and their photos were not changed.";});
 loadBulkIntake().then(async items=>{bulkIntake=items||[];let metadataUpdated=false;for(const item of bulkIntake){if(!Number.isFinite(item.capturedAt)&&item.file?.type==="image/jpeg"){item.capturedAt=await readJpegCaptureTime(item.file);if(Number.isFinite(item.capturedAt))metadataUpdated=true;}}if(bulkIntake.length&&!bulkIntake.some(item=>item.startsGroup)){bulkIntake.forEach((item,index)=>item.startsGroup=index===0);metadataUpdated=true;}if(metadataUpdated)await saveBulkIntake();renderBulkIntake();}).catch(()=>{$("bulkIntakeStatus").textContent="Bulk intake storage could not be opened in this browser.";});
 const BATCH_STORAGE_KEY = "doerfdugout_batch_v1";

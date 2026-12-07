@@ -80,7 +80,7 @@ async function saveRefundInquiry(inquiry, notification) {
   let saved = 0;
   for (const item of lineItems) {
     const orderId = firstString(item.orderId, item.order?.orderId);
-    const lineItemId = firstString(item.orderLineItemId, item.lineItemId, item.orderLineItem?.lineItemId);
+    const lineItemId = firstString(item.orderLineItemId, item.inquiryLineItemId, item.lineItemId, item.orderLineItem?.lineItemId);
     if (!orderId || !lineItemId) continue;
     const saleKey = orderId + "_" + lineItemId;
     const sale = await salesStore.get(saleKey, { type: "json" });

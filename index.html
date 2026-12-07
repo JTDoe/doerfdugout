@@ -244,12 +244,12 @@ a{color:#91c4ff}
 <main>
   <div class="intro">
     <div><div class="eyebrow">DoerfDugout · Listing home</div><h1>Build your next listing</h1><p>Your main workspace is now first. Use the links above for offers, sales, and expenses when you need them.</p></div>
-    <div class="pill">Private seller workspace · Unpublished offers only</div>
+    <div class="pill">Private seller workspace · Automatic publishing enabled</div>
   </div>
   <section class="panel batch-panel" id="listingSchedule">
     <div class="panel-head"><h2>Listing schedule</h2><span class="batch-count" id="scheduleQueueCount">0 planned</span></div>
     <div class="panel-body">
-      <p class="muted" style="margin:0 0 15px">Plan your daily listing cadence. Cards are assigned to the next available date automatically; Sunday premium cards and release-day overrides can bypass the normal queue.</p>
+      <p class="muted" style="margin:0 0 15px">Plan your automatic eBay publishing calendar. Approved auctions start at 7:30 PM Central and run for 7 days; BIN listings can publish any time. The server publishes confirmed cards even when your browser is closed.</p>
       <div class="fields" style="margin-top:0;align-items:end">
         <div class="field"><label for="dailyListingLimit">Normal daily listing target</label><select id="dailyListingLimit"><option value="5">5 cards / day</option><option value="6">6 cards / day</option><option value="7">7 cards / day</option><option value="8" selected>8 cards / day</option><option value="9">9 cards / day</option><option value="10">10 cards / day</option></select></div>
         <div class="field"><label for="scheduleMode">New card scheduling</label><select id="scheduleMode"><option value="standard" selected>Automatic daily queue</option><option value="priority">Priority release · today</option></select></div>
@@ -1880,7 +1880,7 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
   const main=document.querySelector("main");
   const links=[...document.querySelectorAll(".top-nav a")];
   const views=[
-    {id:"workspace",view:"listing",label:"List a card",title:"Build your next listing",desc:"Create accurate listings, enhance photos, and stage unpublished eBay offers."},
+    {id:"workspace",view:"listing",label:"List a card",title:"Build your next listing",desc:"Create accurate listings, review bulk schedules, and automatically publish approved cards to eBay."},
     {id:"offers",view:"offers",label:"Offers",title:"Drafts & listings",desc:"Manage local drafts, unpublished eBay drafts, and confirmed live listings."},
     {id:"salesTracker",view:"sales",label:"Sales",title:"Sales & claims",desc:"Track completed orders, review buyer inquiries, and manage shipping claims."},
     {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Expenses & records",desc:"Keep card purchases, shipping costs, receipts, and exports organized."},
@@ -1900,6 +1900,7 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
     if(updateHash)history.replaceState(null,"","#"+page.id);
     if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
     if(page.view==="schedule") renderSchedule();
+    if(page.view==="offers") refreshScheduledPublishJobs();
     window.scrollTo({top:0,behavior:"smooth"});
   }
   links.forEach((link,index)=>link.addEventListener("click",event=>{
@@ -1907,6 +1908,7 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
   }));
   const initial=views.find(item=>item.id===location.hash.slice(1));
   activate(initial?.view||"listing",false);
+  renderBatch();
 })();
 </script>
 </body></html>

@@ -172,7 +172,7 @@ header{background:rgba(8,13,23,.94);box-shadow:0 8px 28px rgba(0,0,0,.18)}
 button:focus-visible,a:focus-visible,label.secondary:focus-within{
   outline:2px solid #f4b85f;outline-offset:3px;
 }
-button:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+button:disabled{opacity:.38;cursor:not-allowed;transform:none;box-shadow:none;filter:grayscale(.75);border-color:#3b4657!important;color:#8b98aa!important;background:#182334!important}
 .field input:focus,.field textarea:focus,.field select:focus,.chat-compose textarea:focus{
   border-color:#e9ad59;box-shadow:0 0 0 3px rgba(244,169,67,.14);
 }
@@ -1416,7 +1416,7 @@ async function ebayPublishControl(action){
   $("publishSafetyState").textContent=data.enabled?"Publishing enabled":"Publishing disabled";
   $("enableEbayPublishing").disabled=action!=="preflight"||!data.passed;
   if(action==="preflight"){
-    $("ebayPreflightResults").textContent=(data.checks||[]).map(item=>(item.ok?"✓ ":"✕ ")+item.name+": "+item.detail).join("\\n")+"\\n"+data.message;
+    $("ebayPreflightResults").textContent=(data.checks||[]).map(item=>(item.ok?"✓ ":"✕ ")+item.name+": "+item.detail).join("\n")+"\n"+data.message;
     $("enableEbayPublishing").disabled=!data.passed;
   }else $("ebayPreflightResults").textContent=data.message||("Publishing "+(data.enabled?"enabled":"disabled")+".");
   return data;

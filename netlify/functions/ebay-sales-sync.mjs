@@ -21,7 +21,7 @@ function money(amount) {
 export default async (request) => {
   if (request.method === "GET") {
     try {
-      const salesStore = getStore("doerfdugut-sales");
+      const salesStore = getStore("doerfdugout-sales");
       const list = await salesStore.list();
       const sales = [];
       for (const entry of (list.blobs || []).filter(x => !String(x.key).startsWith("_"))) {

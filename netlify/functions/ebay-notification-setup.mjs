@@ -20,8 +20,10 @@ async function call(path, token, method = "GET", body) {
   });
   const data = await parse(response);
   if (!response.ok) {
-    const detail = data.errors?.map(e => e.message || e.longMessage || e.errorId).join("; ") || data.message || ("HTTP " + response.status);
-    throw new Error("eBay Notification API " + method + " " + path + " failed: " + detail);
+    const detail = data.errors?.map(e => [e.errorId, e.domain, e.category, e.message, e.longMessage].filter(Boolean).join(" | ")).join("; ")
+      || data.error_description || data.error || data.message || JSON.stringify(data).slice(0, 700)
+      || ("HTTP " + response.status);
+    throw new Error("eBay Notification API " + method + " " + path + " failed (HTTP " + response.status + "): " + detail);
   }
   return data;
 }
@@ -41,7 +43,11 @@ async function userToken(saved) {
   const response = await fetch(AUTH, {
     method: "POST",
     headers: { Authorization: "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: saved.refresh_token })
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: saved.refresh_token,
+      scope: saved.scopes || "https://api.ebay.com/oauth/api_scope https://api.ebay.com/oauth/api_scope/sell.inquiry https://api.ebay.com/oauth/api_scope/sell.inquiry.read https://api.ebay.com/oauth/api_scope/commerce.notification.subscription"
+    })
   });
   const data = await parse(response);
   if (!response.ok || !data.access_token) throw new Error("Could not refresh eBay seller authorization. Reconnect eBay and try again.");
@@ -100,16 +106,20 @@ export default async request => {
     const subscriptions = await call("/subscription", sellerToken);
     let subscription = (subscriptions.subscriptions || []).find(item => item.topicId === TOPIC && item.destinationId === destinationId && item.status === "ENABLED");
     if (!subscription) {
-      subscription = await call("/subscription", sellerToken, "POST", {
+      const subscriptionPayload = {
         destinationId,
         topicId: TOPIC,
         status: "ENABLED",
         payload: {
-          deliveryProtocol: payload.deliveryProtocol || "HTTPS",
-          format: payload.format || "JSON",
-          schemaVersion: payload.schemaVersion || topicData.schemaVersion || "1.0"
+          deliveryProtocol: payload.deliveryProtocol,
+          format: payload.format,
+          schemaVersion: payload.schemaVersion
         }
-      });
+      };
+      if (!subscriptionPayload.payload.deliveryProtocol || !subscriptionPayload.payload.format || !subscriptionPayload.payload.schemaVersion) {
+        throw new Error("eBay's ORDER_INQUIRY_ACTIVITY topic response did not provide a complete supported payload definition.");
+      }
+      subscription = await call("/subscription", sellerToken, "POST", subscriptionPayload);
     }
     await notificationStore.setJSON("setup", {
       endpoint, alertEmail: EMAIL, destinationId,

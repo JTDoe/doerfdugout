@@ -109,16 +109,28 @@ export default async (request) => {
     }
     const all = await salesStore.list();
     const records = [];
-    for (const key of (all.blobs || []).filter(x => !String(x.key).startsWith("_"))) {
-      const record = await salesStore.get(key.key, { type: "json" });
+    const listKeys = (all.blobs || []).filter(x => !String(x.key).startsWith("_"));
+    for (const entry of listKeys) {
+      const record = await salesStore.get(entry.key, { type: "json" });
       if (record) records.push(record);
     }
-    records.sort((a,b)=>String(b.saleDate||"").localeCompare(String(a.saleDate||"")));
-    await salesStore.setJSON("_sync_status", { syncedAt, matchedLineItems: matchedCount });
+    // Include records written in this invocation even if the blob listing has not
+    // surfaced them yet. Merge by stable order/line-item ID to avoid duplicates.
+    const merged = new Map(records.map(record => [record.id, record]));
+    for (const sale of savedSales) merged.set(sale.id, sale);
+    const finalSales = [...merged.values()].sort((a,b)=>String(b.saleDate||"").localeCompare(String(a.saleDate||"")));
+    const unmatchedSaved = finalSales.filter(sale => sale.matched === false).length;
+    await salesStore.setJSON("_sync_status", {
+      syncedAt, matchedLineItems: matchedCount, unmatchedPaidLineItems: unmatchedPaidCount,
+      writtenLineItems: savedSales.length, listedBlobCount: listKeys.length,
+      readableBlobCount: records.length, returnedUnmatchedCount: unmatchedSaved
+    });
     return json(200, {
       ok: true, syncedAt, scannedOrders: orders.length,
       matchedLineItems: matchedCount, unmatchedPaidLineItems: unmatchedPaidCount,
-      sales: records.slice(0, 500)
+      writtenLineItems: savedSales.length, listedBlobCount: listKeys.length,
+      readableBlobCount: records.length, returnedUnmatchedCount: unmatchedSaved,
+      sales: finalSales.slice(0, 500)
     });
   } catch (error) {
     const message = String(error?.message || "Unknown error").replace(/[\r\n]/g," ").slice(0,180);

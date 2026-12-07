@@ -1097,8 +1097,8 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   persistBatch();renderBatch();
   bulkIntake=[];await saveBulkIntake();renderBulkIntake();
   const reviewCount=created.filter(entry=>entry.item.status==="Needs review").length;
-  const basicCount=created.filter(entry=>entry.item.researchTier==="basic").length;
-  const detailedCount=created.filter(entry=>entry.item.researchTier==="detailed").length;
+  const basicCount=created.filter(entry=>entry.item.marketSignal?.level==="basic").length;
+  const detailedCount=created.filter(entry=>entry.item.marketSignal?.level==="detailed").length;
   const skipCount=created.filter(entry=>entry.item.researchTier==="skip").length;
   status.textContent="Done: "+created.length+" card(s) added to your batch from one AI request. Trawl: "+searched+" search(es) ("+basicCount+" basic, "+detailedCount+" detailed); "+skipCount+" common-base candidate(s) skipped; "+reviewCount+" card(s) flagged for review. "+failed+" research/storage issue(s). Nothing was published to eBay.";
   $("statusLine").textContent="Bulk batch created. Review flagged cards and confirm every identification before staging unpublished eBay offers.";

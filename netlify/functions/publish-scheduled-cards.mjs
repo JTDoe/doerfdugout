@@ -17,10 +17,8 @@ async function readJson(response) {
 function makeAspects(card) {
   const aspects = {
     "Sport": ["Baseball"], "Player/Athlete": [card.name], "Season": [card.year],
-    "Manufacturer": ["Topps"], "Set": [card.set], "Team": [card.team],
-    "League": ["Major League Baseball (MLB)"], "Type": ["Sports Trading Card"],
-    "Year Manufactured": [card.year], "Card Size": ["Standard"], "Language": ["English"],
-    "Autographed": ["No"], "Original/Licensed Reprint": ["Original"]
+    "Set": [card.set], "Team": [card.team],
+    "Type": ["Sports Trading Card"], "Year Manufactured": [card.year]
   };
   if (card.number) aspects["Card Number"] = [card.number];
   if (card.parallel) aspects["Parallel/Variety"] = [card.parallel];
@@ -50,6 +48,8 @@ async function ebayFetch(url, auth, options = {}) {
 }
 async function publishOne(job, auth, offerStore, queueStore, key) {
   const card = job.card;
+  if (!card || !["Near Mint or Better","Excellent","Very Good","Good","Acceptable"].includes(card.condition)) throw new Error("Card condition is missing or unconfirmed.");
+  if (!card.photoUrls?.front || !card.photoUrls?.back) throw new Error("Both front and back eBay photos are required.");
   const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
   const sku = "DD-" + (suffix || card.id);
   const recorded = await offerStore.get(sku, { type: "json" });
@@ -69,7 +69,7 @@ async function publishOne(job, auth, offerStore, queueStore, key) {
     const description = card.description + "\n\nPlease review all photos for the exact card and its condition.";
     const inventoryItem = {
       availability: { shipToLocationAvailability: { quantity: 1 } },
-      condition: conditionMap[card.condition] || "USED_EXCELLENT",
+      condition: conditionMap[card.condition],
       product: { title: card.title, description, imageUrls, aspects: makeAspects(card) }
     };
     const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {
@@ -85,7 +85,7 @@ async function publishOne(job, auth, offerStore, queueStore, key) {
     const payload = {
       sku, marketplaceId: MARKETPLACE, format: card.format, categoryId: CATEGORY_ID,
       listingDescription: description,
-      ...(card.format === "AUCTION" ? { listingDuration: "DAYS_7" } : {}),
+      listingDuration: card.format === "AUCTION" ? "DAYS_7" : "GTC",
       pricingSummary, merchantLocationKey: MERCHANT_LOCATION_KEY, listingPolicies: LISTING_POLICIES
     };
     const created = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer", auth, {
@@ -120,6 +120,9 @@ async function publishOne(job, auth, offerStore, queueStore, key) {
 }
 
 export default async () => {
+  const controlStore = getStore("doerfdugout-publish-control");
+  const control = await controlStore.get("settings", { type: "json" });
+  if (control?.enabled !== true) return;
   const queueStore = getStore("doerfdugout-publish-queue");
   const offerStore = getStore("doerfdugout-ebay-offers");
   const { blobs = [] } = await queueStore.list({ prefix: "job-" });
@@ -136,7 +139,7 @@ export default async () => {
       await queueStore.setJSON(entry.key, { ...job, status: "publishing", lockedAt: new Date().toISOString() }, { onlyIfMatch: loaded.etag });
       due.push({ key: entry.key, job: { ...job, status: "publishing", lockedAt: new Date().toISOString() } });
     } catch {}
-    if (due.length >= 10) break;
+    if (due.length >= 3) break;
   }
   if (!due.length) return;
   let auth;
@@ -145,7 +148,7 @@ export default async () => {
     for (const item of due) await queueStore.setJSON(item.key, { ...item.job, status: "retry", attempts: Number(item.job.attempts || 0) + 1, lastError: error.message, nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000).toISOString() });
     return;
   }
-  await Promise.all(due.map(async ({ key, job }) => {
+  for (const { key, job } of due) {
     try {
       await publishOne(job, auth, offerStore, queueStore, key);
     } catch (error) {
@@ -159,7 +162,7 @@ export default async () => {
         lastAttemptAt: new Date().toISOString()
       });
     }
-  }));
+  }
 };
 
 export const config = { schedule: "* * * * *" };

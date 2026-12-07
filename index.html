@@ -45,7 +45,8 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
     </div>
   </section>
   <section class="panel batch-panel" id="salesTracker"><div class="panel-body">      <div class="panel-head sales-anchor" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
-      <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Authorize read-only eBay order access once. Matched sales will sync automatically every 15 minutes.</p><p style="margin:0 0 10px;font-size:11px"><a href="/.netlify/functions/ebay-oauth-start" style="color:#93c5fd">Reconnect eBay for sales tracking</a></p>
+      <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Authorize read-only eBay order access once. Matched sales will sync automatically every 15 minutes.</p>
+      <p class="muted" style="margin:0 0 10px">This sync covers completed-checkout orders. Unpaid auction wins need a separate order-commitment integration.</p><p style="margin:0 0 10px;font-size:11px"><a href="/.netlify/functions/ebay-oauth-start" style="color:#93c5fd">Reconnect eBay for sales tracking</a></p>
       <div class="comp-summary" id="salesSummary">
         <div class="comp-stat"><b id="salesSold">0</b><span>Sold · awaiting payment</span></div>
         <div class="comp-stat"><b id="salesPaid">$0.00</b><span>Paid sales</span></div>

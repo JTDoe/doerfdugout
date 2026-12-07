@@ -752,8 +752,14 @@ function updateTestModeUI(){
   const toggle=$("localTestMode"),description=$("testModeDescription");
   if(toggle)toggle.checked=localTestMode;
   if(description)description.textContent=localTestMode
-    ?"ON · AI, sold-comps, photo uploads and eBay publishing are blocked. Saved cards can be edited and queued safely."
-    :"OFF · AI, sold-comps, photo uploads and eBay actions are available and may use API credits.";
+    ?"ON · Preview and queue cards locally. AI, sold-comps and eBay uploads are paused."
+    :"OFF · AI identification, sold-comps and eBay photo/listing actions are enabled and may use API credits.";
+  const prepareButton=$("analyzeCard");
+  if(prepareButton)prepareButton.textContent=localTestMode?"Preview test listing":"Prepare listing";
+  const help=$("aiImportStatus");
+  if(help)help.textContent=localTestMode
+    ?"Test Mode: enter a title and description to preview the local listing. No AI or eBay calls will run."
+    :"One click uploads your photos to eBay, identifies the card, and fills in the listing details.";
 }
 const nativeFetch=window.fetch.bind(window);
 window.fetch=async(input,init={})=>{
@@ -781,8 +787,8 @@ document.addEventListener("change",event=>{
     localTestMode=!!event.target.checked;
     try{localStorage.setItem(TEST_MODE_KEY,String(localTestMode));}catch{}
     updateTestModeUI();
-    if(localTestMode&&$("statusLine"))$("statusLine").textContent="Testing mode is ON. AI, sold-comps, photo uploads and eBay actions are blocked.";
-    else if($("statusLine"))$("statusLine").textContent="Testing mode is OFF. Provider API and eBay actions are enabled.";
+    if(localTestMode&&$("statusLine"))$("statusLine").textContent="Testing mode is ON. Use Preview test listing for a local-only draft preview.";
+    else if($("statusLine"))$("statusLine").textContent="Testing mode is OFF. AI and eBay actions are enabled and may use API credits.";
   }
 });
 document.addEventListener("DOMContentLoaded",updateTestModeUI);
@@ -986,13 +992,29 @@ async function getCurrentCardPhotos(){
   return {front:null,back:null};
 }
 $("analyzeCard").addEventListener("click",async()=>{
-  const accessCode=$("appAccessCode").value.trim();
-  if(!accessCode){$("aiAccessCodeField").hidden=false;$("appAccessCode").focus();$("aiImportStatus").textContent="Enter your workspace access code to use AI card identification.";return;}
-  const button=$("analyzeCard");button.disabled=true;button.textContent="Uploading photos…";
-  $("aiImportStatus").textContent="Step 1 of 2 · Sending your card photos securely to eBay.";
+  const button=$("analyzeCard");button.disabled=true;
+  button.textContent=localTestMode?"Preparing test preview…":"Uploading photos…";
   try{
     const photos=await getCurrentCardPhotos();
     if(!photos.front&&!photos.back)throw new Error("Choose at least one card photo first.");
+    if(localTestMode){
+      const title=$("title").value.trim();
+      const description=$("description").value.trim();
+      if(!title||!description){
+        $("aiImportStatus").textContent="Test Mode does not use AI. Enter a title and description manually, then preview the listing. To use automatic identification, turn Test Mode OFF.";
+        $("statusLine").textContent="Test preview needs a title and description. No API calls were made.";
+        return;
+      }
+      syncPreview();
+      $("photoUploadStatus").textContent="TEST MODE · Photos are saved locally. No eBay upload was attempted.";
+      $("aiImportStatus").textContent="Test preview ready. Review the title, description, price and photos, then use Add to queue to save this draft locally.";
+      $("statusLine").textContent="TEST PREVIEW READY · No AI, sold-comps or eBay requests were made.";
+      updateListingProgress();
+      return;
+    }
+    const accessCode=$("appAccessCode").value.trim();
+    if(!accessCode){$("aiAccessCodeField").hidden=false;$("appAccessCode").focus();$("aiImportStatus").textContent="Enter your workspace access code to use AI card identification.";return;}
+    $("aiImportStatus").textContent="Step 1 of 2 · Sending your card photos securely to eBay.";
     const sides=["front","back"].filter(side=>photos[side]);
     const failures=[];
     for(const side of sides){
@@ -1053,7 +1075,7 @@ $("analyzeCard").addEventListener("click",async()=>{
       $("compsStatus").textContent="Card identification did not produce a reliable search query. Review the fields and run sold comps manually when ready.";
     }
   }catch(error){$("aiImportStatus").textContent=error.message||"Could not analyze card photos.";}
-  finally{button.disabled=false;button.textContent="Prepare listing";}
+  finally{button.disabled=false;button.textContent=localTestMode?"Preview test listing":"Prepare listing";}
 });
 const COMPS_CACHE_PREFIX="doerfdugout_sold_comps_v1:";
 const COMPS_CACHE_TTL_MS=24*60*60*1000;

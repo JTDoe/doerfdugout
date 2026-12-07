@@ -129,17 +129,30 @@ export default async (request) => {
     }
     const matchingOffers = Array.isArray(offersData.offers) ? offersData.offers : [];
     if (matchingOffers.length) {
-      const found = matchingOffers[0];
+      const found = matchingOffers.find(item => priorOffer?.offerId && item.offerId === priorOffer.offerId) || (matchingOffers.length === 1 ? matchingOffers[0] : null);
+      if (!found) return json(409, { ok: false, stage: "multiple_offers", sku, error: "Multiple offers exist for this SKU. Manual review is required; no new offer was created." });
+      if (priorOffer?.offerId && found.offerId !== priorOffer.offerId) return json(409, { ok: false, stage: "offer_mismatch", sku, error: "A different offer was found for this SKU. Manual review is required." });
       const createdAt = priorOffer?.createdAt || new Date().toISOString();
-      await offerStore.setJSON(sku, { offerId: found.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: found.status });
+      let finalStatus = found.status;
+      let listingId = found.listingId || priorOffer?.listingId || null;
+      if (finalStatus !== "PUBLISHED") {
+        const publishResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(found.offerId) + "/publish", {
+          method: "POST", headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+        });
+        const publishData = await readJson(publishResponse);
+        if (!publishResponse.ok) return json(502, { ok: false, stage: "publish_offer", status: publishResponse.status, sku, offerId: found.offerId, offerCreated: true, errors: publishData.errors || publishData, error: publishData.errors?.[0]?.message || "Offer exists on eBay, but publication was not confirmed. It was not recreated." });
+        finalStatus = "PUBLISHED";
+        listingId = publishData.listingId || listingId;
+      }
+      await offerStore.setJSON(sku, { offerId: found.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: finalStatus, listingId, publishedAt: finalStatus === "PUBLISHED" ? new Date().toISOString() : null });
       return json(200, {
-        ok: true, staged: found.status !== "PUBLISHED", published: found.status === "PUBLISHED",
-        verified: true, reused: true, sku, offerId: found.offerId, status: found.status,
+        ok: true, staged: false, published: finalStatus === "PUBLISHED",
+        verified: true, reused: true, sku, offerId: found.offerId, listingId, status: finalStatus,
         format: found.format, marketplaceId: found.marketplaceId,
         listingDuration: found.listingDuration || null,
         price: found.pricingSummary?.auctionStartPrice || found.pricingSummary?.price || null,
         imageCount: imageUrls.length, createdAt,
-        message: "Existing offer located by SKU and verified. No duplicate offer was created."
+        message: "Existing offer was located safely and publication was confirmed. No duplicate offer was created."
       });
     }
     if (priorOffer?.offerId) {
@@ -209,25 +222,31 @@ export default async (request) => {
     if (!verifyResponse.ok) {
       return json(502, { ok: false, stage: "verify_offer", status: verifyResponse.status, offerId: offerData.offerId, sku, error: verified.errors?.[0]?.message || "Offer was created but could not be verified." });
     }
-    await offerStore.setJSON(sku, { offerId: offerData.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: verified.status });
+    let finalStatus = verified.status;
+    let listingId = verified.listingId || null;
+    if (finalStatus !== "PUBLISHED") {
+      const publishResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(verified.offerId) + "/publish", {
+        method: "POST", headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+      });
+      const publishData = await readJson(publishResponse);
+      if (!publishResponse.ok) {
+        await offerStore.setJSON(sku, { offerId: verified.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: verified.status });
+        return json(502, { ok: false, stage: "publish_offer", status: publishResponse.status, sku, offerId: verified.offerId, offerCreated: true, errors: publishData.errors || publishData, error: publishData.errors?.[0]?.message || "Offer was created, but eBay did not confirm publication. Do not recreate it." });
+      }
+      finalStatus = "PUBLISHED";
+      listingId = publishData.listingId || listingId;
+    }
+    const publishedAt = finalStatus === "PUBLISHED" ? new Date().toISOString() : null;
+    await offerStore.setJSON(sku, { offerId: verified.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: finalStatus, listingId, publishedAt });
 
     return json(201, {
-      ok: true,
-      staged: verified.status !== "PUBLISHED",
-      published: verified.status === "PUBLISHED",
-      verified: true,
-      sku,
-      offerId: verified.offerId,
-      status: verified.status,
-      format: verified.format,
-      marketplaceId: verified.marketplaceId,
+      ok: true, staged: false, published: finalStatus === "PUBLISHED", verified: true,
+      sku, offerId: verified.offerId, listingId, status: finalStatus,
+      format: verified.format, marketplaceId: verified.marketplaceId,
       listingDuration: verified.listingDuration || null,
       price: verified.pricingSummary?.auctionStartPrice || verified.pricingSummary?.price || null,
-      imageCount: imageUrls.length,
-      createdAt,
-      message: verified.status === "PUBLISHED"
-        ? "WARNING: eBay reports this offer as published. Check Seller Hub immediately."
-        : "eBay offer created and verified as unpublished. No publish action was performed."
+      imageCount: imageUrls.length, createdAt, publishedAt,
+      message: finalStatus === "PUBLISHED" ? "eBay confirmed that the listing is live." : "Offer is not published yet; no duplicate was created."
     });
   } catch (error) {
     const safeMessage = String(error?.message || "Unknown error").replace(/https?:\/\/\S+/g, "[URL]").replace(/[\r\n]/g, " ").slice(0, 220);

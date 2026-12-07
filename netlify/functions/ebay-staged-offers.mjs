@@ -19,7 +19,9 @@ export default async (request) => {
         title: record.title || null,
         format: record.format || null,
         price: record.price ?? null,
-        status: record.status || "UNVERIFIED"
+        status: record.status || "UNVERIFIED",
+        listingId: record.listingId || null,
+        publishedAt: record.publishedAt || null
       });
     }
     offers.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));

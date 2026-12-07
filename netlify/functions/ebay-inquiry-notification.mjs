@@ -111,7 +111,7 @@ async function saveRefundInquiry(inquiry, notification) {
       updatedAt: new Date().toISOString()
     };
     const prior = await claimsStore.get(claim.id, { type: "json" });
-    await claimsStore.setJSON(claim.id, { ...claim, ...(prior || {}), inquiryStatus: claim.inquiryStatus, refundStatus: claim.refundStatus, notificationId: claim.notificationId, updatedAt: new Date().toISOString() });
+    await claimsStore.setJSON(claim.id, { ...(prior || {}), ...claim, status: prior?.status || claim.status, claimedAmount: prior?.claimedAmount || null, recoveredAmount: prior?.recoveredAmount || null, notes: prior?.notes || "", updatedAt: new Date().toISOString() });
     saved++;
   }
   return { saved, ignored: false };
@@ -136,15 +136,15 @@ export default async request => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
   try {
     const rawBody = await request.text();
-    const signature = request.headers.get("x-ebay-signature");
-    if (!await verifyNotification(rawBody, signature)) return json(412, { ok: false, error: "Notification signature validation failed." });
     let body;
     try { body = JSON.parse(rawBody); } catch { return json(400, { ok: false, error: "Invalid notification JSON." }); }
-    if (body?.metadata?.topic !== "ORDER_INQUIRY_ACTIVITY") return json(204, {});
+    const signature = request.headers.get("x-ebay-signature");
+    if (!await verifyNotification(JSON.stringify(body), signature)) return json(412, { ok: false, error: "Notification signature validation failed." });
+    if (body?.metadata?.topic !== "ORDER_INQUIRY_ACTIVITY") return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     const data = body?.notification?.data || {};
     const inquiry = data.orderInquiry || {};
     const result = await saveRefundInquiry(inquiry, body.notification);
-    return json(204, { ok: true, ...result });
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("eBay inquiry notification processing failed", String(error?.message || error).slice(0, 180));
     return json(500, { ok: false, error: "Could not process inquiry notification." });

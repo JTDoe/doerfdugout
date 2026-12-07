@@ -1217,14 +1217,14 @@ function stopEditing(){
 }
 $("cancelEdit").addEventListener("click",()=>{stopEditing();$("statusLine").textContent="Editing cancelled. Saved queue was not changed.";});
 async function stageBatchCardOnEbay(item) {
-  if (item.offerId) {
-    $("statusLine").textContent = "This card already has eBay offer " + item.offerId + ". It was not submitted again.";
+  if (item.offerId && String(item.ebayStatus||"").toUpperCase()==="PUBLISHED") {
+    $("statusLine").textContent = "This card is already live on eBay under offer " + item.offerId + ". It was not submitted again.";
     return;
   }
   item.status = "In progress";
   persistBatch();
   renderBatch();
-  $("statusLine").textContent = "Creating an unpublished eBay offer for " + (item.title || item.name) + "…";
+  $("statusLine").textContent = "Publishing " + (item.title || item.name) + " to eBay…";
   try {
     const response = await fetch("/.netlify/functions/ebay-stage-card", {
       method: "POST",
@@ -1260,7 +1260,7 @@ async function stageBatchCardOnEbay(item) {
       (data.published ? (data.listingId ? " · Listing ID " + data.listingId : "") : ". Review the eBay error before retrying.");
   } catch (error) {
     item.status = "Needs review";
-    item.lastEbayError = error.message || "Network error while staging the offer.";
+    item.lastEbayError = error.message || "Network error while publishing the listing.";
     persistBatch();
     renderBatch();
     $("statusLine").textContent = "We could not confirm the eBay result. " + item.lastEbayError + " Check eBay before retrying to avoid a duplicate offer.";
@@ -1641,7 +1641,9 @@ function renderBatch(){
       meta.textContent=(isLive?"Published on eBay":"Saved on eBay · Not published")+" · "+(item.format||"Listing")+(item.price!=null?" · $"+Number(item.price).toFixed(2):"")+(item.offerId?" · eBay reference "+item.offerId:"");
       info.append(name,meta);
       const status=document.createElement("span");status.className="batch-status";status.textContent=isLive?"LIVE ON EBAY":"EBAY DRAFT";
-      row.append(info,status);target.append(row);
+      row.append(info,status);
+      if(!isLive){const localCard=batch.find(card=>card.offerId===item.offerId&&String(card.ebayStatus||"").toUpperCase()!=="PUBLISHED");if(localCard){const retry=document.createElement("button");retry.type="button";retry.className="tiny-button";retry.textContent="Retry publish";retry.addEventListener("click",()=>stageBatchCardOnEbay(localCard));row.append(retry);}}
+      target.append(row);
     });
   }
   renderEbayRows(ebayDrafts,$("stagedOfferList"),"No eBay drafts yet. Use Send to eBay on a local draft to create one.",false);

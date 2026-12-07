@@ -28,12 +28,24 @@ export default async request => {
   if ((request.headers.get("x-dd-access-code") || "") !== process.env.DD_APP_ACCESS_CODE || !process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Enter your DoerfDugout workspace access code." });
   try {
     const configStore = getStore("doerfdugout-notification-config");
-    const config = await configStore.get("setup", { type: "json" });
-    if (!config?.subscriptionId) throw new Error("No active eBay inquiry subscription ID is saved yet. Run Connect eBay claim alerts first.");
+    const config = await configStore.get("setup", { type: "json" }) || {};
     const saved = await getStore("doerfdugout-secrets").get("ebay-oauth", { type: "json" });
     if (!saved?.refresh_token) throw new Error("eBay is not connected.");
     const token = await userToken(saved);
-    const response = await fetch(API + "/subscription/" + encodeURIComponent(config.subscriptionId) + "/test", {
+    let subscriptionId = config.subscriptionId || "";
+    if (!subscriptionId && config.destinationId) {
+      const listResponse = await fetch(API + "/subscription", {
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" }
+      });
+      const listData = await parse(listResponse);
+      if (!listResponse.ok) throw new Error("Could not look up the active eBay subscription: " + (listData.message || "HTTP " + listResponse.status));
+      const subscriptions = Array.isArray(listData.subscriptions) ? listData.subscriptions : [];
+      const found = subscriptions.find(item => item.topicId === "ORDER_INQUIRY_ACTIVITY" && item.destinationId === config.destinationId && item.status === "ENABLED");
+      subscriptionId = found?.subscriptionId || "";
+      if (subscriptionId) await configStore.setJSON("setup", { ...config, subscriptionId, subscriptionStatus: "ENABLED", recoveredAt: new Date().toISOString() });
+    }
+    if (!subscriptionId) throw new Error("The app has no saved subscription ID, and eBay's subscription list did not return an enabled ORDER_INQUIRY_ACTIVITY subscription for this destination. Run Connect eBay claim alerts again; if it still fails, the setup function must be corrected.");
+    const response = await fetch(API + "/subscription/" + encodeURIComponent(subscriptionId) + "/test", {
       method: "POST",
       headers: { Authorization: "Bearer " + token, Accept: "application/json" }
     });

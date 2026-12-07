@@ -124,6 +124,8 @@ export default async request => {
   if (request.method === "GET") {
     const url = new URL(request.url);
     if (url.searchParams.has("challenge_code")) return challengeResponse(request);
+    const suppliedCode = request.headers.get("x-dd-access-code") || "";
+    if (!process.env.DD_APP_ACCESS_CODE || suppliedCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Enter your DoerfDugout workspace access code to view claims." });
     try {
       const store = getStore("doerfdugout-claims");
       const list = await store.list();

@@ -77,6 +77,19 @@ main[data-view="offers"]>#bulkIntake,main[data-view="sales"]>#bulkIntake,main[da
 main[data-view="schedule"]>#listingSchedule{display:block}
 main[data-view="listing"] .intro h1{font-size:30px}
 #listingModeChooser .primary,#listingModeChooser .secondary{border-radius:13px}
+#offers .batch-row{align-items:center;padding:13px 15px;gap:14px}
+#offers .batch-name-button{display:block;border:0;background:none;color:#e5edf9;font:inherit;font-weight:700;text-align:left;padding:0;cursor:pointer;line-height:1.4}
+#offers .batch-name-button:hover{color:#ffc36a;text-decoration:underline}
+#offers .batch-meta{line-height:1.55}
+#offers .batch-controls{align-items:center;gap:8px}
+#offers .batch-controls .tiny-button{min-height:34px}
+#offers .sales-list-details{border:1px solid #2b3d55;border-radius:12px;padding:0 14px;background:#0d1928}
+#offers .sales-list-details>summary{padding:13px 0;font-weight:650;color:#dbe6f5}
+#offers #ebayPublishSafety{border:0;background:transparent}
+#offers #ebayPublishSafety .panel-body{padding:8px 0 12px}
+#offers .comp-summary{gap:10px}
+@media(max-width:620px){#offers .batch-row{align-items:flex-start;flex-direction:column}#offers .batch-controls{width:100%;justify-content:flex-start}}
+
 #listingModeChooser button strong{color:inherit}
 #listingModeChooser button span{color:inherit;opacity:.82}
 @media(max-width:620px){#listingModeChooser .grid-two{grid-template-columns:1fr!important}}
@@ -274,7 +287,7 @@ a{color:#91c4ff}
     </div>
   </section>
   <section class="panel batch-panel" id="offers">
-    <div class="panel-head"><h2>Drafts &amp; listings</h2><span class="batch-count" id="batchCount">0 drafts</span></div>
+    <div class="panel-head"><h2>Drafts &amp; listings</h2><span class="batch-count" id="batchCount">0 cards</span></div>
     <div class="panel-body">
       <div class="batch-actions" style="margin:0 0 12px"><button class="primary" id="openBulkScheduleReviewOffers" type="button" hidden>Review pending bulk schedule</button></div>
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Approved cards will publish automatically at their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Nothing will be sent to eBay until you confirm.</p></div></section>
@@ -1654,7 +1667,7 @@ function renderBatch(){
   const ebayDrafts=allEbay.filter(item=>String(item.ebayStatus||item.status||"").toUpperCase()!=="PUBLISHED");
   const drafts=batch.filter(item=>!item.offerId&&!item.publishJobId);
   const needsReview=drafts.filter(item=>item.status==="Needs review");
-  $("batchCount").textContent=drafts.length+(drafts.length===1?" draft":" drafts");
+  $("batchCount").textContent=drafts.length+(drafts.length===1?" card":" cards");
   $("localDraftCount").textContent=String(drafts.length);
   $("localDraftLabel").textContent=drafts.length+(drafts.length===1?" card":" cards");
   $("ebayDraftCount").textContent=String(ebayDrafts.length);
@@ -1679,17 +1692,17 @@ function renderBatch(){
     if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
     const row=document.createElement("div");row.className="batch-row";row.id="draft-"+CSS.escape(item.id);row.dataset.cardId=item.id;
     const info=document.createElement("div");
-    const open=document.createElement("button");open.className="tiny-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Edit this card";open.addEventListener("click",()=>openDraftForEditing(item.id));
+    const open=document.createElement("button");open.className="batch-name-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Edit this card";open.addEventListener("click",()=>openDraftForEditing(item.id));
     const meta=document.createElement("div");meta.className="batch-meta";
-    meta.textContent=(item.status==="Needs review"?"Needs attention · ":"Draft · Not sent to eBay · ")+item.format+" · $"+item.price+(item.scheduledDate?" · "+prettyScheduleDate(item.scheduledDate):" · Not scheduled")+(item.researchTier?" · Research: "+item.researchTier:"")+(item.marketSignal?.summary?.median!=null?" · Median comps $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.status==="Needs review"&&item.reviewReasons?.length?" · Fix: "+item.reviewReasons.join("; "):"");
+    meta.textContent=(item.format==="FIXED_PRICE"?"Buy It Now":"Auction")+" · $"+item.price+(item.scheduledDate?" · Target "+prettyScheduleDate(item.scheduledDate):"")+(item.marketSignal?.summary?.median!=null?" · Sold median $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.status==="Needs review"&&item.reviewReasons?.length?" · Needs: "+item.reviewReasons.join("; "):"");
     info.append(open,meta);
     const controls=document.createElement("div");controls.className="batch-controls";
     if(item.status==="Needs review"){
-      const review=document.createElement("span");review.className="batch-status";review.textContent="Needs review";review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
+      const review=document.createElement("span");review.className="batch-status";review.textContent="Needs attention";review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
     }else{
-      const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Ready for eBay"?"Ready to send":"Draft";controls.append(status);
+      const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Ready for eBay"?"READY":"DRAFT";controls.append(status);
     }
-    const send=document.createElement("button");send.className="tiny-button";send.type="button";send.textContent=item.status==="Needs review"?"Edit & fix":"Publish live";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):stageBatchCardOnEbay(item));
+    const send=document.createElement("button");send.className="tiny-button";send.type="button";send.textContent=item.status==="Needs review"?"Fix details":"Publish now";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):stageBatchCardOnEbay(item));
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});
     controls.append(send,remove);row.append(info,controls);$("batchList").append(row);
   });

@@ -1416,7 +1416,7 @@ async function ebayPublishControl(action){
   $("publishSafetyState").textContent=data.enabled?"Publishing enabled":"Publishing disabled";
   $("enableEbayPublishing").disabled=action!=="preflight"||!data.passed;
   if(action==="preflight"){
-    $("ebayPreflightResults").textContent=(data.checks||[]).map(item=>(item.ok?"✓ ":"✕ ")+item.name+": "+item.detail).join("\n")+"\n"+data.message;
+    $("ebayPreflightResults").textContent=(data.checks||[]).map(item=>(item.ok?"✓ ":"✕ ")+item.name+": "+item.detail+(item.available?.length?"\n  Available in eBay: "+item.available.map(policy=>policy.name+" ["+policy.id+"]").join("; "):"")).join("\n")+"\n"+data.message;
     $("enableEbayPublishing").disabled=!data.passed;
   }else $("ebayPreflightResults").textContent=data.message||("Publishing "+(data.enabled?"enabled":"disabled")+".");
   return data;

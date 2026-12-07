@@ -131,9 +131,10 @@ export default async request => {
         throw new Error("eBay's ORDER_INQUIRY_ACTIVITY topic response did not provide a complete supported payload definition.");
       }
       const createdSubscription = await call("/subscription", sellerToken, "POST", subscriptionPayload);
-      // Do not assume POST returned a resource body. Confirm creation through GET.
-      subscription = createdSubscription.subscriptionId
-        ? createdSubscription
+      // eBay may return an empty body; use the Location header or query the subscription collection.
+      const locationId = createdSubscription._locationId || null;
+      subscription = createdSubscription.subscriptionId || locationId
+        ? { ...createdSubscription, subscriptionId: createdSubscription.subscriptionId || locationId }
         : (await listSubscriptions()).find(item =>
             item.topicId === TOPIC && item.destinationId === destinationId
           );

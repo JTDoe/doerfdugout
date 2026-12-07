@@ -1307,7 +1307,7 @@ function renderBulkScheduleReview(){
     info.append(name,detail);const controls=document.createElement("div");controls.className="batch-controls";
     const select=document.createElement("select");select.className="batch-status";select.setAttribute("aria-label","Publishing destination for "+name.textContent);
     [["now","Publish now / next auction window"],["queue","Regular queue"],["sunday","Sunday auction"],["review","Needs review"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);});
-    select.value=item.status==="Needs review"?"review":item.bulkDestination;select.disabled=item.status==="Needs review";select.addEventListener("change",()=>{item.bulkDestination=select.value;renderBulkScheduleReview();});
+    select.value=item.status==="Needs review"?"review":item.bulkDestination;select.disabled=item.status==="Needs review";if(String(item.format||"").toUpperCase().includes("FIXED")||String(item.format||"").toUpperCase()==="BIN"){const sundayOption=[...select.options].find(option=>option.value==="sunday");if(sundayOption)sundayOption.disabled=true;if(select.value==="sunday"){item.bulkDestination="queue";select.value="queue";}}select.addEventListener("change",()=>{item.bulkDestination=select.value;renderBulkScheduleReview();});
     if(item.status==="Needs review"){const review=document.createElement("button");review.type="button";review.className="tiny-button";review.textContent="Review details";review.addEventListener("click",()=>{ $("bulkScheduleReview").hidden=true;document.querySelector('.top-nav a[href="#workspace"]')?.click();loadBatchCard(item.id);});controls.append(review);}else controls.append(select);row.append(info,controls);$("bulkReviewCards").append(row);
   });
   $("bulkReviewStatus").textContent="Auction start time: 7:30 PM Central, seven days. Sunday group starts Sunday at 7:30 PM and ends the following Sunday. BIN can publish at any time.";
@@ -1363,7 +1363,7 @@ async function confirmBulkSchedule(){
       item.photoUrls=photoUrls;
       const format=String(item.format||"AUCTION").toUpperCase().includes("FIXED")||String(item.format||"").toUpperCase()==="BIN"?"FIXED_PRICE":"AUCTION";
       let scheduledAt;let scheduledDate;let scheduleType=item.bulkDestination;
-      if(scheduleType==="now"&&format==="FIXED_PRICE"){scheduledAt=new Date().toISOString();scheduledDate=centralDateKey();}
+      if(scheduleType==="now"&&format==="FIXED_PRICE"){scheduledDate=findAvailableQueueDate(centralDateKey(),counts,format,"queue");scheduledAt=scheduledDate===centralDateKey()?new Date().toISOString():centralDateTimeIso(scheduledDate,9,0);}
       else if(scheduleType==="now"&&format==="AUCTION"){
         scheduledDate=findAvailableQueueDate(nextAuctionDateKey(),counts,format,"queue");scheduledAt=centralDateTimeIso(scheduledDate,19,30);
       }else if(scheduleType==="sunday"&&format==="AUCTION"){

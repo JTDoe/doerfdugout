@@ -1586,7 +1586,7 @@ async function loadBatchCard(id){
   const savedCompsQuery=currentCompsQuery||[$("cardName").value,$("year").value,$("set").value,$("number").value,$("parallel").value].filter(Boolean).join(" ").trim();
   if(savedCompsQuery.length>=4){
     const savedComps=readCachedComps(currentCompsCacheKey(savedCompsQuery));
-    if(savedComps){$("findComps").dataset.forceRefresh="false";$("findComps").click();}
+    if(savedComps){$("researchTools").open=true;$("compsPanel").open=true;$("findComps").dataset.forceRefresh="false";$("findComps").click();}
   }
   window.scrollTo({top:0,behavior:"smooth"});
 }

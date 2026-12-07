@@ -1655,7 +1655,7 @@ function renderBatch(){
     const info=document.createElement("div");
     const open=document.createElement("button");open.className="tiny-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Edit this card";open.addEventListener("click",()=>openDraftForEditing(item.id));
     const meta=document.createElement("div");meta.className="batch-meta";
-    meta.textContent=(item.status==="Needs review"?"Needs attention · ":"Draft · Not sent to eBay · ")+item.format+" · $"+item.price+(item.scheduledDate?" · "+prettyScheduleDate(item.scheduledDate):" · Not scheduled")+(item.researchTier?" · Research: "+item.researchTier:"")+(item.marketSignal?.summary?.median!=null?" · Median comps $"+Number(item.marketSignal.summary.median).toFixed(2):"");
+    meta.textContent=(item.status==="Needs review"?"Needs attention · ":"Draft · Not sent to eBay · ")+item.format+" · $"+item.price+(item.scheduledDate?" · "+prettyScheduleDate(item.scheduledDate):" · Not scheduled")+(item.researchTier?" · Research: "+item.researchTier:"")+(item.marketSignal?.summary?.median!=null?" · Median comps $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.status==="Needs review"&&item.reviewReasons?.length?" · Fix: "+item.reviewReasons.join("; "):"");
     info.append(open,meta);
     const controls=document.createElement("div");controls.className="batch-controls";
     if(item.status==="Needs review"){

@@ -26,7 +26,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
 <body>
 <header>
   <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
-  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Workspace</a><a href="#offers">Offers</a><a href="#salesTracker">Sales</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Workspace</a><a href="#offers">Offers</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
 </header>
 <main>
   <div class="intro">
@@ -55,6 +55,29 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
       </div>
       <div class="batch-list" id="salesList"><div class="batch-empty">No synced sales yet.</div></div>
 </div></section>
+  <section class="panel batch-panel" id="expensesTracker">
+    <div class="panel-head"><h2>Expenses &amp; tax records</h2><span class="batch-count" id="expenseCount">0 expenses</span></div>
+    <div class="panel-body">
+      <p class="muted" style="margin:0 0 12px">Upload receipts or import a credit-card CSV. No bank connections. Review categories and remove duplicates before exporting.</p>
+      <div class="fields" style="margin-top:0">
+        <div class="field"><label for="expenseDate">Date</label><input id="expenseDate" type="date"></div>
+        <div class="field"><label for="expenseVendor">Vendor / description</label><input id="expenseVendor" placeholder="e.g. USPS, card shop"></div>
+        <div class="field"><label for="expenseAmount">Amount (USD)</label><input id="expenseAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+        <div class="field"><label for="expenseCategory">Category</label><select id="expenseCategory"><option>Card inventory</option><option>Shipping &amp; supplies</option><option>eBay fees</option><option>Equipment</option><option>Software &amp; services</option><option>Other</option></select></div>
+        <div class="field full"><label for="expenseNote">Notes (optional)</label><input id="expenseNote" placeholder="Card purchase, shipping supplies, receipt details…"></div>
+        <div class="field full"><label for="expenseReceipt">Receipt photo or PDF (optional)</label><input id="expenseReceipt" type="file" accept="image/*,application/pdf"></div>
+      </div>
+      <div class="actions"><button class="primary" id="addExpense" type="button">Save expense</button><label class="secondary" for="expenseCsv" style="cursor:pointer">Import credit-card CSV</label><input id="expenseCsv" type="file" accept=".csv,text/csv" hidden><button class="secondary" id="exportExpenses" type="button">Export tax CSV</button></div>
+      <p class="muted" id="expenseStatus" aria-live="polite">Expenses are stored in this browser. CSV imports are checked for duplicates.</p>
+      <div class="comp-summary">
+        <div class="comp-stat"><b id="expenseTotal">$0.00</b><span>Recorded expenses</span></div>
+        <div class="comp-stat"><b id="expenseInventory">$0.00</b><span>Card inventory</span></div>
+        <div class="comp-stat"><b id="expenseSupplies">$0.00</b><span>Shipping &amp; supplies</span></div>
+        <div class="comp-stat"><b id="expenseOther">$0.00</b><span>Other categories</span></div>
+      </div>
+      <div class="batch-list" id="expenseList"><div class="batch-empty">No expenses recorded yet.</div></div>
+    </div>
+  </section>
   <div class="workspace" id="workspace">
     <section class="panel">
       <div class="panel-head"><h2>1. Card photos & details</h2><span class="muted">Front + back</span></div>
@@ -662,6 +685,89 @@ async function stageBatchCardOnEbay(item) {
     $("statusLine").textContent = "We could not confirm the eBay result. " + item.lastEbayError + " Check eBay before retrying to avoid a duplicate offer.";
   }
 }
+const EXPENSE_KEY="doerfdugout_expenses_v1";
+let expenses=[];
+try{const saved=JSON.parse(localStorage.getItem(EXPENSE_KEY)||"[]");if(Array.isArray(saved))expenses=saved;}catch{}
+function saveExpenses(){localStorage.setItem(EXPENSE_KEY,JSON.stringify(expenses));}
+function expenseKey(x){return [x.date||"",Number(x.amount||0).toFixed(2),String(x.vendor||"").trim().toLowerCase().replace(/\\s+/g," ")].join("|");}
+function renderExpenses(){
+  $("expenseCount").textContent=expenses.length+(expenses.length===1?" expense":" expenses");
+  const total=expenses.reduce((s,x)=>s+Number(x.amount||0),0);
+  const categoryTotal=name=>expenses.filter(x=>x.category===name).reduce((s,x)=>s+Number(x.amount||0),0);
+  $("expenseTotal").textContent="$"+total.toFixed(2);
+  $("expenseInventory").textContent="$"+categoryTotal("Card inventory").toFixed(2);
+  $("expenseSupplies").textContent="$"+categoryTotal("Shipping & supplies").toFixed(2);
+  $("expenseOther").textContent="$"+expenses.filter(x=>!["Card inventory","Shipping & supplies"].includes(x.category)).reduce((s,x)=>s+Number(x.amount||0),0).toFixed(2);
+  $("expenseList").innerHTML="";
+  if(!expenses.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No expenses recorded yet."; $("expenseList").append(empty);return;}
+  [...expenses].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,100).forEach(item=>{
+    const row=document.createElement("div");row.className="batch-row";
+    const info=document.createElement("div");
+    const name=document.createElement("div");name.className="batch-name";name.textContent=item.vendor;
+    const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=item.date+" · $"+Number(item.amount).toFixed(2)+(item.receiptName?" · Receipt: "+item.receiptName:"")+(item.note?" · "+item.note:"");
+    info.append(name,meta);
+    const controls=document.createElement("div");controls.className="batch-controls";
+    const category=document.createElement("select");category.className="batch-status";
+    ["Card inventory","Shipping & supplies","eBay fees","Equipment","Software & services","Other"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;category.append(option);});
+    category.value=item.category;category.addEventListener("change",()=>{item.category=category.value;saveExpenses();renderExpenses();});
+    const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.addEventListener("click",()=>{expenses=expenses.filter(x=>x.id!==item.id);saveExpenses();renderExpenses();});
+    controls.append(category,remove);row.append(info,controls);$("expenseList").append(row);
+  });
+}
+renderExpenses();
+function parseCsv(text){
+  const rows=[];let row=[],cell="",quoted=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell);cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&text[i+1]==="\\n")i++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell="";}else cell+=ch;}
+  row.push(cell);if(row.some(x=>x.trim()))rows.push(row);return rows;
+}
+$("addExpense").addEventListener("click",async()=>{
+  const date=$("expenseDate").value,vendor=$("expenseVendor").value.trim(),amount=Number($("expenseAmount").value);
+  if(!date||!vendor||!Number.isFinite(amount)||amount<=0){$("expenseStatus").textContent="Enter a date, vendor, and positive amount.";return;}
+  const item={id:"EXP-"+Date.now()+"-"+Math.floor(Math.random()*10000),date,vendor,amount:Number(amount.toFixed(2)),category:$("expenseCategory").value,note:$("expenseNote").value.trim(),receiptName:$("expenseReceipt").files[0]?.name||""};
+  if(expenses.some(x=>expenseKey(x)===expenseKey(item))){$("expenseStatus").textContent="Possible duplicate detected. This expense was not added.";return;}
+  expenses.push(item);saveExpenses();
+  const receipt=$("expenseReceipt").files[0];
+  if(receipt){try{await saveExpenseReceipt(item.id,receipt);}catch{$("expenseStatus").textContent="Expense saved, but the receipt file could not be stored.";}}
+  ["expenseVendor","expenseAmount","expenseNote","expenseReceipt"].forEach(id=>$(id).value="");
+  renderExpenses();$("expenseStatus").textContent="Expense saved. You can correct its category in the list below.";
+});
+async function saveExpenseReceipt(id,file){
+  const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("DoerfDugoutFinance",1);req.onupgradeneeded=()=>req.result.createObjectStore("receipts");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  return new Promise((resolve,reject)=>{const tx=db.transaction("receipts","readwrite");tx.objectStore("receipts").put(file,id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+$("expenseCsv").addEventListener("change",async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  try{
+    const rows=parseCsv(await file.text());if(rows.length<2)throw new Error("The CSV has no transaction rows.");
+    const headers=rows[0].map(x=>x.trim().toLowerCase());
+    const find=terms=>headers.findIndex(h=>terms.some(t=>h===t||h.includes(t)));
+    const dateIndex=find(["transaction date","posted date","date"]);
+    const vendorIndex=find(["description","merchant","payee","vendor","name"]);
+    const amountIndex=find(["amount","debit","charge","transaction amount"]);
+    if(dateIndex<0||vendorIndex<0||amountIndex<0)throw new Error("Could not identify date, description, and amount columns in this CSV.");
+    let added=0,duplicates=0,skipped=0;
+    for(const cells of rows.slice(1)){
+      const rawDate=(cells[dateIndex]||"").trim(),vendor=(cells[vendorIndex]||"").trim();
+      const rawAmount=String(cells[amountIndex]||"").replace(/[$,]/g,"").trim();
+      const amount=Number(rawAmount);
+      if(!rawDate||!vendor||!Number.isFinite(amount)||amount<=0){skipped++;continue;}
+      let date=rawDate;
+      const parsed=new Date(rawDate);if(!Number.isNaN(parsed.getTime()))date=parsed.toISOString().slice(0,10);
+      const item={id:"EXP-"+Date.now()+"-"+added+"-"+Math.floor(Math.random()*10000),date,vendor,amount:Number(amount.toFixed(2)),category:"Other",note:"Imported from "+file.name,receiptName:""};
+      if(expenses.some(x=>expenseKey(x)===expenseKey(item))){duplicates++;continue;}
+      expenses.push(item);added++;
+    }
+    saveExpenses();renderExpenses();$("expenseStatus").textContent="CSV import complete: "+added+" added, "+duplicates+" duplicates skipped, "+skipped+" rows skipped. Review categories before tax export.";
+  }catch(error){$("expenseStatus").textContent=error.message||"Could not import this CSV.";}
+  finally{event.target.value="";}
+});
+$("exportExpenses").addEventListener("click",()=>{
+  const rows=[["Date","Vendor","Amount","Category","Notes","Receipt"]];
+  expenses.forEach(x=>rows.push([x.date,x.vendor,Number(x.amount).toFixed(2),x.category,x.note||"",x.receiptName||""]));
+  const csv=rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");link.href=url;link.download="doerfdugout-expenses.csv";link.click();URL.revokeObjectURL(url);
+});
 const SALES_CACHE_KEY="doerfdugout_sales_cache_v1";
 let salesRecords=[];
 try { const cached=JSON.parse(localStorage.getItem(SALES_CACHE_KEY)||"[]"); if(Array.isArray(cached))salesRecords=cached; } catch {}

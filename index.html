@@ -1375,7 +1375,7 @@ async function confirmBulkSchedule(){
       let photos=await loadCardPhotos(item.id);const photoUrls={...(item.photoUrls||{})};
       if(!photoUrls.front&&photos.front)photoUrls.front=await uploadBulkPhotoToEbay(photos.front,item.id,"front");
       if(!photoUrls.back&&photos.back)photoUrls.back=await uploadBulkPhotoToEbay(photos.back,item.id,"back");
-      if(!photoUrls.front&&!photoUrls.back)throw new Error((item.title||item.name)+": no card photos could be loaded.");
+      if(!photoUrls.front||!photoUrls.back)throw new Error((item.title||item.name)+": both front and back photos are required. Reopen the card and add the missing photo.");
       item.photoUrls=photoUrls;
       const format=String(item.format||"AUCTION").toUpperCase().includes("FIXED")||String(item.format||"").toUpperCase()==="BIN"?"FIXED_PRICE":"AUCTION";
       let scheduledAt;let scheduledDate;let scheduleType=item.bulkDestination;
@@ -1416,7 +1416,7 @@ async function ebayPublishControl(action){
   $("publishSafetyState").textContent=data.enabled?"Publishing enabled":"Publishing disabled";
   $("enableEbayPublishing").disabled=action!=="preflight"||!data.passed;
   if(action==="preflight"){
-    $("ebayPreflightResults").innerHTML=(data.checks||[]).map(item=>"<div>"+(item.ok?"✓ ":"✕ ")+item.name+": "+item.detail+"</div>").join("")+"<div style='margin-top:6px'>"+data.message+"</div>";
+    $("ebayPreflightResults").textContent=(data.checks||[]).map(item=>(item.ok?"✓ ":"✕ ")+item.name+": "+item.detail).join("\\n")+"\\n"+data.message;
     $("enableEbayPublishing").disabled=!data.passed;
   }else $("ebayPreflightResults").textContent=data.message||("Publishing "+(data.enabled?"enabled":"disabled")+".");
   return data;

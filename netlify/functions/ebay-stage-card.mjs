@@ -36,15 +36,10 @@ function makeAspects(card) {
     "Sport": ["Baseball"],
     "Player/Athlete": [card.name],
     "Season": [card.year],
-    "Manufacturer": ["Topps"],
     "Set": [card.set],
     "Team": [card.team],
-    "League": ["Major League Baseball (MLB)"],
     "Type": ["Sports Trading Card"],
-    "Year Manufactured": [card.year],
-    "Card Size": ["Standard"],
-    "Language": ["English"],
-    "Original/Licensed Reprint": ["Original"]
+    "Year Manufactured": [card.year]
   };
   if (card.number) aspects["Card Number"] = [card.number];
   if (card.parallel) aspects["Parallel/Variety"] = [card.parallel];
@@ -88,9 +83,15 @@ export default async (request) => {
       return json(400, { ok: false, error: "Choose a supported auction duration." });
     }
     const imageUrls = [card.photoUrls.front, card.photoUrls.back].filter(Boolean);
-    if (!imageUrls.length || imageUrls.some(url => !ebayImageUrl(url))) {
-      return json(400, { ok: false, error: "Upload at least one photo to eBay first. Only eBay-hosted image URLs can be used." });
+    if (!ebayImageUrl(card.photoUrls.front) || !ebayImageUrl(card.photoUrls.back)) {
+      return json(400, { ok: false, error: "Upload both the front and back photos to eBay first. Only eBay-hosted image URLs can be used." });
     }
+    if (!["Near Mint or Better","Excellent","Very Good","Good","Acceptable"].includes(card.condition)) {
+      return json(400, { ok: false, error: "Confirm the card condition before publishing." });
+    }
+    const controlStore = getStore("doerfdugout-publish-control");
+    const publishControl = await controlStore.get("settings", { type: "json" });
+    if (publishControl?.enabled !== true) return json(423, { ok: false, error: "eBay publishing is disabled. Run preflight and explicitly enable publishing in Drafts & listings." });
 
     const skuSuffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
     const sku = "DD-" + (skuSuffix || Date.now().toString());
@@ -171,7 +172,7 @@ export default async (request) => {
     const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
     const inventoryItem = {
       availability: { shipToLocationAvailability: { quantity: 1 } },
-      condition: conditionMap[card.condition] || "USED_EXCELLENT",
+      condition: conditionMap[card.condition],
       product: {
         title: card.title,
         description: inventoryDescription,
@@ -199,7 +200,7 @@ export default async (request) => {
       format: card.format,
       categoryId: CATEGORY_ID,
       listingDescription: inventoryDescription,
-      ...(card.format === "AUCTION" ? { listingDuration: card.duration } : {}),
+      listingDuration: card.format === "AUCTION" ? card.duration : "GTC",
       pricingSummary,
       merchantLocationKey: MERCHANT_LOCATION_KEY,
       listingPolicies: LISTING_POLICIES

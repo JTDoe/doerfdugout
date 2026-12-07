@@ -687,6 +687,7 @@ async function stageBatchCardOnEbay(item) {
 }
 const EXPENSE_KEY="doerfdugout_expenses_v1";
 let expenses=[];
+let editingExpenseId=null;
 try{const saved=JSON.parse(localStorage.getItem(EXPENSE_KEY)||"[]");if(Array.isArray(saved))expenses=saved;}catch{}
 function saveExpenses(){localStorage.setItem(EXPENSE_KEY,JSON.stringify(expenses));}
 function expenseKey(x){return [x.date||"",Number(x.amount||0).toFixed(2),String(x.vendor||"").trim().toLowerCase().replace(/\\s+/g," ")].join("|");}
@@ -719,8 +720,9 @@ function renderExpenses(){
     const category=document.createElement("select");category.className="batch-status";
     ["Card inventory","Shipping & supplies","eBay fees","Equipment","Software & services","Other"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;category.append(option);});
     category.value=item.category;category.addEventListener("change",()=>{item.category=category.value;saveExpenses();renderExpenses();});
+    const edit=document.createElement("button");edit.className="tiny-button";edit.type="button";edit.textContent="Edit";edit.addEventListener("click",()=>{editingExpenseId=item.id;$("expenseDate").value=item.date;$("expenseVendor").value=item.vendor;$("expenseAmount").value=item.amount;$("expenseCategory").value=item.category;$("expenseNote").value=item.note||"";$("addExpense").textContent="Update expense";$("expenseStatus").textContent="Editing expense. Correct the fields and save.";document.getElementById("expensesTracker").scrollIntoView({behavior:"smooth"});});
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.addEventListener("click",()=>{expenses=expenses.filter(x=>x.id!==item.id);saveExpenses();deleteExpenseReceipt(item.id).catch(()=>{});renderExpenses();});
-    controls.append(category,remove);row.append(info,controls);$("expenseList").append(row);
+    controls.append(category,edit,remove);row.append(info,controls);$("expenseList").append(row);
   });
 }
 renderExpenses();
@@ -733,13 +735,16 @@ function parseCsv(text){
 $("addExpense").addEventListener("click",async()=>{
   const date=$("expenseDate").value,vendor=$("expenseVendor").value.trim(),amount=Number($("expenseAmount").value);
   if(!date||!vendor||!Number.isFinite(amount)||amount<=0){$("expenseStatus").textContent="Enter a date, vendor, and positive amount.";return;}
-  const item={id:"EXP-"+Date.now()+"-"+Math.floor(Math.random()*10000),date,vendor,amount:Number(amount.toFixed(2)),category:$("expenseCategory").value,note:$("expenseNote").value.trim(),receiptName:$("expenseReceipt").files[0]?.name||""};
-  if(expenses.some(x=>expenseKey(x)===expenseKey(item))){$("expenseStatus").textContent="Possible duplicate detected. This expense was not added.";return;}
-  expenses.push(item);saveExpenses();
+  const existing=expenses.find(x=>x.id===editingExpenseId);
   const receipt=$("expenseReceipt").files[0];
+  const item={id:editingExpenseId||"EXP-"+Date.now()+"-"+Math.floor(Math.random()*10000),date,vendor,amount:Number(amount.toFixed(2)),category:$("expenseCategory").value,note:$("expenseNote").value.trim(),receiptName:receipt?.name||existing?.receiptName||""};
+  if(expenses.some(x=>x.id!==item.id&&expenseKey(x)===expenseKey(item))){$("expenseStatus").textContent="Possible duplicate detected. This expense was not saved.";return;}
+  if(existing)Object.assign(existing,item);else expenses.push(item);
+  saveExpenses();
   if(receipt){try{await saveExpenseReceipt(item.id,receipt);}catch{$("expenseStatus").textContent="Expense saved, but the receipt file could not be stored.";}}
+  editingExpenseId=null;$("addExpense").textContent="Save expense";
   ["expenseVendor","expenseAmount","expenseNote","expenseReceipt"].forEach(id=>$(id).value="");
-  renderExpenses();$("expenseStatus").textContent="Expense saved. You can correct its category in the list below.";
+  renderExpenses();$("expenseStatus").textContent=existing?"Expense updated.":"Expense saved. You can edit its details or category later.";
 });
 async function deleteExpenseReceipt(id){
   const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("DoerfDugoutFinance",1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});

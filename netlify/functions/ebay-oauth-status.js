@@ -7,7 +7,9 @@ export default async () => {
     return new Response(JSON.stringify({
       connected: Boolean(saved?.refresh_token),
       savedAt: saved?.saved_at || null,
-      refreshTokenExpiresIn: saved?.refresh_token_expires_in || null
+      refreshTokenExpiresIn: saved?.refresh_token_expires_in || null,
+      fulfillmentAuthorized: String(saved?.scopes || "").includes("sell.fulfillment"),
+      inquiryAuthorized: String(saved?.scopes || "").includes("sell.inquiry.read") && String(saved?.scopes || "").includes("sell.inquiry")
     }), {
       status: 200,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },

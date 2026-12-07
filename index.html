@@ -701,7 +701,7 @@ function renderBatch(){
     ["Queued","In progress","Needs review","Ready for eBay"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;status.append(option);});
     status.value=item.status;
     status.addEventListener("change",()=>{item.status=status.value;persistBatch();$("statusLine").textContent="Status updated to "+item.status+". Saved in this browser only; nothing was sent to eBay.";});
-    const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.addEventListener("click",async()=>{const removed=batch.splice(index,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch(error){}renderBatch();});
+    const remove=document.createElement("button"); remove.className="tiny-button"; remove.type="button"; remove.textContent="Remove"; remove.disabled=Boolean(item.offerId); remove.title=item.offerId?"Keep this card in the queue so its staged eBay offer remains tracked.":"Remove this unsent card"; remove.addEventListener("click",async()=>{const removed=batch.splice(index,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch(error){}renderBatch();});
     const stage = document.createElement("button");
     stage.className = "tiny-button";
     stage.type = "button";
@@ -738,7 +738,7 @@ $("addToBatch").addEventListener("click",async()=>{
   renderBatch();
   $("statusLine").textContent=saved ? "Card added and saved in this browser. Nothing has been sent to eBay." : "Card added for this session, but browser storage could not save it.";
 });
-$("clearBatch").addEventListener("click",()=>{batch=[];persistBatch();renderBatch();$("statusLine").textContent="Browser queue cleared. Nothing was sent to eBay.";});
+$("clearBatch").addEventListener("click",()=>{const staged=batch.filter(item=>item.offerId);const removed=batch.filter(item=>!item.offerId);batch=staged;persistBatch();removed.forEach(item=>deleteCardPhotos(item.id).catch(()=>{}));renderBatch();$("statusLine").textContent=removed.length+" unsent card(s) cleared. "+staged.length+" staged eBay offer(s) were kept so they remain tracked.";});
 renderBatch();
 syncPreview();
 </script>

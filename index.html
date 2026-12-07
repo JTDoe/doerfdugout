@@ -279,38 +279,45 @@ a{color:#91c4ff}
       <div class="batch-actions" style="margin:0 0 12px"><button class="primary" id="openBulkScheduleReviewOffers" type="button" hidden>Review pending bulk schedule</button></div>
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Approved cards will publish automatically at their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Nothing will be sent to eBay until you confirm.</p></div></section>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
-      <p class="muted" style="margin:0 0 14px">Follow each card from a saved draft through automatic scheduling to a confirmed live eBay listing.</p>
-      <section class="panel" id="ebayPublishSafety" style="margin:0 0 16px;border-color:#52617a">
-        <div class="panel-head"><h3 style="font-size:13px;margin:0">eBay publishing safety</h3><span class="batch-count" id="publishSafetyState">Publishing disabled</span></div>
-        <div class="panel-body">
-          <p class="muted" style="margin:0 0 10px">Run account checks before the first live test. Automatic publishing stays OFF until you explicitly enable it. You can disable it here at any time; queued cards remain saved.</p>
-          <div class="batch-actions" style="margin:0">
-            <button class="secondary" id="runEbayPreflight" type="button">Run eBay preflight</button>
-            <button class="primary" id="enableEbayPublishing" type="button" disabled>Enable publishing</button>
-            <button class="secondary" id="disableEbayPublishing" type="button">Disable publishing</button>
-          </div>
-          <div class="muted" id="ebayPreflightResults" aria-live="polite" style="margin-top:10px">No preflight has been run in this session.</div>
-        </div>
-      </section>
-
-      <div class="comp-summary" id="listingQueueSummary">
-        <div class="comp-stat"><b id="localDraftCount">0</b><span>Drafts · only in DoerfDugout</span></div>
-        <div class="comp-stat"><b id="ebayDraftCount">0</b><span>eBay drafts · unpublished</span></div>
-        <div class="comp-stat"><b id="liveListingCount">0</b><span>Live listings · published</span></div>
-        <div class="comp-stat"><b id="reviewCardCount">0</b><span>Need your review</span></div>
+      <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
+      <p class="muted" style="margin:0 0 16px">Edit a card, publish it now, or schedule it. Anything needing attention will explain why.</p>
+      <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
+        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready / local drafts</span></div>
+        <div class="comp-stat"><b id="reviewCardCount">0</b><span>Need attention</span></div>
+        <div class="comp-stat"><b id="liveListingCount">0</b><span>Live on eBay</span></div>
+        <b id="ebayDraftCount" hidden>0</b>
       </div>
-      <div class="panel-head" style="padding:12px 0 8px;border:0"><h3 style="font-size:13px;margin:0">Drafts</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
-      <p class="muted" style="margin:0 0 9px">Saved in this browser only. These cards have not been sent to eBay.</p>
-      <div class="batch-empty" id="batchEmpty">No drafts yet. Add or import cards to start your queue.</div>
+      <div class="panel-head" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Your cards</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
+      <div class="batch-empty" id="batchEmpty">No cards yet. Choose Single card or Bulk list to get started.</div>
       <div class="batch-list" id="batchList" hidden></div>
-      <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear drafts not sent to eBay</button><span class="muted">Cards already sent to eBay are kept separate and protected.</span></div>
-      <div class="panel-head" style="padding:20px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">Automatic publishing queue</h3><span class="batch-count" id="autoScheduledCount">0 cards</span></div><p class="muted" style="margin:0 0 9px">Confirmed cards are stored on the server and publish automatically at their assigned times, even when your browser is closed.</p><div class="batch-list" id="autoScheduledList"><div class="batch-empty">No automatically scheduled cards yet.</div></div>
-      <div class="panel-head" style="padding:20px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">eBay drafts</h3><span class="batch-count" id="stagedOfferCount">0 cards</span></div>
-      <p class="muted" style="margin:0 0 9px">Sent to eBay, but not published. Buyers cannot see these yet.</p>
-      <div class="batch-list" id="stagedOfferList" style="margin-bottom:14px"><div class="batch-empty">No eBay drafts yet.</div></div>
-      <div class="panel-head" style="padding:20px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">Live listings</h3><span class="batch-count" id="liveListingLabel">0 cards</span></div>
-      <p class="muted" style="margin:0 0 9px">Published on eBay and visible to buyers.</p>
-      <div class="batch-list" id="liveListingList"><div class="batch-empty">No live listings confirmed yet.</div></div>
+      <details class="sales-list-details" style="margin-top:14px">
+        <summary><span>Scheduled &amp; submitted listings</span><span class="batch-count" id="autoScheduledCount">0 scheduled</span></summary>
+        <div style="padding-top:10px">
+          <p class="muted" style="margin:0 0 8px">Cards confirmed for automatic publishing, plus offers submitted to eBay but not yet live.</p>
+          <div class="batch-list" id="autoScheduledList"><div class="batch-empty">No scheduled cards.</div></div>
+          <div class="panel-head" style="padding:14px 0 7px;border:0"><h3 style="font-size:12px;margin:0">Submitted to eBay · not live</h3><span class="batch-count" id="stagedOfferCount">0 cards</span></div>
+          <div class="batch-list" id="stagedOfferList"><div class="batch-empty">No unpublished eBay offers.</div></div>
+        </div>
+      </details>
+      <details class="sales-list-details" style="margin-top:10px">
+        <summary><span>Live listings</span><span class="batch-count" id="liveListingLabel">0 cards</span></summary>
+        <div class="batch-list" id="liveListingList" style="padding-top:10px"><div class="batch-empty">No live listings confirmed yet.</div></div>
+      </details>
+      <details class="sales-list-details" id="publishSettingsDetails" style="margin-top:10px">
+        <summary><span>Publishing settings &amp; safety</span><span class="batch-count" id="publishSafetyState">Publishing disabled</span></summary>
+        <section class="panel" id="ebayPublishSafety" style="margin-top:10px">
+          <div class="panel-body">
+            <p class="muted" style="margin:0 0 10px">Run account checks before the first live test. Publishing stays disabled until you pass preflight and explicitly enable it. You can disable it here at any time; queued cards remain saved.</p>
+            <div class="batch-actions" style="margin:0">
+              <button class="secondary" id="runEbayPreflight" type="button">Run eBay preflight</button>
+              <button class="primary" id="enableEbayPublishing" type="button" disabled>Enable publishing</button>
+              <button class="secondary" id="disableEbayPublishing" type="button">Disable publishing</button>
+            </div>
+            <div class="muted" id="ebayPreflightResults" aria-live="polite" style="margin-top:10px">No preflight has been run in this session.</div>
+          </div>
+        </section>
+        <div class="batch-actions" style="margin-top:10px"><button class="secondary" id="clearBatch" type="button">Clear local drafts</button><span class="muted">Only cards not yet submitted to eBay are removed.</span></div>
+      </details>
     </div>
   </section>
   <section class="panel batch-panel" id="salesTracker"><div class="panel-body">      <div class="panel-head sales-anchor" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>

@@ -77,6 +77,7 @@ export default async (request) => {
     }
     if (!Array.isArray(body.jobs) || !body.jobs.length || body.jobs.length > 40) return json(400, { ok: false, error: "Confirm between 1 and 40 cards at a time." });
 
+    const dailyLimit = Math.max(1, Math.min(10, Number(body.dailyLimit) || 8));
     const jobs = body.jobs.map(safeJob);
     if (new Set(jobs.map(job => job.id)).size !== jobs.length) return json(400, { ok: false, error: "The bulk order contains duplicate card IDs." });
 
@@ -95,7 +96,7 @@ export default async (request) => {
       const existing = await store.get("job-" + job.id, { type: "json" });
       if (existing) return json(409, { ok: false, error: "Card " + job.id + " already has a server-side publishing record. Refresh the schedule before retrying." });
       const count = counts.get(job.scheduledDate) || 0;
-      if (count >= 8) return json(409, { ok: false, error: "The daily limit of 8 listings would be exceeded on " + job.scheduledDate + ". Adjust the schedule and confirm again." });
+      if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + ". Adjust the schedule and confirm again." });
       counts.set(job.scheduledDate, count + 1);
     }
     for (const job of jobs) await store.setJSON("job-" + job.id, job, { onlyIfNew: true });

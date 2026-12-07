@@ -54,19 +54,20 @@ async function verifyNotification(rawBody, signatureHeader) {
   });
   const keyData = await readJson(keyResponse);
   if (!keyResponse.ok || !keyData.key) return false;
-  const pem = keyData.key.includes("BEGIN PUBLIC KEY")
-    ? keyData.key
-    : keyData.key.replace(/^(.+)$/, "-----BEGIN PUBLIC KEY-----\n$1\n-----END PUBLIC KEY-----");
-  // eBay's X-EBAY-SIGNATURE header identifies ECDSA and the digest.
-  // Use the declared digest (normally SHA256); "ssl3-sha1" is rejected by
-  // modern Node/OpenSSL 3 runtimes and cannot verify current eBay payloads.
+  // eBay returns a PEM public key whose base64 body may be on one line.
+  // OpenSSL requires line breaks after the BEGIN marker and before END.
+  const pem = keyData.key
+    .replace(/-----BEGIN PUBLIC KEY-----\s*/, "-----BEGIN PUBLIC KEY-----\n")
+    .replace(/\s*-----END PUBLIC KEY-----/, "\n-----END PUBLIC KEY-----");
+  // eBay's Node listener SDK serializes the parsed JSON object before verify.
+  // Use the runtime-supported SHA-256 digest from the ECC signature header.
   const digest = String(signature.digest || "SHA256").toLowerCase().replace(/[^a-z0-9]/g, "");
   if (String(signature.alg || "").toLowerCase() !== "ecdsa") return false;
   if (!["sha256", "sha1"].includes(digest)) return false;
   const verifier = crypto.createVerify(digest);
   verifier.update(rawBody);
   verifier.end();
-  return verifier.verify(pem, signature.signature, "base64");
+  return verifier.verify({ key: pem, format: "pem", type: "spki" }, signature.signature, "base64");
 }
 function firstString(...values) {
   return values.find(value => typeof value === "string" && value.trim()) || "";

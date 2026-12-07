@@ -430,6 +430,21 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
 #listingSchedule .simple-advanced{margin:12px 0 16px}
 #salesTracker .comp-summary{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
 
+
+.simple-access{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 13px;margin:0 0 14px;border:1px solid #49433d;border-radius:10px;background:#1a1b1d}
+.simple-access label{font-size:12px;font-weight:750;color:#f0a36b}
+.simple-access input{width:min(320px,100%);min-height:36px}
+.simple-access span{font-size:11px;color:#aaa49c}
+.single-identify{display:flex;align-items:center;gap:13px;flex-wrap:wrap;margin:14px 0;padding:13px;border:1px solid #55402f;border-radius:11px;background:linear-gradient(100deg,rgba(194,105,47,.13),rgba(26,27,29,.85))}
+.single-identify .primary{min-width:230px}
+.single-identify .muted{font-size:12px;flex:1;min-width:200px}
+#workspace .upload-note{font-size:11px}
+#workspace .listing-side .preview-title{font-weight:750}
+#workspace .assistant-drawer{margin-top:12px}
+#salesTracker .sales-list-details,#salesTracker .claims-settings{margin-top:10px}
+#salesTracker .panel-head.sales-anchor{border-top:0}
+#expensesTracker .comp-summary{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+
 </style>
 </head>
 <body>
@@ -589,6 +604,11 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
         </div>
       </div>
     </section>
+    <div class="simple-access" id="aiAccessCodeField">
+      <label for="appAccessCode">AI access code</label>
+      <input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter once to identify and research cards">
+      <span>Needed only when using AI identification and sold-price research.</span>
+    </div>
     <details class="panel" id="bulkIntake" style="margin-bottom:16px" hidden>
       <summary style="cursor:pointer;list-style:none;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:12px">
         <span><strong style="font-size:14px">Bulk photo intake</strong><small style="display:block;color:#91a2ba;font-size:11px;margin-top:4px">Upload photos in the order you took them; mark where each new card begins</small></span>
@@ -597,7 +617,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
       <div class="panel-body" style="border-top:1px solid #26354b">
         <div class="field"><label for="bulkPhotoFiles">Select multiple card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
-        <div class="field" id="aiAccessCodeField" style="margin:12px 0"><label for="appAccessCode">Workspace access code</label><input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter your access code" style="max-width:360px"><small class="muted">Required to process cards with AI and search sold listings. Your OpenAI key stays on the server.</small></div>
+
         <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Process batch — identify &amp; research</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">One combined AI pass groups photos, identifies each card, and decides which cards warrant sold research. Up to 40 photos per run. Common base cards may skip Trawl; promising cards get one basic or one detailed search. Low-confidence cards are flagged. Review the recommended publishing groups and confirm once; approved cards publish automatically at their assigned times.</p>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
@@ -610,7 +630,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
     </div>
   <div class="workspace" id="workspace" hidden>
     <section class="panel">
-      <div class="panel-head"><h2>1. Card photos & details</h2><span class="muted">Front + back</span></div>
+      <div class="panel-head"><h2>Add card photos</h2><span class="muted">Front and back</span></div>
       <div class="panel-body">
         <div class="upload-grid">
           <div class="drop" id="frontDrop"><input class="photo-input" id="frontFile" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><img id="frontPreview" alt="Front of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Front of card</strong><span>Click to add photo</span></div></div>
@@ -628,16 +648,14 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
         <div class="upload-note">Photos are saved in this browser. Upload them securely to eBay before creating a listing—no Imgur or public image-hosting account.</div>
          <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button">Upload photos to eBay</button></div>
          <div class="muted" id="photoUploadStatus" aria-live="polite">Select a front and/or back photo, then test the eBay upload.</div>
+        <div class="single-identify">
+          <button class="primary" id="analyzeCard" type="button">Identify card &amp; prepare listing</button>
+          <span class="muted" id="aiImportStatus" aria-live="polite">Add the front and back photos, then let DoerfDugout fill in the card details.</span>
+        </div>
         <details class="workflow-tools" id="researchTools">
-          <summary><span><strong>Research tools</strong><small>AI card recognition · 90-day sold comps</small></span><span class="tools-state">Optional</span></summary>
+          <summary><span><strong>Sold-price research</strong><small>Look up recent matching sales</small></span><span class="tools-state">Optional</span></summary>
           <div class="workflow-tools-body">
-          <div class="ai-import">
-            <div class="ai-import-head"><strong>AI card recognition</strong><span>Direct photo analysis</span></div>
-            <p>Enter your workspace access code only when using AI card identification, the AI listing assistant, or a fresh sold-comps search. Your OpenAI key stays on the server.</p>
-            
-            <div class="ai-import-actions"><button class="primary" id="analyzeCard" type="button">Identify card + find comps</button></div>
-            <div class="muted" id="aiImportStatus" aria-live="polite">One click identifies the card and automatically searches 90-day sold listings. Review every match before using the price guidance.</div>
-          </div>
+
           <div class="ai-import" id="compsPanel">
             <div class="ai-import-head"><strong>90-day sold comps</strong><span>Accuracy-first matching</span></div>
             <div class="ai-import-actions"><button class="secondary" id="findComps" type="button">Find matching sold cards</button></div>
@@ -650,7 +668,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
         
 
         <details class="card-details" id="cardDetails">
-          <summary><span><strong>Card details</strong><small>Review identification and condition before staging</small></span><span class="tools-state">Edit details</span></summary>
+          <summary><span><strong>Card details</strong><small>Check the player, set, card number and condition</small></span><span class="tools-state">Optional edits</span></summary>
           <div class="card-details-body">
           <div class="fields">
             <div class="field full"><label for="cardName">Player / card name</label><input id="cardName" placeholder="Identified after card upload"></div>
@@ -669,7 +687,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
     </section>
     <section class="listing-side">
       <div class="panel preview">
-        <div class="panel-head"><h2>3. Listing preview</h2><span class="muted">Editable fields</span></div>
+        <div class="panel-head"><h2>Listing details</h2><span class="muted">Check before saving</span></div>
         <div class="panel-body">
           <div class="field"><label for="title">eBay title</label><input id="title" maxlength="80" placeholder="Card title will appear here"></div>
           <div class="preview-grid" style="margin-top:14px"><div><div class="preview-title" id="previewTitle">Your listing title will appear here</div><div class="preview-desc" id="previewDescription">Your description will appear here after card details are added.</div></div><div class="price" id="previewPrice">$1.49</div></div>
@@ -680,7 +698,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
             <div class="field"><label for="weight">Package weight</label><input id="weight" value="3 oz"></div>
             <div class="field full"><label for="description">Description</label><textarea id="description" placeholder="Listing description will be prepared here"></textarea></div>
           </div>
-          <div class="actions"><button class="primary" id="addToBatch" type="button">Add card to batch</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
+          <div class="actions"><button class="primary" id="addToBatch" type="button">Save listing</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
           <div class="notice">Safety check: Stage eBay offer creates an unpublished eBay Inventory API offer. It may not appear in Seller Hub Drafts. DoerfDugout does not publish offers.</div>
         </div>

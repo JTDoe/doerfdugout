@@ -1,0 +1,161 @@
+import { getStore } from "@netlify/blobs";
+
+const MARKETPLACE = "EBAY_US";
+const CATEGORY_ID = "261328";
+const MERCHANT_LOCATION_KEY = "doerfdugout-home-77316";
+const LISTING_POLICIES = {
+  fulfillmentPolicyId: "405963247023",
+  paymentPolicyId: "405963492023",
+  returnPolicyId: "405963248023"
+};
+
+async function readJson(response) {
+  const raw = await response.text();
+  try { return raw ? JSON.parse(raw) : {}; }
+  catch { return { raw: raw.slice(0, 500) }; }
+}
+function makeAspects(card) {
+  const aspects = {
+    "Sport": ["Baseball"], "Player/Athlete": [card.name], "Season": [card.year],
+    "Manufacturer": ["Topps"], "Set": [card.set], "Team": [card.team],
+    "League": ["Major League Baseball (MLB)"], "Type": ["Sports Trading Card"],
+    "Year Manufactured": [card.year], "Card Size": ["Standard"], "Language": ["English"],
+    "Autographed": ["No"], "Original/Licensed Reprint": ["Original"]
+  };
+  if (card.number) aspects["Card Number"] = [card.number];
+  if (card.parallel) aspects["Parallel/Variety"] = [card.parallel];
+  if (/\\b(RC|rookie)\\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
+  return Object.fromEntries(Object.entries(aspects).filter(([, values]) => values.every(Boolean)));
+}
+async function getEbayAuth() {
+  const secretStore = getStore("doerfdugout-secrets");
+  const saved = await secretStore.get("ebay-oauth", { type: "json" });
+  if (!saved?.refresh_token) throw new Error("No saved eBay authorization.");
+  const { EBAY_CLIENT_ID, EBAY_CLIENT_SECRET } = process.env;
+  if (!EBAY_CLIENT_ID || !EBAY_CLIENT_SECRET) throw new Error("eBay credentials are not configured.");
+  const basic = Buffer.from(EBAY_CLIENT_ID + ":" + EBAY_CLIENT_SECRET).toString("base64");
+  const response = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
+    method: "POST",
+    headers: { Authorization: "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: saved.refresh_token })
+  });
+  const token = await readJson(response);
+  if (!response.ok || !token.access_token) throw new Error(token.error || "eBay authorization refresh failed.");
+  return { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US" };
+}
+async function ebayFetch(url, auth, options = {}) {
+  const response = await fetch(url, { ...options, headers: { ...auth, ...(options.headers || {}) } });
+  const data = await readJson(response);
+  return { response, data };
+}
+async function publishOne(job, auth, offerStore, queueStore, key) {
+  const card = job.card;
+  const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
+  const sku = "DD-" + (suffix || card.id);
+  const recorded = await offerStore.get(sku, { type: "json" });
+  const search = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth);
+  if (!search.response.ok) throw new Error("eBay could not check existing offers for this card.");
+  let offer = (search.data.offers || [])[0] || null;
+  if (recorded?.offerId && offer && offer.offerId !== recorded.offerId) throw new Error("A different offer was found for this SKU. Manual review is required.");
+  if (!offer) {
+    const conditionMap = {
+      "Near Mint or Better": "USED_EXCELLENT", "Excellent": "USED_EXCELLENT",
+      "Very Good": "USED_VERY_GOOD", "Good": "USED_GOOD", "Acceptable": "USED_ACCEPTABLE"
+    };
+    const imageUrls = [card.photoUrls.front, card.photoUrls.back].filter(Boolean);
+    const description = card.description + "\n\nPlease review all photos for the exact card and its condition.";
+    const inventoryItem = {
+      availability: { shipToLocationAvailability: { quantity: 1 } },
+      condition: conditionMap[card.condition] || "USED_EXCELLENT",
+      product: { title: card.title, description, imageUrls, aspects: makeAspects(card) }
+    };
+    const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      body: JSON.stringify(inventoryItem)
+    });
+    if (!item.response.ok && item.response.status !== 204) throw new Error(item.data.errors?.[0]?.message || "eBay could not save the inventory item.");
+
+    const pricingSummary = card.format === "AUCTION"
+      ? { auctionStartPrice: { value: Number(card.price).toFixed(2), currency: "USD" } }
+      : { price: { value: Number(card.price).toFixed(2), currency: "USD" } };
+    const payload = {
+      sku, marketplaceId: MARKETPLACE, format: card.format, categoryId: CATEGORY_ID,
+      listingDescription: description,
+      ...(card.format === "AUCTION" ? { listingDuration: "DAYS_7" } : {}),
+      pricingSummary, merchantLocationKey: MERCHANT_LOCATION_KEY, listingPolicies: LISTING_POLICIES
+    };
+    const created = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer", auth, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      body: JSON.stringify(payload)
+    });
+    if (!created.response.ok || !created.data.offerId) throw new Error(created.data.errors?.[0]?.message || "eBay could not create the offer.");
+    offer = { offerId: created.data.offerId, status: "UNPUBLISHED" };
+    await offerStore.setJSON(sku, {
+      offerId: offer.offerId, createdAt: new Date().toISOString(), cardId: card.id,
+      title: card.title, format: card.format, price: card.price, status: "UNPUBLISHED"
+    });
+  }
+
+  if (offer.status === "PUBLISHED") {
+    const record = { ...job, status: "published", offerId: offer.offerId, listingId: offer.listingId || null, publishedAt: new Date().toISOString(), lastError: "" };
+    await queueStore.setJSON(key, record);
+    await offerStore.setJSON(sku, { ...(recorded || {}), offerId: offer.offerId, cardId: card.id, title: card.title, format: card.format, price: card.price, status: "PUBLISHED", listingId: record.listingId, publishedAt: record.publishedAt });
+    return;
+  }
+
+  await queueStore.setJSON(key, { ...job, status: "publishing", offerId: offer.offerId, sku, lastAttemptAt: new Date().toISOString() });
+  const published = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offer.offerId) + "/publish", auth, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }, body: "{}"
+  });
+  if (!published.response.ok) throw new Error(published.data.errors?.[0]?.message || "eBay did not confirm publication.");
+  const listingId = published.data.listingId || null;
+  const publishedAt = new Date().toISOString();
+  await queueStore.setJSON(key, { ...job, status: "published", offerId: offer.offerId, sku, listingId, publishedAt, lastError: "" });
+  await offerStore.setJSON(sku, { offerId: offer.offerId, createdAt: recorded?.createdAt || publishedAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: "PUBLISHED", listingId, publishedAt });
+}
+
+export default async () => {
+  const queueStore = getStore("doerfdugout-publish-queue");
+  const offerStore = getStore("doerfdugout-ebay-offers");
+  const { blobs = [] } = await queueStore.list({ prefix: "job-" });
+  const now = Date.now();
+  const due = [];
+  for (const entry of blobs) {
+    const loaded = await queueStore.getWithMetadata(entry.key, { type: "json" });
+    const job = loaded?.data;
+    if (!job || !["scheduled", "retry"].includes(job.status) || new Date(job.scheduledAt).getTime() > now) continue;
+    if (job.nextAttemptAt && new Date(job.nextAttemptAt).getTime() > now) continue;
+    // Claim the job atomically so overlapping invocations cannot publish it twice.
+    try {
+      await queueStore.setJSON(entry.key, { ...job, status: "publishing", lockedAt: new Date().toISOString() }, { onlyIfMatch: loaded.etag });
+      due.push({ key: entry.key, job: { ...job, status: "publishing", lockedAt: new Date().toISOString() } });
+    } catch {}
+    if (due.length >= 8) break;
+  }
+  if (!due.length) return;
+  let auth;
+  try { auth = await getEbayAuth(); }
+  catch (error) {
+    for (const item of due) await queueStore.setJSON(item.key, { ...item.job, status: "retry", attempts: Number(item.job.attempts || 0) + 1, lastError: error.message, nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000).toISOString() });
+    return;
+  }
+  await Promise.all(due.map(async ({ key, job }) => {
+    try {
+      await publishOne(job, auth, offerStore, queueStore, key);
+    } catch (error) {
+      const attempts = Number(job.attempts || 0) + 1;
+      const permanent = attempts >= 8;
+      const delayMinutes = Math.min(60, Math.pow(2, Math.min(attempts, 6)));
+      await queueStore.setJSON(key, {
+        ...job, status: permanent ? "failed" : "retry", attempts,
+        lastError: String(error.message || "Publishing failed").slice(0, 400),
+        nextAttemptAt: permanent ? null : new Date(Date.now() + delayMinutes * 60 * 1000).toISOString(),
+        lastAttemptAt: new Date().toISOString()
+      });
+    }
+  }));
+};
+
+export const config = { schedule: "* * * * *" };

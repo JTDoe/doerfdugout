@@ -1071,6 +1071,11 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    if(!front||!back)reviewReasons.push("Front or back photo assignment needs confirmation");
    if(researchTier==="review")reviewReasons.push(group.researchReason||"Research category needs manual review");
    if(!String(card.cardName||"").trim())reviewReasons.push("Card identity is missing");
+   if(!String(card.year||"").trim())reviewReasons.push("Year is missing or unconfirmed");
+   if(!String(card.set||"").trim())reviewReasons.push("Set is missing or unconfirmed");
+   if(!String(card.number||"").trim())reviewReasons.push("Card number is missing or unconfirmed");
+   if(!String(card.team||"").trim())reviewReasons.push("Team is missing or unconfirmed");
+   if(!String(card.conditionRecommendation||"").trim()||String(card.conditionRecommendation).toLowerCase()==="needs review")reviewReasons.push("Condition needs confirmation");
    if((researchTier==="basic"||researchTier==="detailed")&&!String(card.compsQuery||"").trim())reviewReasons.push("No reliable sold-search query");
    const needsReview=reviewReasons.length>0;
    const id="DD-"+Date.now()+"-"+Math.floor(Math.random()*100000)+"-"+groupIndex;
@@ -1300,7 +1305,7 @@ function renderBulkScheduleReview(){
     const select=document.createElement("select");select.className="batch-status";select.setAttribute("aria-label","Publishing destination for "+name.textContent);
     [["now","Publish now / next auction window"],["queue","Regular queue"],["sunday","Sunday auction"],["review","Needs review"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);});
     select.value=item.status==="Needs review"?"review":item.bulkDestination;select.disabled=item.status==="Needs review";select.addEventListener("change",()=>{item.bulkDestination=select.value;renderBulkScheduleReview();});
-    controls.append(select);row.append(info,controls);$("bulkReviewCards").append(row);
+    if(item.status==="Needs review"){const review=document.createElement("button");review.type="button";review.className="tiny-button";review.textContent="Review details";review.addEventListener("click",()=>{ $("bulkScheduleReview").hidden=true;document.querySelector('.top-nav a[href="#workspace"]')?.click();loadBatchCard(item.id);});controls.append(review);}else controls.append(select);row.append(info,controls);$("bulkReviewCards").append(row);
   });
   $("bulkReviewStatus").textContent="Auction start time: 7:30 PM Central, seven days. Sunday group starts Sunday at 7:30 PM and ends the following Sunday. BIN can publish at any time.";
   panel.hidden=false;
@@ -1718,6 +1723,14 @@ $("addToBatch").addEventListener("click",async()=>{
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}
     Object.assign(item,details);
+    if(item.bulkAiProcessed){
+      const reasons=[];
+      if(!item.name||!item.year||!item.set||!item.number||!item.team)reasons.push("Complete the player, year, set, card number, and team.");
+      if(!item.condition||String(item.condition).toLowerCase()==="needs review")reasons.push("Confirm the card condition.");
+      item.reviewReasons=reasons;
+      item.status=reasons.length?"Needs review":"Queued";
+      item.bulkDestination=reasons.length?"review":recommendedBulkDestination(item);
+    }
     try { await saveCardPhotos(item.id); } catch(error) { $("statusLine").textContent="Details updated, but photo storage failed in this browser."; }
     selectedPhotos={front:null,back:null};
     stopEditing();

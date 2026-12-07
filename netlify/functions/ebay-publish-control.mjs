@@ -5,7 +5,7 @@ const MARKETPLACE = "EBAY_US";
 const LOCATION = "doerfdugout-home-77316";
 const POLICIES = {
   fulfillmentPolicyId: "405963247023",
-  paymentPolicyId: "405963492023",
+  paymentPolicyId: "405963249023",
   returnPolicyId: "405963248023"
 };
 function json(status, body) { return new Response(JSON.stringify(body), { status, headers }); }

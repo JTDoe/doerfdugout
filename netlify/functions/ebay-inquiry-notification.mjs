@@ -63,8 +63,8 @@ async function verifyNotification(notificationBody, signatureHeader) {
   // Match eBay's Node SDK PEM formatting exactly. Its KEY_END constant
   // includes a leading newline, so the footer is separated by two newlines.
   const pem = String(keyData.key)
-    .replace(/-----BEGIN PUBLIC KEY-----/, "-----BEGIN PUBLIC KEY-----\n")
-    .replace(/-----END PUBLIC KEY-----/, "\n\n-----END PUBLIC KEY-----");
+    .replace(/-----BEGIN PUBLIC KEY-----/, "-----BEGIN PUBLIC KEY-----\n\n")
+    .replace(/-----END PUBLIC KEY-----/, "\n-----END PUBLIC KEY-----");
   const verifier = crypto.createVerify("ssl3-sha1");
   verifier.update(JSON.stringify(notificationBody));
   return verifier.verify(pem, signature.signature, "base64");

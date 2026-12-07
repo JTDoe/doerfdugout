@@ -104,6 +104,7 @@ export default async request => {
     }
     await notificationStore.setJSON("setup", {
       endpoint, alertEmail: EMAIL, destinationId,
+      verificationToken: prior.verificationToken || null,
       subscriptionId: subscription.subscriptionId || null,
       destinationStatus: destination.status || "ENABLED",
       subscriptionStatus: subscription.status || "ENABLED",

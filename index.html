@@ -1053,7 +1053,9 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    const reviewReasons=[...uncertainties];
    if(group.confidence==="low"||card.confidence==="low")reviewReasons.push("Low AI identification/grouping confidence");
    if(!front||!back)reviewReasons.push("Front or back photo assignment needs confirmation");
-   if(researchTier==="review")reviewReasons.push(group.researchReason||"Research category needs manual review");\n   if(!String(card.cardName||"").trim())reviewReasons.push("Card identity is missing");\n   if((researchTier==="basic"||researchTier==="detailed")&&!String(card.compsQuery||"").trim())reviewReasons.push("No reliable sold-search query");
+   if(researchTier==="review")reviewReasons.push(group.researchReason||"Research category needs manual review");
+   if(!String(card.cardName||"").trim())reviewReasons.push("Card identity is missing");
+   if((researchTier==="basic"||researchTier==="detailed")&&!String(card.compsQuery||"").trim())reviewReasons.push("No reliable sold-search query");
    const needsReview=reviewReasons.length>0;
    const id="DD-"+Date.now()+"-"+Math.floor(Math.random()*100000)+"-"+groupIndex;
    const name=String(card.cardName||"").trim();

@@ -102,7 +102,7 @@ main[data-view="listing"] .intro h1{font-size:30px}
 
 #offers .batch-card-details{min-width:0}
 #offers .batch-thumb{width:54px;height:72px;flex:0 0 54px;object-fit:cover;object-position:center;border-radius:7px;border:1px solid #40536d;background:#142238}
-#offers .batch-thumb.no-photo{visibility:hidden}
+#offers .batch-thumb.no-photo{visibility:visible;opacity:.45}
 #offers .batch-status{display:inline-flex;align-items:center;justify-content:center;font-weight:750;letter-spacing:.02em;white-space:nowrap;max-width:none;border-radius:7px;padding:7px 10px}
 #offers .batch-status-warning{background:#3a2a12;border-color:#b7791f;color:#ffd58a}
 #offers .batch-status-ready{background:#123529;border-color:#23845d;color:#9cf0c7}
@@ -2008,22 +2008,23 @@ function renderBatch(){
     if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
     const row=document.createElement("div");row.className="batch-row "+(item.status==="Needs review"?"draft-row-attention":"draft-row-ready");row.id="draft-"+CSS.escape(item.id);row.dataset.cardId=item.id;
     const info=document.createElement("div");info.className="batch-card-info";
-    const thumb=document.createElement("img");thumb.className="batch-thumb no-photo";thumb.alt="";thumb.loading="lazy";thumb.setAttribute("aria-hidden","true");thumb.onerror=()=>{thumb.removeAttribute("src");thumb.classList.add("no-photo");};
+    const thumb=document.createElement("img");thumb.className="batch-thumb no-photo";thumb.alt="Card photo";thumb.loading="eager";thumb.setAttribute("aria-hidden","true");
+    const setQueueThumbnail=(source)=>{
+      if(!source)return;
+      thumb.onload=()=>{thumb.classList.remove("no-photo");};
+      thumb.onerror=()=>{thumb.removeAttribute("src");thumb.classList.add("no-photo");};
+      thumb.src=source;
+    };
     loadCardPhotos(item.id).then(photos=>{
-      const stored=photos?.front||photos?.back;
-      // Current records wrap image bytes in {blob,...}; older records may be File/Blob.
-      const photo=stored instanceof Blob?stored:(stored?.blob instanceof Blob?stored.blob:null);
-      if(photo&&photo.size&&String(photo.type||"").startsWith("image/")){
-        const url=URL.createObjectURL(photo);thumb.onload=()=>thumb.classList.remove("no-photo");thumb.src=url;thumb.dataset.objectUrl=url;
+      // Prefer the first valid saved image, not merely the first non-empty record.
+      const photo=getStoredPhotoBlob(photos?.front)||getStoredPhotoBlob(photos?.back);
+      if(photo){
+        const url=URL.createObjectURL(photo);thumb.dataset.objectUrl=url;setQueueThumbnail(url);
       }else{
-        const fallback=item.photoUrls?.front||item.photoUrls?.back;
-        if(fallback){thumb.src=fallback;thumb.onerror=()=>thumb.classList.add("no-photo");}
-        else thumb.classList.add("no-photo");
+        setQueueThumbnail(item.photoUrls?.front||item.photoUrls?.back||"");
       }
     }).catch(()=>{
-      const fallback=item.photoUrls?.front||item.photoUrls?.back;
-      if(fallback){thumb.src=fallback;thumb.onerror=()=>thumb.classList.add("no-photo");}
-      else thumb.classList.add("no-photo");
+      setQueueThumbnail(item.photoUrls?.front||item.photoUrls?.back||"");
     });
     const details=document.createElement("div");details.className="batch-card-details";
     const open=document.createElement("button");open.className="batch-name-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Edit this card";open.addEventListener("click",()=>openDraftForEditing(item.id));

@@ -137,7 +137,8 @@ export default async request => {
         if (record) claims.push(record);
       }
       claims.sort((a,b) => String(a.claimEligibleAt || a.detectedAt || "").localeCompare(String(b.claimEligibleAt || b.detectedAt || "")));
-      return json(200, { ok: true, claims, count: claims.length });
+      const notificationHealth = await store.get("_notification-health", { type: "json" });
+      return json(200, { ok: true, claims, count: claims.length, notificationHealth: notificationHealth || null });
     } catch { return json(500, { ok: false, error: "Could not load claim records." }); }
   }
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
@@ -147,6 +148,13 @@ export default async request => {
     try { body = JSON.parse(rawBody); } catch { return json(400, { ok: false, error: "Invalid notification JSON." }); }
     const signature = request.headers.get("x-ebay-signature");
     if (!await verifyNotification(JSON.stringify(body), signature)) return json(412, { ok: false, error: "Notification signature validation failed." });
+    const healthStore = getStore("doerfdugout-claims");
+    await healthStore.setJSON("_notification-health", {
+      receivedAt: new Date().toISOString(),
+      topic: body?.metadata?.topic || "",
+      notificationId: body?.notification?.notificationId || "",
+      publishAttemptCount: body?.notification?.publishAttemptCount ?? null
+    });
     if (body?.metadata?.topic !== "ORDER_INQUIRY_ACTIVITY") return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
     const data = body?.notification?.data || {};
     const inquiry = data.orderInquiry || {};

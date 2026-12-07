@@ -1580,6 +1580,13 @@ async function loadBatchCard(id){
   syncPreview();
   // Editing a saved card is a local-only workflow. Never refresh sold comps here.
   $("statusLine").textContent=item.status==="Needs review"?"This card needs attention. Correct the details, then choose Save & Add to Queue. No AI or sold-comps calls will run.":"Editing saved card. Correct the details, then choose Save & Add to Queue. No AI or sold-comps calls will run.";
+  // Restore previously researched sold comps from the local 24-hour cache.
+  // This only redraws saved results; it never starts a new paid search.
+  const savedCompsQuery=currentCompsQuery||[$("cardName").value,$("year").value,$("set").value,$("number").value,$("parallel").value].filter(Boolean).join(" ").trim();
+  if(savedCompsQuery.length>=4){
+    const savedComps=readCachedComps(currentCompsCacheKey(savedCompsQuery));
+    if(savedComps){$("findComps").dataset.forceRefresh="false";$("findComps").click();}
+  }
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function stopEditing(){

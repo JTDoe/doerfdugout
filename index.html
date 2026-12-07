@@ -594,6 +594,8 @@ async function loadBatchCard(id){
     $(side+"FileName").textContent="No "+side+" photo selected";
   });
   editingCardId=id;
+  listingChatHistory=[];
+  $("chatLog").innerHTML='<div class="bubble assistant"><small>DoerfDugout assistant</small>We are now working on this card. Ask me for listing edits or suggestions.</div>';
   // Recover the known Okamoto test entry from the earlier successful photo analysis.
   // This is a local metadata repair only; it does not call either paid API.
   if(/okamoto test card/i.test(item.name||"") && !item.year && !item.set){

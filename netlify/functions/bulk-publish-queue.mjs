@@ -2,7 +2,7 @@ import { getStore } from "@netlify/blobs";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MARKETPLACE = "EBAY_US";
-const IMAGE_HOST = /(^|\\.)ebayimg\\.com$/i;
+const IMAGE_HOST = /(^|\.)ebayimg\.com$/i;
 
 function json(status, body) {
   return new Response(JSON.stringify(body), { status, headers });
@@ -40,7 +40,7 @@ function safeJob(job) {
     },
     scheduleType: clean(job.scheduleType, 20) || "standard",
     scheduledAt: scheduledAt.toISOString(),
-    scheduledDate: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(job?.scheduledDate || "")) ? String(job.scheduledDate) : scheduledAt.toISOString().slice(0, 10),
+    scheduledDate: /^\d{4}-\d{2}-\d{2}$/.test(String(job?.scheduledDate || "")) ? String(job.scheduledDate) : scheduledAt.toISOString().slice(0, 10),
     status: "scheduled", attempts: 0, createdAt: new Date().toISOString()
   };
 }

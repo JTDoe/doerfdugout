@@ -1040,7 +1040,19 @@ async function refreshClaims() {
     }
     claimRecords=data.claims||[];
     renderClaims();
-    const received = data.notificationHealth?.receivedAt ? " · last eBay event received "+new Date(data.notificationHealth.receivedAt).toLocaleString() : "";
+    const health=data.notificationHealth||null;
+    let received="";
+    if(health?.processingStatus==="verified"){
+      received=" · eBay webhook verified "+new Date(health.receivedAt||health.requestReceivedAt).toLocaleString();
+    }else if(health?.processingStatus==="signature_rejected"){
+      received=" · eBay reached webhook "+new Date(health.requestReceivedAt).toLocaleString()+" but signature was rejected";
+    }else if(health?.processingStatus==="signature_check_error"){
+      received=" · eBay reached webhook "+new Date(health.requestReceivedAt).toLocaleString()+" but signature check errored: "+(health.verificationError||"unknown error");
+    }else if(health?.requestReceivedAt){
+      received=" · eBay webhook reached "+new Date(health.requestReceivedAt).toLocaleString()+" ("+(health.processingStatus||"received")+")";
+    }else{
+      received=" · no eBay webhook event recorded yet";
+    }
     status.textContent=claimRecords.length+" buyer refund inquiry record(s) · last checked "+new Date().toLocaleString()+received+". Tracking confirmation and status are saved in this browser.";
   } catch(error) { status.textContent="Could not refresh claims: "+(error.message||"network error"); }
   finally { if(button)button.disabled=false; }

@@ -31,11 +31,14 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
 <main>
   <div class="intro">
     <div><div class="eyebrow">Listing studio · 01</div><h1>Build your next listing</h1><p>Upload the card, work through the details, and review everything before it becomes an eBay draft.</p></div>
-    <div class="pill">Private seller workspace · Drafts only</div>
+    <div class="pill">Private seller workspace · Unpublished offers only</div>
   </div>
   <section class="panel batch-panel">
-    <div class="panel-head"><h2>Batch queue</h2><span class="batch-count" id="batchCount">0 cards queued</span></div>
+    <div class="panel-head"><h2>Batch &amp; staged offers</h2><span class="batch-count" id="batchCount">0 cards queued</span></div>
     <div class="panel-body">
+      <p class="muted" style="margin:0 0 12px">Unpublished Inventory API offers are tracked here. They may not appear in Seller Hub Drafts. Keep this queue until each offer is managed.</p>
+      <div class="panel-head" style="padding:0 0 8px;border:0"><h3 style="font-size:12px;margin:0">Staged eBay offers</h3><span class="batch-count" id="stagedOfferCount">0 offers</span></div>
+      <div class="batch-list" id="stagedOfferList" style="margin-bottom:14px"><div class="batch-empty">No eBay offers have been staged yet.</div></div>
       <div class="batch-empty" id="batchEmpty">Your cards will appear here as you add them. Each card stays a separate eBay listing.</div>
       <div class="batch-list" id="batchList" hidden></div>
       <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear session queue</button><span class="muted">Statuses save in this browser · eBay updates will be verified separately</span></div>
@@ -102,7 +105,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
           </div>
           <div class="actions"><button class="primary" id="addToBatch" type="button">Add card to batch</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
-          <div class="notice">Safety check: Create eBay draft makes a separate unpublished offer. DoerfDugout never publishes it; review and publish batches manually in Seller Hub.</div>
+          <div class="notice">Safety check: Create eBay draft creates an unpublished eBay Inventory API offer. It may not appear in Seller Hub Drafts. DoerfDugout does not publish offers.</div>
         </div>
       </div>
     </section>
@@ -578,6 +581,23 @@ async function stageBatchCardOnEbay(item) {
   }
 }
 function renderBatch(){
+  const staged = batch.filter(item => item.offerId);
+  $("stagedOfferCount").textContent = staged.length + (staged.length === 1 ? " offer" : " offers");
+  $("stagedOfferList").innerHTML = "";
+  if (!staged.length) {
+    const empty = document.createElement("div"); empty.className = "batch-empty"; empty.textContent = "No eBay offers have been staged yet."; $("stagedOfferList").append(empty);
+  } else {
+    staged.forEach(item => {
+      const row = document.createElement("div"); row.className = "batch-row";
+      const info = document.createElement("div");
+      const name = document.createElement("div"); name.className = "batch-name"; name.textContent = item.title || item.name || "Untitled card";
+      const meta = document.createElement("div"); meta.className = "batch-meta"; meta.textContent = "Offer ID " + item.offerId + " · " + (item.ebayStatus || "Status not recorded") + " · " + (item.ebayCreatedAt ? new Date(item.ebayCreatedAt).toLocaleString() : "Time unavailable");
+      const details = document.createElement("div"); details.className = "batch-meta"; details.textContent = item.format + " · $" + Number(item.price || 0).toFixed(2);
+      info.append(name, meta, details);
+      const status = document.createElement("span"); status.className = "batch-status"; status.textContent = item.ebayStatus || "Unknown";
+      row.append(info, status); $("stagedOfferList").append(row);
+    });
+  }
   $("batchCount").textContent = batch.length + (batch.length === 1 ? " card queued" : " cards queued");
   $("batchEmpty").hidden = batch.length > 0;
   $("batchList").hidden = batch.length === 0;

@@ -55,7 +55,10 @@ async function publishOne(job, auth, offerStore, queueStore, key) {
   const recorded = await offerStore.get(sku, { type: "json" });
   const search = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth);
   if (!search.response.ok) throw new Error("eBay could not check existing offers for this card.");
-  let offer = (search.data.offers || [])[0] || null;
+  const matches = Array.isArray(search.data.offers) ? search.data.offers : [];
+  let offer = matches.find(item => recorded?.offerId && item.offerId === recorded.offerId) || (matches.length === 1 ? matches[0] : null);
+  if (matches.length > 1 && !offer) throw new Error("Multiple eBay offers were found for this SKU. Manual review is required.");
+  if (recorded?.offerId && !offer) throw new Error("A prior offer ID is recorded but eBay did not return it by SKU. No replacement offer was created; manual review is required.");
   if (recorded?.offerId && offer && offer.offerId !== recorded.offerId) throw new Error("A different offer was found for this SKU. Manual review is required.");
   if (!offer) {
     const conditionMap = {

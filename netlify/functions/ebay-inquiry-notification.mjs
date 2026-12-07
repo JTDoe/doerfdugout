@@ -11,24 +11,19 @@ async function readJson(response) {
   const raw = await response.text();
   try { return raw ? JSON.parse(raw) : {}; } catch { return { raw: raw.slice(0, 300) }; }
 }
-function endpointUrl(request) {
-  const configured = process.env.EBAY_NOTIFICATION_ENDPOINT;
-  if (configured) return configured;
-  const url = new URL(request.url);
-  return url.origin + url.pathname;
-}
 async function challengeResponse(request) {
   const url = new URL(request.url);
   const challengeCode = url.searchParams.get("challenge_code");
-  let verificationToken = process.env.EBAY_NOTIFICATION_VERIFICATION_TOKEN || "";
-  if (!verificationToken) {
-    try {
-      const config = await getStore("doerfdugout-notification-config").get("setup", { type: "json" });
-      verificationToken = config?.verificationToken || "";
-    } catch {}
+  let config = {};
+  try {
+    config = await getStore("doerfdugout-notification-config").get("setup", { type: "json" }) || {};
+  } catch {}
+  const endpoint = config.endpoint || process.env.EBAY_NOTIFICATION_ENDPOINT || (url.origin + url.pathname);
+  const verificationToken = config.verificationToken || "";
+  if (!challengeCode || !verificationToken) {
+    console.error("eBay challenge setup missing", JSON.stringify({ hasChallenge: Boolean(challengeCode), hasSavedToken: Boolean(verificationToken), hasSavedEndpoint: Boolean(config.endpoint) }));
+    return json(400, { error: "Notification endpoint verification is not configured." });
   }
-  if (!challengeCode || !verificationToken) return json(400, { error: "Notification endpoint verification is not configured." });
-  const endpoint = endpointUrl(request);
   const challengeResponse = crypto.createHash("sha256")
     .update(challengeCode + verificationToken + endpoint)
     .digest("hex");

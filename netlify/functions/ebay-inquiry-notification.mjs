@@ -20,7 +20,13 @@ function endpointUrl(request) {
 async function challengeResponse(request) {
   const url = new URL(request.url);
   const challengeCode = url.searchParams.get("challenge_code");
-  const verificationToken = process.env.EBAY_NOTIFICATION_VERIFICATION_TOKEN;
+  let verificationToken = process.env.EBAY_NOTIFICATION_VERIFICATION_TOKEN || "";
+  if (!verificationToken) {
+    try {
+      const config = await getStore("doerfdugout-notification-config").get("setup", { type: "json" });
+      verificationToken = config?.verificationToken || "";
+    } catch {}
+  }
   if (!challengeCode || !verificationToken) return json(400, { error: "Notification endpoint verification is not configured." });
   const endpoint = endpointUrl(request);
   const challengeResponse = crypto.createHash("sha256")

@@ -96,8 +96,14 @@ export default async request => {
 
     const topicData = await call("/topic/" + encodeURIComponent(TOPIC), applicationToken);
     const payloadOptions = topicData.supportedPayloads || [];
-    const payload = payloadOptions.find(item => item.format === "JSON" && item.deliveryProtocol === "HTTPS") || payloadOptions[0];
+    // eBay's topic schema represents format as an array (for example ["JSON"]),
+    // while createSubscription expects one format string.
+    const payload = payloadOptions.find(item =>
+      (Array.isArray(item.format) ? item.format.includes("JSON") : item.format === "JSON")
+      && item.deliveryProtocol === "HTTPS"
+    ) || payloadOptions.find(item => item.deliveryProtocol === "HTTPS") || payloadOptions[0];
     if (!payload) throw new Error("eBay did not return a supported payload format for ORDER_INQUIRY_ACTIVITY.");
+    const supportedFormat = Array.isArray(payload.format) ? payload.format[0] : payload.format;
     const destinationId = destination?.destinationId || destination?.id || destination?.destination?.destinationId;
     if (!destinationId) {
       throw new Error("eBay accepted the destination request but the follow-up destination list did not include its ID. The destination may already exist; retrying setup will look it up again.");
@@ -112,8 +118,8 @@ export default async request => {
         status: "ENABLED",
         payload: {
           deliveryProtocol: payload.deliveryProtocol,
-          format: payload.format,
-          schemaVersion: payload.schemaVersion
+          format: supportedFormat,
+          schemaVersion: payload.schemaVersion || topicData.schemaVersion
         }
       };
       if (!subscriptionPayload.payload.deliveryProtocol || !subscriptionPayload.payload.format || !subscriptionPayload.payload.schemaVersion) {

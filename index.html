@@ -675,7 +675,7 @@ function renderSales(){
   $("salesCancelled").textContent=String(salesRecords.filter(s=>s.status==="Cancelled").length);
   $("salesCount").textContent=String(salesRecords.length);
   $("salesList").innerHTML="";
-  if(!salesRecords.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No matched eBay sales yet."; $("salesList").append(empty);return;}
+  if(!salesRecords.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No matched eBay sales yet."; $("salesList").append(empty);renderBatch();return;}
   salesRecords.slice(0,30).forEach(s=>{
     const row=document.createElement("div");row.className="batch-row";
     const info=document.createElement("div");
@@ -686,6 +686,7 @@ function renderSales(){
     const status=document.createElement("span");status.className="batch-status";status.textContent=s.status;
     row.append(info,status);$("salesList").append(row);
   });
+  renderBatch();
 }
 renderSales();
 fetch("/.netlify/functions/ebay-sales-sync").then(r=>r.json()).then(data=>{

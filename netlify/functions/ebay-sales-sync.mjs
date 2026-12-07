@@ -17,6 +17,24 @@ function money(amount) {
   const value = Number(amount?.value);
   return Number.isFinite(value) ? { value: value.toFixed(2), currency: amount.currency || "USD" } : null;
 }
+async function fetchShippingFulfillments(auth, order) {
+  if (!order?.orderId || order.orderFulfillmentStatus !== "FULFILLED") return [];
+  const response = await fetch(API + "/" + encodeURIComponent(order.orderId) + "/shipping_fulfillment", { headers: auth });
+  const data = await readJson(response);
+  if (!response.ok) return [];
+  const serviceCode = (Array.isArray(order.fulfillmentStartInstructions) ? order.fulfillmentStartInstructions : [])
+    .map(item => item.shippingStep?.shippingServiceCode)
+    .find(Boolean) || "";
+  return (Array.isArray(data.fulfillments) ? data.fulfillments : []).map(item => ({
+    fulfillmentId: item.fulfillmentId || "",
+    shippedDate: item.shippedDate || null,
+    shippingServiceCode: serviceCode,
+    shippingServiceName: serviceCode,
+    carrierCode: item.shippingCarrierCode || "",
+    trackingNumber: item.shipmentTrackingNumber || "",
+    lineItems: Array.isArray(item.lineItems) ? item.lineItems.map(entry => ({ lineItemId: entry.lineItemId || "", quantity: entry.quantity || 1 })) : []
+  }));
+}
 
 export default async (request) => {
   if (request.method === "GET") {
@@ -76,7 +94,10 @@ export default async (request) => {
       const payment = order.orderPaymentStatus || "UNKNOWN";
       const cancelState = order.cancelStatus?.cancelState || "";
       const fulfillment = order.orderFulfillmentStatus || "NOT_STARTED";
-      for (const line of (Array.isArray(order.lineItems) ? order.lineItems : [])) {
+      const orderLines = Array.isArray(order.lineItems) ? order.lineItems : [];
+      const hasKnownCard = orderLines.some(line => cardBySku.has(line.sku || line.legacyItemId || ""));
+      const shippingFulfillments = hasKnownCard ? await fetchShippingFulfillments(auth, order) : [];
+      for (const line of orderLines) {
         const sku = line.sku || line.legacyItemId || "";
         const card = cardBySku.get(sku) || null;
         const cancelStatus = order.cancelStatus?.cancelStatus || "";
@@ -99,14 +120,7 @@ export default async (request) => {
           lastModified: order.lastModifiedDate || null,
           lineItemTotal: money(line.lineItemCost),
           orderTotal: money(order.pricingSummary?.total),
-          shippingFulfillments: (Array.isArray(order.shippingFulfillments) ? order.shippingFulfillments : []).map(item => ({
-            shippedDate: item.shippedDate || null,
-            shippingServiceCode: item.shippingServiceCode || null,
-            shippingServiceName: item.shippingServiceName || null,
-            carrierCode: item.shipmentTrackingNumber ? (item.shippingCarrierCode || null) : null,
-            trackingNumber: item.shipmentTrackingNumber || null,
-            lineItems: Array.isArray(item.lineItems) ? item.lineItems.map(entry => ({ lineItemId: entry.lineItemId || null, quantity: entry.quantity || null })) : []
-          })),
+          shippingFulfillments: shippingFulfillments.filter(item => item.lineItems.some(entry => entry.lineItemId === String(line.lineItemId || ""))),
           syncedAt
         };
         await salesStore.setJSON(key, sale);

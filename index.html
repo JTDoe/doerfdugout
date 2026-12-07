@@ -39,7 +39,12 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
       <p class="muted" style="margin:0 0 12px">Unpublished Inventory API offers are tracked here. They may not appear in Seller Hub Drafts. Keep this queue until each offer is managed.</p>
       <div class="panel-head" style="padding:0 0 8px;border:0"><h3 style="font-size:12px;margin:0">Staged eBay offers</h3><span class="batch-count" id="stagedOfferCount">0 offers</span></div>
       <div class="batch-list" id="stagedOfferList" style="margin-bottom:14px"><div class="batch-empty">No eBay offers have been staged yet.</div></div>
-      <div class="panel-head sales-anchor" id="salesTracker" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
+      <div class="batch-empty" id="batchEmpty">Your cards will appear here as you add them. Each card stays a separate eBay listing.</div>
+      <div class="batch-list" id="batchList" hidden></div>
+      <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear session queue</button><span class="muted">Statuses save in this browser · eBay updates will be verified separately</span></div>
+    </div>
+  </section>
+  <section class="panel batch-panel" id="salesTracker"><div class="panel-body">      <div class="panel-head sales-anchor" style="padding:12px 0 8px;border-top:1px solid #26354b;border-bottom:0"><h3 style="font-size:12px;margin:0">Sales tracker</h3><button class="tiny-button" id="syncSales" type="button">Sync eBay sales</button></div>
       <p class="muted" id="salesSyncStatus" style="margin:0 0 6px">Automatic order tracking needs one-time eBay reauthorization.</p><p style="margin:0 0 10px;font-size:11px"><a href="/.netlify/functions/ebay-oauth-start" style="color:#93c5fd">Reconnect eBay for sales tracking</a></p>
       <div class="comp-summary" id="salesSummary">
         <div class="comp-stat"><b id="salesSold">0</b><span>Sold · awaiting payment</span></div>
@@ -49,11 +54,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px}.intro{display:flex;j
         <div class="comp-stat"><b id="salesCount">0</b><span>Matched sales</span></div>
       </div>
       <div class="batch-list" id="salesList"><div class="batch-empty">No synced sales yet.</div></div>
-      <div class="batch-empty" id="batchEmpty">Your cards will appear here as you add them. Each card stays a separate eBay listing.</div>
-      <div class="batch-list" id="batchList" hidden></div>
-      <div class="batch-actions"><button class="secondary" id="clearBatch" type="button">Clear session queue</button><span class="muted">Statuses save in this browser · eBay updates will be verified separately</span></div>
-    </div>
-  </section>
+</div></section>
   <div class="workspace" id="workspace">
     <section class="panel">
       <div class="panel-head"><h2>1. Card photos & details</h2><span class="muted">Front + back</span></div>

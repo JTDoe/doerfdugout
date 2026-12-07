@@ -19,6 +19,20 @@ function money(amount) {
 }
 
 export default async (request) => {
+  if (request.method === "GET") {
+    try {
+      const salesStore = getStore("doerfdugut-sales");
+      const list = await salesStore.list();
+      const sales = [];
+      for (const entry of (list.blobs || []).filter(x => !String(x.key).startsWith("_"))) {
+        const record = await salesStore.get(entry.key, { type: "json" });
+        if (record) sales.push(record);
+      }
+      sales.sort((a,b)=>String(b.saleDate||"").localeCompare(String(a.saleDate||"")));
+      const syncStatus = await salesStore.get("_sync_status", { type: "json" });
+      return json(200, { ok: true, syncedAt: syncStatus?.syncedAt || null, sales: sales.slice(0,500) });
+    } catch { return json(500, { ok: false, error: "Could not load saved sales." }); }
+  }
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
   try {
     const body = await request.json();
@@ -92,11 +106,12 @@ export default async (request) => {
     }
     const all = await salesStore.list();
     const records = [];
-    for (const key of (all.blobs || [])) {
+    for (const key of (all.blobs || []).filter(x => !String(x.key).startsWith("_"))) {
       const record = await salesStore.get(key.key, { type: "json" });
       if (record) records.push(record);
     }
     records.sort((a,b)=>String(b.saleDate||"").localeCompare(String(a.saleDate||"")));
+    await salesStore.setJSON("_sync_status", { syncedAt, matchedLineItems: matchedCount });
     return json(200, {
       ok: true, syncedAt, scannedOrders: orders.length,
       matchedLineItems: matchedCount, unmatchedPaidLineItems: unmatchedPaidCount,

@@ -1,0 +1,83 @@
+import { getStore } from "@netlify/blobs";
+
+const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const MARKETPLACE = "EBAY_US";
+const IMAGE_HOST = /(^|\\.)ebayimg\\.com$/i;
+
+function json(status, body) {
+  return new Response(JSON.stringify(body), { status, headers });
+}
+function validImage(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && IMAGE_HOST.test(url.hostname);
+  } catch { return false; }
+}
+function clean(value, max = 5000) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+function safeJob(job) {
+  const card = job?.card || {};
+  const id = clean(card.id, 100);
+  const format = clean(card.format, 20).toUpperCase();
+  const price = Number(card.price);
+  const scheduledAt = new Date(job?.scheduledAt);
+  if (!id || !clean(card.name, 120) || !clean(card.title, 80) || !clean(card.description, 4000)) throw new Error("A card is missing its ID, player, title, or description.");
+  if (!clean(card.year, 10) || !clean(card.set, 120) || !clean(card.number, 40) || !clean(card.team, 100)) throw new Error("Complete year, set, team, and card number before confirming the schedule.");
+  if (!["AUCTION", "FIXED_PRICE"].includes(format) || !Number.isFinite(price) || price <= 0) throw new Error("A card has an invalid listing format or price.");
+  if (format === "AUCTION" && clean(card.duration || "DAYS_7", 20) !== "DAYS_7") throw new Error("DoerfDugout bulk auctions must use the approved 7-day duration.");
+  if (!Number.isFinite(scheduledAt.getTime())) throw new Error("A card has an invalid scheduled publishing time.");
+  const photoUrls = card.photoUrls || {};
+  const urls = [photoUrls.front, photoUrls.back].filter(Boolean);
+  if (!urls.length || urls.some(url => !validImage(url))) throw new Error("Upload each approved card's photos to eBay before confirming the schedule.");
+  return {
+    id, card: {
+      id, name: clean(card.name, 120), year: clean(card.year, 10), set: clean(card.set, 120),
+      number: clean(card.number, 40), team: clean(card.team, 100), parallel: clean(card.parallel, 100),
+      title: clean(card.title, 80), description: clean(card.description, 4000),
+      condition: clean(card.condition, 40), format, price, duration: format === "AUCTION" ? "DAYS_7" : "",
+      photoUrls: { front: validImage(photoUrls.front) ? photoUrls.front : "", back: validImage(photoUrls.back) ? photoUrls.back : "" }
+    },
+    scheduleType: clean(job.scheduleType, 20) || "standard",
+    scheduledAt: scheduledAt.toISOString(),
+    scheduledDate: scheduledAt.toISOString().slice(0, 10),
+    status: "scheduled", attempts: 0, createdAt: new Date().toISOString()
+  };
+}
+
+export default async (request) => {
+  if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+  try {
+    if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "Publishing queue is not configured. Add DD_APP_ACCESS_CODE in Netlify environment variables." });
+    const body = await request.json();
+    if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
+    if (!Array.isArray(body.jobs) || !body.jobs.length || body.jobs.length > 40) return json(400, { ok: false, error: "Confirm between 1 and 40 cards at a time." });
+
+    const jobs = body.jobs.map(safeJob);
+    if (new Set(jobs.map(job => job.id)).size !== jobs.length) return json(400, { ok: false, error: "The bulk order contains duplicate card IDs." });
+
+    const store = getStore("doerfdugout-publish-queue");
+    const all = await store.list();
+    const records = [];
+    for (const entry of all.blobs || []) {
+      const record = await store.get(entry.key, { type: "json" });
+      if (record && !["published", "cancelled"].includes(record.status)) records.push(record);
+    }
+    const counts = new Map();
+    for (const record of records) {
+      const date = record.scheduledDate || String(record.scheduledAt || "").slice(0, 10);
+      if (date) counts.set(date, (counts.get(date) || 0) + 1);
+    }
+    for (const job of jobs) {
+      const existing = await store.get("job-" + job.id, { type: "json" });
+      if (existing) return json(409, { ok: false, error: "Card " + job.id + " already has a server-side publishing record. Refresh the schedule before retrying." });
+      const count = counts.get(job.scheduledDate) || 0;
+      if (count >= 8) return json(409, { ok: false, error: "The daily limit of 8 listings would be exceeded on " + job.scheduledDate + ". Adjust the schedule and confirm again." });
+      counts.set(job.scheduledDate, count + 1);
+    }
+    for (const job of jobs) await store.setJSON("job-" + job.id, job, { onlyIfNew: true });
+    return json(201, { ok: true, queued: jobs.length, jobs: jobs.map(job => ({ id: job.id, status: job.status, scheduledAt: job.scheduledAt })) });
+  } catch (error) {
+    return json(400, { ok: false, error: error.message || "Could not save the publishing schedule." });
+  }
+};

@@ -109,8 +109,13 @@ export default async request => {
       throw new Error("eBay accepted the destination request but the follow-up destination list did not include its ID. The destination may already exist; retrying setup will look it up again.");
     }
 
-    const subscriptions = await call("/subscription", sellerToken);
-    let subscription = (subscriptions.subscriptions || []).find(item => item.topicId === TOPIC && item.destinationId === destinationId && item.status === "ENABLED");
+    const listSubscriptions = async () => {
+      const result = await call("/subscription", sellerToken);
+      return Array.isArray(result.subscriptions) ? result.subscriptions : [];
+    };
+    let subscription = (await listSubscriptions()).find(item =>
+      item.topicId === TOPIC && item.destinationId === destinationId
+    );
     if (!subscription) {
       const subscriptionPayload = {
         destinationId,
@@ -125,23 +130,34 @@ export default async request => {
       if (!subscriptionPayload.payload.deliveryProtocol || !subscriptionPayload.payload.format || !subscriptionPayload.payload.schemaVersion) {
         throw new Error("eBay's ORDER_INQUIRY_ACTIVITY topic response did not provide a complete supported payload definition.");
       }
-      subscription = await call("/subscription", sellerToken, "POST", subscriptionPayload);
+      const createdSubscription = await call("/subscription", sellerToken, "POST", subscriptionPayload);
+      // Do not assume POST returned a resource body. Confirm creation through GET.
+      subscription = createdSubscription.subscriptionId
+        ? createdSubscription
+        : (await listSubscriptions()).find(item =>
+            item.topicId === TOPIC && item.destinationId === destinationId
+          );
+    }
+    const subscriptionId = subscription?.subscriptionId || subscription?.id || null;
+    const subscriptionStatus = subscription?.status || null;
+    if (!subscriptionId || subscriptionStatus !== "ENABLED") {
+      throw new Error("eBay did not confirm an ENABLED inquiry subscription with a subscription ID. The destination is registered, but notification delivery is not yet confirmed. Retry setup after checking eBay's subscription list.");
     }
     await notificationStore.setJSON("setup", {
       endpoint, alertEmail: EMAIL, destinationId,
       verificationToken,
-      subscriptionId: subscription.subscriptionId || null,
+      subscriptionId,
       destinationStatus: destination.status || "ENABLED",
-      subscriptionStatus: subscription.status || "ENABLED",
+      subscriptionStatus,
       configuredAt: new Date().toISOString()
     });
     return json(200, {
       ok: true,
       alertEmail: EMAIL,
       destinationStatus: destination.status || "ENABLED",
-      subscriptionStatus: subscription.status || "ENABLED",
+      subscriptionStatus,
       topic: TOPIC,
-      message: "eBay alert configuration and inquiry subscription are set up."
+      message: "eBay confirmed the enabled inquiry subscription. You can now send a test notification."
     });
   } catch (error) {
     console.error("eBay notification setup failed", safeError(error));

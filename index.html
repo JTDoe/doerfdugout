@@ -1333,12 +1333,26 @@ async function confirmBulkSchedule(){
     const accessCode=$("appAccessCode").value.trim();if(!accessCode)throw new Error("Enter your workspace access code in Bulk photo intake before confirming.");
     const queueResponse=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"list",accessCode})});
     const queueData=await queueResponse.json();if(!queueResponse.ok||!queueData.ok)throw new Error(queueData.error||"Could not load the server publishing queue.");
+    const serverJobs=new Map((queueData.jobs||[]).map(job=>[job.id,job]));
+    const remaining=[];
+    eligible.forEach(item=>{
+      const existing=serverJobs.get(item.id);
+      if(!existing){remaining.push(item);return;}
+      item.publishJobId=item.id;item.bulkScheduleConfirmed=true;item.scheduledAt=existing.scheduledAt;item.scheduledDate=existing.scheduledDate;
+      item.status=existing.status==="published"?"Published":existing.status==="failed"?"Publishing failed":existing.status==="retry"?"Retrying":existing.status==="cancelled"?"Cancelled":"Scheduled";
+      if(existing.offerId)item.offerId=existing.offerId;if(existing.listingId)item.listingId=existing.listingId;
+    });
+    if(!remaining.length){
+      persistBatch();renderBatch();$("bulkScheduleReview").hidden=true;
+      status.textContent="These cards were already confirmed on the server. Their existing publishing records have been restored; no duplicates were created.";
+      activeBulkOrderId=null;return;
+    }
     const counts=new Map();
     (queueData.jobs||[]).filter(job=>!["published","cancelled"].includes(job.status)).forEach(job=>{if(job.scheduledDate)counts.set(job.scheduledDate,(counts.get(job.scheduledDate)||0)+1);});
     batch.filter(item=>!item.publishJobId&&!item.offerId&&item.bulkOrderId!==orderId).forEach(item=>{if(item.scheduledDate)counts.set(item.scheduledDate,(counts.get(item.scheduledDate)||0)+1);});
     const jobs=[];
-    for(let index=0;index<eligible.length;index++){
-      const item=eligible[index];status.textContent="Uploading photos for "+(index+1)+" of "+eligible.length+": "+(item.title||item.name)+"…";
+    for(let index=0;index<remaining.length;index++){
+      const item=remaining[index];status.textContent="Uploading photos for "+(index+1)+" of "+remaining.length+": "+(item.title||item.name)+"…";
       let photos=await loadCardPhotos(item.id);const photoUrls={...(item.photoUrls||{})};
       if(!photoUrls.front&&photos.front)photoUrls.front=await uploadBulkPhotoToEbay(photos.front,item.id,"front");
       if(!photoUrls.back&&photos.back)photoUrls.back=await uploadBulkPhotoToEbay(photos.back,item.id,"back");

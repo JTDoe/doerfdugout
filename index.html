@@ -388,6 +388,36 @@ details>summary:hover{color:#fff}
 @media(max-width:900px){header{height:auto;min-height:68px;align-items:flex-start;padding-top:12px;padding-bottom:12px;gap:12px}.header-right{flex-wrap:wrap;justify-content:flex-end}.top-nav{order:3;width:100%;overflow-x:auto;padding:8px 2px 2px}.connection{font-size:10px}.avatar{display:none}}
 @media(max-width:620px){main{width:calc(100% - 24px);padding-top:16px}.intro{display:block}.intro .pill{display:inline-block;margin-top:8px}.panel-head{padding:13px 14px}.panel-body{padding:14px}#listingModeChooser .grid-two{grid-template-columns:1fr!important}}
 
+
+/* Final palette overrides — intentionally last so legacy styles cannot restore blue surfaces */
+:root{color-scheme:dark;--ui-bg:#101113;--ui-panel:#1b1d20;--ui-panel-2:#151719;--ui-border:#3a3d41;--ui-muted:#bdb8b0;--ui-accent:#f08a3c}
+html,body{background:#101113!important;color:#f5f1eb!important}
+body{background:radial-gradient(ellipse at 18% 0%,rgba(226,116,48,.13),transparent 38%),#101113!important}
+header,.site-header{background:#101113!important;border-bottom:1px solid #393a3c!important}
+main{background:transparent!important;color:#f5f1eb!important}
+.intro h1,.panel h1,.panel h2,.panel h3,.panel-head h2,.panel-head h3{color:#f5f1eb!important}
+.intro p,.muted,.statusline,.panel p{color:#bdb8b0}
+.intro .eyebrow{color:#f3a66c!important}
+.intro .pill{background:#28211c!important;border:1px solid #69452e!important;color:#f5c49d!important}
+.top-nav a{color:#c9c4bc!important}
+.top-nav a[aria-current="page"]{background:#3c291d!important;border-color:#a45d30!important;color:#fff0e2!important}
+.panel,.workspace>.panel,.panel.batch-panel{background:linear-gradient(145deg,#222428,#17191c 72%)!important;border-color:#414449!important;box-shadow:0 12px 30px rgba(0,0,0,.32)!important}
+.panel-head{background:rgba(255,255,255,.025)!important;border-bottom-color:#3a3d41!important}
+.panel-body{background:transparent!important}
+.comp-stat,.batch-row,.sales-list-details,.sales-list-details>summary{background:#1b1e22!important;border-color:#41454a!important;color:#f5f1eb}
+input,textarea,select{background:#111315!important;border-color:#4b4e52!important;color:#f5f1eb!important}
+input::placeholder,textarea::placeholder{color:#8e8b86!important}
+.primary,.btn-primary{background:linear-gradient(135deg,#f5a052,#df742f)!important;border:1px solid #ffb66e!important;color:#21150d!important}
+.secondary,.tiny-button{background:#303338!important;border:1px solid #555a60!important;color:#f1ece4!important}
+#listingModeChooser{background:linear-gradient(145deg,#24262a,#181a1d)!important;border-color:#45484d!important}
+#listingModeChooser .primary{background:linear-gradient(135deg,#f5a052,#df742f)!important;color:#21150d!important}
+#listingModeChooser .secondary{background:#303338!important;color:#f1ece4!important;border-color:#555a60!important}
+.listing-workflow,.workflow-steps,.stepper,.progress-steps{background:#1b1d20!important;border-color:#41454a!important}
+.workflow-steps *, .stepper *, .progress-steps *{--step-bg:#3b2a1e}
+#offers .draft-row-ready{background:linear-gradient(90deg,rgba(35,145,103,.16),#191c20 30%)!important}
+#offers .draft-row-attention{background:linear-gradient(90deg,rgba(208,128,37,.18),#191c20 30%)!important}
+@media(prefers-reduced-motion:no-preference){button,.top-nav a{transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}}
+
 </style>
 </head>
 <body>

@@ -1267,6 +1267,7 @@ async function stageBatchCardOnEbay(item) {
   }
 }
 let activeBulkOrderId=null;
+let serverPublishJobs=[];
 function recommendedBulkDestination(item){
   if(item.status==="Needs review")return "review";
   if(item.scheduleType==="priority")return "now";
@@ -1398,6 +1399,7 @@ async function refreshScheduledPublishJobs(){
   try{
     const response=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"list",accessCode})});
     const data=await response.json();if(!response.ok||!data.ok)return;
+    serverPublishJobs=data.jobs||[];
     (data.jobs||[]).forEach(job=>{const item=batch.find(card=>card.id===job.id);if(!item)return;item.status=job.status==="published"?"Published":job.status==="failed"?"Publishing failed":job.status==="retry"?"Retrying":job.status==="cancelled"?"Cancelled":"Scheduled";if(job.offerId)item.offerId=job.offerId;if(job.listingId)item.listingId=job.listingId;if(job.status==="published")item.ebayStatus="PUBLISHED";if(job.lastError)item.lastEbayError=job.lastError;});
     persistBatch();renderBatch();
   }catch{}
@@ -1598,10 +1600,14 @@ function renderBatch(){
   $("liveListingLabel").textContent=live.length+(live.length===1?" card":" cards");
   $("reviewCardCount").textContent=String(needsReview.length);
   const scheduledItems=batch.filter(item=>item.publishJobId&&!item.offerId);
-  $("autoScheduledCount").textContent=scheduledItems.length+(scheduledItems.length===1?" card":" cards");
+  const localScheduledIds=new Set(scheduledItems.map(item=>item.id));
+  const remoteScheduled=serverPublishJobs.filter(job=>!localScheduledIds.has(job.id)&&!["published","cancelled"].includes(job.status));
+  const allScheduledCount=scheduledItems.length+remoteScheduled.length;
+  $("autoScheduledCount").textContent=allScheduledCount+(allScheduledCount===1?" card":" cards");
   $("autoScheduledList").replaceChildren();
-  if(!scheduledItems.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No automatically scheduled cards yet."; $("autoScheduledList").append(empty);}
+  if(!allScheduledCount){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No automatically scheduled cards yet."; $("autoScheduledList").append(empty);}
   scheduledItems.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||""))).forEach(item=>{const row=document.createElement("div");row.className="batch-row";const info=document.createElement("div");const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||item.name||"Untitled card";const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=(item.scheduleType==="sunday"?"Sunday auction":item.scheduleType==="now"?"Publish next window":"Regular queue")+" · "+new Date(item.scheduledAt).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});info.append(name,meta);const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Publishing failed"?"FAILED":item.status==="Retrying"?"RETRYING":"SCHEDULED";row.append(info,status);$("autoScheduledList").append(row);});
+  remoteScheduled.forEach(item=>{const row=document.createElement("div");row.className="batch-row";const info=document.createElement("div");const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||"Scheduled card";const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=new Date(item.scheduledAt).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});info.append(name,meta);const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="failed"?"FAILED":item.status==="retry"?"RETRYING":"SCHEDULED";row.append(info,status);$("autoScheduledList").append(row);});
   const hasPendingBulk=batch.some(item=>item.bulkOrderId&&!item.bulkScheduleConfirmed&&!item.publishJobId);$("reviewBulkScheduleButton").hidden=!hasPendingBulk;$("openBulkScheduleReviewOffers").hidden=!hasPendingBulk;
   $("batchEmpty").hidden=drafts.length>0;
   $("batchList").hidden=drafts.length===0;
@@ -1932,7 +1938,7 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
     if(updateHash)history.replaceState(null,"","#"+page.id);
     if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
     if(page.view==="schedule") renderSchedule();
-    if(page.view==="offers") refreshScheduledPublishJobs();
+    if(page.view==="offers"){refreshScheduledPublishJobs();refreshServerStagedOffers();}
     window.scrollTo({top:0,behavior:"smooth"});
   }
   links.forEach((link,index)=>link.addEventListener("click",event=>{

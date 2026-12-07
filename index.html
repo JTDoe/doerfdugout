@@ -341,6 +341,18 @@ a{color:#91c4ff}
       <div class="batch-list" id="expenseList"><div class="batch-empty">No expenses recorded yet.</div></div>
     </div>
   </section>
+    <details class="panel" id="bulkIntake" style="margin-bottom:16px">
+      <summary style="cursor:pointer;list-style:none;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <span><strong style="font-size:14px">Bulk photo intake</strong><small style="display:block;color:#91a2ba;font-size:11px;margin-top:4px">Add a stack of card photos, pair front and back, then load each card into the normal review workflow</small></span>
+        <span class="batch-count" id="bulkIntakeCount">0 photos</span>
+      </summary>
+      <div class="panel-body" style="border-top:1px solid #26354b">
+        <div class="field"><label for="bulkPhotoFiles">Select multiple card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
+        <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
+        <div class="batch-actions"><button class="secondary" id="bulkPairByName" type="button">Pair matching filenames</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button></div>
+        <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
+      </div>
+    </details>
     <div class="listing-workflow" aria-label="Listing workflow">
       <div class="workflow-step active"><span>01</span><b>Add photos</b></div><div class="workflow-line"></div>
       <div class="workflow-step"><span>02</span><b>Identify card</b></div><div class="workflow-line"></div>
@@ -836,8 +848,8 @@ const PHOTO_DB_NAME="doerfdugout_photos";
 const PHOTO_STORE="cardPhotos";
 function openPhotoDB(){
   return new Promise((resolve,reject)=>{
-    const request=indexedDB.open(PHOTO_DB_NAME,1);
-    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(PHOTO_STORE))request.result.createObjectStore(PHOTO_STORE);};
+    const request=indexedDB.open(PHOTO_DB_NAME,2);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(PHOTO_STORE))request.result.createObjectStore(PHOTO_STORE);if(!request.result.objectStoreNames.contains("bulkIntake"))request.result.createObjectStore("bulkIntake");};
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
   });
@@ -882,6 +894,63 @@ function showStoredPhoto(file,dropId,previewId){
   $(previewId).src=URL.createObjectURL(file);
   $(dropId).classList.add("has-image");
 }
+
+
+const BULK_INTAKE_KEY="queue";
+let bulkIntake=[];
+let bulkObjectUrls=[];
+function saveBulkIntake(){return openPhotoDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("bulkIntake","readwrite");tx.objectStore("bulkIntake").put(bulkIntake,BULK_INTAKE_KEY);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};}));}
+function loadBulkIntake(){return openPhotoDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("bulkIntake","readonly");const req=tx.objectStore("bulkIntake").get(BULK_INTAKE_KEY);req.onsuccess=()=>{db.close();resolve(Array.isArray(req.result)?req.result:[]);};req.onerror=()=>{db.close();reject(req.error);};}));}
+function cleanBulkGroupName(filename){return String(filename||"").replace(/\.[^.]+$/,"").replace(/(?:[_ -](?:front|back|f|b|recto|verso))$/i,"").replace(/(?:[_ -](?:1|2))$/,"").trim()||"Card";}
+function renderBulkIntake(){
+ if(!$("bulkIntakeList"))return;
+ bulkObjectUrls.forEach(url=>URL.revokeObjectURL(url));bulkObjectUrls=[];
+ $("bulkIntakeCount").textContent=bulkIntake.length+" photos";$("bulkIntakeList").replaceChildren();
+ if(!bulkIntake.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="Select multiple photos to start a bulk intake batch.";$("bulkIntakeList").append(empty);return;}
+ const groups=[...new Set(bulkIntake.map(item=>item.group||"Ungrouped"))];
+ groups.forEach(group=>{
+  const members=bulkIntake.filter(item=>(item.group||"Ungrouped")===group);
+  const row=document.createElement("div");row.className="batch-row";row.style.alignItems="flex-start";
+  const info=document.createElement("div");info.style.flex="1";info.style.minWidth="0";
+  const heading=document.createElement("div");heading.className="batch-name";heading.textContent=group;
+  const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=members.length+" photo(s) · "+members.map(item=>item.side).join(" + ");info.append(heading,meta);
+  const thumbs=document.createElement("div");thumbs.style.display="flex";thumbs.style.gap="8px";thumbs.style.flexWrap="wrap";thumbs.style.marginTop="8px";
+  members.forEach(item=>{const wrap=document.createElement("div");wrap.style.width="92px";const img=document.createElement("img");const url=URL.createObjectURL(item.file);bulkObjectUrls.push(url);img.src=url;img.alt=item.name;img.style.width="92px";img.style.height="112px";img.style.objectFit="contain";img.style.background="#080e18";img.style.borderRadius="7px";const caption=document.createElement("small");caption.textContent=item.side.toUpperCase()+" · "+item.name;caption.style.display="block";caption.style.fontSize="9px";caption.style.color="#9aabc1";caption.style.overflowWrap="anywhere";wrap.append(img,caption);thumbs.append(wrap);});
+  info.append(thumbs);
+  const controls=document.createElement("div");controls.className="batch-controls";
+  const load=document.createElement("button");load.type="button";load.className="primary";load.textContent="Load card";load.addEventListener("click",()=>loadBulkGroup(group));
+  const remove=document.createElement("button");remove.type="button";remove.className="tiny-button";remove.textContent="Remove";remove.addEventListener("click",async()=>{bulkIntake=bulkIntake.filter(item=>(item.group||"Ungrouped")!==group);await saveBulkIntake();renderBulkIntake();});
+  controls.append(load,remove);row.append(info,controls);$("bulkIntakeList").append(row);
+ });
+ const editor=document.createElement("details");editor.className="sales-list-details";const summary=document.createElement("summary");summary.textContent="Edit photo pairing and card names";editor.append(summary);
+ const editorList=document.createElement("div");editorList.className="batch-list";
+ bulkIntake.forEach(item=>{
+  const line=document.createElement("div");line.className="batch-row";const filename=document.createElement("span");filename.className="batch-meta";filename.textContent=item.name;filename.style.flex="1";
+  const group=document.createElement("input");group.value=item.group||"Card";group.className="batch-status";group.setAttribute("aria-label","Card group for "+item.name);group.addEventListener("change",async()=>{item.group=group.value.trim()||"Card";await saveBulkIntake();renderBulkIntake();});
+  const side=document.createElement("select");side.className="batch-status";side.setAttribute("aria-label","Photo side for "+item.name);["front","back"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value.toUpperCase();side.append(option);});side.value=item.side;side.addEventListener("change",async()=>{item.side=side.value;await saveBulkIntake();renderBulkIntake();});
+  line.append(filename,group,side);editorList.append(line);
+ });editor.append(editorList);$("bulkIntakeList").append(editor);
+}
+async function loadBulkGroup(group){
+ const members=bulkIntake.filter(item=>(item.group||"Ungrouped")===group);if(!members.length)return;
+ selectedPhotos={front:null,back:null};uploadedPhotoUrls={front:null,back:null};editingCardId=null;
+ members.forEach(item=>{selectedPhotos[item.side]=item.file;});
+ ["front","back"].forEach(side=>{const file=selectedPhotos[side],preview=$(side+"Preview"),drop=$(side+"Drop"),input=$(side+"File");if(input)input.value="";if(file){preview.src=URL.createObjectURL(file);drop.classList.add("has-image");$(side+"FileName").textContent="Bulk intake: "+file.name;}else{preview.removeAttribute("src");drop.classList.remove("has-image");$(side+"FileName").textContent="No "+side+" photo selected";}});
+ $("photoUploadStatus").textContent="Loaded "+group+" from bulk intake. Review both sides, then identify and save this card.";
+ $("statusLine").textContent="Bulk intake card loaded. AI analysis has not run yet.";
+ $("addToBatch").textContent="Add card to batch";$("cancelEdit").hidden=true;
+ $("workspace").scrollIntoView({behavior:"smooth",block:"start"});updateListingProgress();
+}
+$("bulkPhotoFiles")?.addEventListener("change",async event=>{
+ const files=[...(event.target.files||[])].filter(file=>file.type.startsWith("image/"));if(!files.length)return;
+ const existing=new Set(bulkIntake.map(item=>item.name+"|"+item.file.size+"|"+item.file.lastModified));let added=0;
+ files.forEach(file=>{const key=file.name+"|"+file.size+"|"+file.lastModified;if(existing.has(key))return;const stem=cleanBulkGroupName(file.name),lower=file.name.toLowerCase();const side=/(?:front|[_ -]f\.)/i.test(lower)?"front":/(?:back|[_ -]b\.)/i.test(lower)?"back":"front";bulkIntake.push({id:"bulk-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name,group:stem,side,file});existing.add(key);added++;});
+ try{await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent=added+" photo(s) added. Check the pairing below; rename matching group labels and set each side if needed.";}catch(error){$("bulkIntakeStatus").textContent="Photos were selected but could not be saved in browser storage. Keep this tab open and retry.";}
+ event.target.value="";
+});
+$("bulkPairByName")?.addEventListener("click",async()=>{bulkIntake.forEach(item=>{const lower=item.name.toLowerCase();if(/(?:front|[_ -]f\.)/i.test(lower))item.side="front";else if(/(?:back|[_ -]b\.)/i.test(lower))item.side="back";item.group=cleanBulkGroupName(item.name);});await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Matching filename groups refreshed. Review every pair before loading it.";});
+$("bulkClearIntake")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;if(!confirm("Remove all photos from bulk intake? Cards already saved to your batch will not be affected."))return;bulkIntake=[];await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Bulk intake cleared. Saved batch cards and their photos were not changed.";});
+loadBulkIntake().then(items=>{bulkIntake=items;renderBulkIntake();}).catch(()=>{$("bulkIntakeStatus").textContent="Bulk intake storage could not be opened in this browser.";});
 
 const BATCH_STORAGE_KEY = "doerfdugout_batch_v1";
 let batch = [];

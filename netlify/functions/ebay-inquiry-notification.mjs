@@ -60,10 +60,12 @@ async function verifyNotification(notificationBody, signatureHeader) {
 
   // Match eBay's official Event Notification Node.js SDK:
   // format its PEM key, serialize the parsed JSON payload, and verify with ssl3-sha1.
-  // Match eBay's official Node SDK formatKey implementation exactly.
-  const pem = String(keyData.key)
-    .replace(/-----BEGIN PUBLIC KEY-----/, "-----BEGIN PUBLIC KEY-----\n")
-    .replace(/-----END PUBLIC KEY-----/, "\n-----END PUBLIC KEY-----");
+  // eBay's public-key response may be returned as either a complete PEM
+  // or the base64-encoded SubjectPublicKeyInfo body. Normalize both safely.
+  const returnedKey = String(keyData.key).trim();
+  const pem = returnedKey.includes("-----BEGIN PUBLIC KEY-----")
+    ? returnedKey.replace(/\\r?\\n/g, "\\n").replace(/-----BEGIN PUBLIC KEY-----\\s*/, "-----BEGIN PUBLIC KEY-----\\n").replace(/\\s*-----END PUBLIC KEY-----/, "\\n-----END PUBLIC KEY-----")
+    : "-----BEGIN PUBLIC KEY-----\\n" + returnedKey.replace(/\\s+/g, "") + "\\n-----END PUBLIC KEY-----";
   const verifier = crypto.createVerify("ssl3-sha1");
   verifier.update(JSON.stringify(notificationBody));
   return verifier.verify(pem, signature.signature, "base64");

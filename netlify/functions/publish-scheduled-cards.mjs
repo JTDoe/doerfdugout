@@ -128,7 +128,8 @@ export default async () => {
   for (const entry of blobs) {
     const loaded = await queueStore.getWithMetadata(entry.key, { type: "json" });
     const job = loaded?.data;
-    if (!job || !["scheduled", "retry"].includes(job.status) || new Date(job.scheduledAt).getTime() > now) continue;
+    if (!job || !["scheduled", "retry", "publishing"].includes(job.status) || new Date(job.scheduledAt).getTime() > now) continue;
+    if (job.status === "publishing" && (!job.lockedAt || now - new Date(job.lockedAt).getTime() < 10 * 60 * 1000)) continue;
     if (job.nextAttemptAt && new Date(job.nextAttemptAt).getTime() > now) continue;
     // Claim the job atomically so overlapping invocations cannot publish it twice.
     try {

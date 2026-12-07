@@ -1158,9 +1158,11 @@ async function saveCardPhotos(cardId){
     request.onsuccess=()=>{
       const prior=request.result||{};
       const next={...prior};
-      if(selectedPhotos.front)next.front=selectedPhotos.front;
-      if(selectedPhotos.back)next.back=selectedPhotos.back;
-      if(Array.isArray(selectedPhotos.details))next.details=selectedPhotos.details;
+      // Store photo bytes as Blob plus plain metadata. Safari can intermittently
+      // restore IndexedDB File objects without readable bytes after a page reload.
+      if(selectedPhotos.front)next.front={blob:selectedPhotos.front.slice(0,selectedPhotos.front.size,selectedPhotos.front.type||"image/jpeg"),name:selectedPhotos.front.name||"front-photo",type:selectedPhotos.front.type||"image/jpeg",lastModified:selectedPhotos.front.lastModified||Date.now()};
+      if(selectedPhotos.back)next.back={blob:selectedPhotos.back.slice(0,selectedPhotos.back.size,selectedPhotos.back.type||"image/jpeg"),name:selectedPhotos.back.name||"back-photo",type:selectedPhotos.back.type||"image/jpeg",lastModified:selectedPhotos.back.lastModified||Date.now()};
+      if(Array.isArray(selectedPhotos.details))next.details=selectedPhotos.details.map(file=>({blob:file.slice(0,file.size,file.type||"image/jpeg"),name:file.name||"detail-photo",type:file.type||"image/jpeg",lastModified:file.lastModified||Date.now()}));
       store.put(next,cardId);
     };
     tx.oncomplete=()=>{db.close();resolve(true);};
@@ -1185,10 +1187,24 @@ async function deleteCardPhotos(cardId){
     tx.onerror=()=>{db.close();reject(tx.error);};
   });
 }
-function showStoredPhoto(file,dropId,previewId){
-  if(!file)return;
-  $(previewId).src=URL.createObjectURL(file);
-  $(dropId).classList.add("has-image");
+const activePhotoObjectUrls=new Map();
+function showStoredPhoto(stored,dropId,previewId){
+  if(!stored)return false;
+  const file=stored instanceof Blob?stored:(stored.blob instanceof Blob?stored.blob:null);
+  if(!file||!file.size||!String(file.type||"").startsWith("image/"))return false;
+  const preview=$(previewId),drop=$(dropId);
+  const previous=activePhotoObjectUrls.get(previewId);
+  if(previous)URL.revokeObjectURL(previous);
+  const url=URL.createObjectURL(file);
+  activePhotoObjectUrls.set(previewId,url);
+  preview.onload=()=>drop.classList.add("has-image");
+  preview.onerror=()=>{
+    drop.classList.remove("has-image");
+    preview.removeAttribute("src");
+    $("statusLine").textContent="A saved photo could not be displayed. Re-select that photo to repair this card.";
+  };
+  preview.src=url;
+  return true;
 }
 
 
@@ -1482,8 +1498,14 @@ async function loadBatchCard(id){
   try {
     const photos=await loadCardPhotos(id);
     if(editingCardId!==id) return;
-    if(photos.front){showStoredPhoto(photos.front,"frontDrop","frontPreview");$("frontFileName").textContent="Saved: "+(photos.front.name||"front photo");}
-    if(photos.back){showStoredPhoto(photos.back,"backDrop","backPreview");$("backFileName").textContent="Saved: "+(photos.back.name||"back photo");}
+    const frontShown=showStoredPhoto(photos.front,"frontDrop","frontPreview");
+    const backShown=showStoredPhoto(photos.back,"backDrop","backPreview");
+    if(frontShown)$("frontFileName").textContent="Saved: "+(photos.front.name||photos.front.blob?.name||"front photo");
+    else if(item.photoUrls?.front){$("frontPreview").src=item.photoUrls.front;$("frontDrop").classList.add("has-image");$("frontFileName").textContent="eBay photo available";}
+    else if(photos.front)$("frontFileName").textContent="Saved photo needs to be selected again";
+    if(backShown)$("backFileName").textContent="Saved: "+(photos.back.name||photos.back.blob?.name||"back photo");
+    else if(item.photoUrls?.back){$("backPreview").src=item.photoUrls.back;$("backDrop").classList.add("has-image");$("backFileName").textContent="eBay photo available";}
+    else if(photos.back)$("backFileName").textContent="Saved photo needs to be selected again";
   } catch(error) { $("statusLine").textContent="Card details loaded, but saved photos could not be read in this browser."; }
   syncPreview();
   const savedCompsQuery=currentCompsQuery||[$("cardName").value,$("year").value,$("set").value,$("number").value,$("parallel").value].filter(Boolean).join(" ").trim();

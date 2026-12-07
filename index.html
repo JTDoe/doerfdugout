@@ -58,6 +58,14 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px;display:flex;flex-dir
       <div class="panel-head" style="padding:14px 0 8px;border:0"><h3 style="font-size:12px;margin:0">Historical sales · Needs review</h3><span class="batch-count" id="unmatchedSalesCount">0 unmatched</span></div>
       <p class="muted" style="margin:0 0 8px">Older eBay sales without DoerfDugout SKUs are preserved here. They are not assigned to a card automatically.</p>
       <div class="batch-list" id="unmatchedSalesList"><div class="batch-empty">No unmatched historical sales.</div></div>
+      <div class="panel-head" style="padding:18px 0 8px;border:0;border-top:1px solid #26354b;margin-top:18px"><h3 style="font-size:13px;margin:0">eBay Standard Envelope claims</h3><button class="tiny-button" id="refreshClaims" type="button">Refresh claims</button></div>
+      <p class="muted" id="claimsSyncStatus" style="margin:0 0 10px">Official buyer refund inquiries appear here when eBay notifications are connected. Ordinary messages are ignored.</p>
+      <div class="comp-summary">
+        <div class="comp-stat"><b id="claimsOpen">0</b><span>Open claims</span></div>
+        <div class="comp-stat"><b id="claimsReady">0</b><span>30+ days · review</span></div>
+        <div class="comp-stat"><b id="claimsFiled">0</b><span>Filed</span></div>
+      </div>
+      <div class="batch-list" id="claimsList"><div class="batch-empty">No qualifying buyer refund inquiries detected.</div></div>
 </div></section>
   <section class="panel batch-panel" id="expensesTracker">
     <div class="panel-head"><h2>Expenses &amp; tax records</h2><span class="batch-count" id="expenseCount">0 expenses</span></div>
@@ -945,7 +953,69 @@ $("addToBatch").addEventListener("click",async()=>{
   $("statusLine").textContent=saved ? "Card added and saved in this browser. Nothing has been sent to eBay." : "Card added for this session, but browser storage could not save it.";
 });
 $("clearBatch").addEventListener("click",()=>{const staged=batch.filter(item=>item.offerId);const removed=batch.filter(item=>!item.offerId);batch=staged;persistBatch();removed.forEach(item=>deleteCardPhotos(item.id).catch(()=>{}));renderBatch();$("statusLine").textContent=removed.length+" unsent card(s) cleared. "+staged.length+" staged eBay offer(s) were kept so they remain tracked.";});
+
 renderBatch();
 syncPreview();
+
+const CLAIM_STATUS_KEY = "doerfdugout_claim_status_v1";
+let claimRecords = [];
+let localClaimState = {};
+try { localClaimState = JSON.parse(localStorage.getItem(CLAIM_STATUS_KEY) || "{}") || {}; } catch {}
+function claimDate(value) {
+  if (!value) return "Shipment date unavailable";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toLocaleDateString() : "Shipment date unavailable";
+}
+function renderClaims() {
+  const list = $("claimsList");
+  if (!list) return;
+  list.innerHTML = "";
+  let ready = 0, filed = 0, open = 0;
+  claimRecords.forEach(claim => {
+    const local = localClaimState[claim.id] || {};
+    const statusValue = local.status || claim.status || "Needs review";
+    const eligible = claim.claimEligibleAt ? new Date(claim.claimEligibleAt) <= new Date() : false;
+    if (statusValue === "Filed") filed++;
+    if (!["Approved","Denied","Reimbursed"].includes(statusValue)) open++;
+    if (eligible && !["Filed","Approved","Denied","Reimbursed"].includes(statusValue)) ready++;
+    const row = document.createElement("div"); row.className = "batch-row";
+    const info = document.createElement("div"); info.style.flex = "1";
+    const name = document.createElement("div"); name.className = "batch-name"; name.textContent = claim.title || "eBay card sale";
+    const meta = document.createElement("div"); meta.className = "batch-meta"; meta.textContent = "Order " + claim.orderId + " · Inquiry " + claim.inquiryId + " · Ship date " + claimDate(claim.shippedDate);
+    const timing = document.createElement("div"); timing.className = "batch-meta";
+    timing.textContent = claim.needsShipmentReview ? "Shipment service/date needs review before calculating claim dates." :
+      (eligible ? "30-day window reached · review tracking before filing." : "30-day eligibility: " + claimDate(claim.claimEligibleAt)) +
+      " · 90-day deadline: " + claimDate(claim.claimDeadlineAt);
+    const service = document.createElement("div"); service.className = "batch-meta";
+    service.textContent = (claim.shippingService || "Shipping service not confirmed") + (claim.trackingNumber ? " · Tracking " + claim.trackingNumber : "");
+    info.append(name, meta, timing, service);
+    const controls = document.createElement("div"); controls.className = "batch-controls";
+    const select = document.createElement("select"); select.className = "batch-status"; select.setAttribute("aria-label", "Claim status");
+    ["Needs review","Ready to file","Filed","Approved","Denied","Reimbursed"].forEach(value => { const option=document.createElement("option");option.value=value;option.textContent=value;select.append(option); });
+    select.value=statusValue;
+    select.addEventListener("change", () => { localClaimState[claim.id] = {...localClaimState[claim.id],status:select.value};localStorage.setItem(CLAIM_STATUS_KEY,JSON.stringify(localClaimState));renderClaims(); });
+    const verify = document.createElement("label"); verify.style.cssText="display:flex;align-items:center;gap:5px;color:#a9b8cc;font-size:10px";
+    const check = document.createElement("input"); check.type="checkbox";check.checked=Boolean(local.trackingChecked);check.addEventListener("change",()=>{localClaimState[claim.id]={...localClaimState[claim.id],trackingChecked:check.checked};localStorage.setItem(CLAIM_STATUS_KEY,JSON.stringify(localClaimState));});
+    verify.append(check,document.createTextNode("Tracking still not delivered"));
+    controls.append(select,verify);row.append(info,controls);list.append(row);
+  });
+  $("claimsOpen").textContent=String(open);$("claimsReady").textContent=String(ready);$("claimsFiled").textContent=String(filed);
+  if (!claimRecords.length) { const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No qualifying buyer refund inquiries detected.";list.append(empty); }
+}
+async function refreshClaims() {
+  const status=$("claimsSyncStatus");const button=$("refreshClaims");
+  if(button)button.disabled=true;
+  try {
+    const response=await fetch("/.netlify/functions/ebay-inquiry-notification");
+    const data=await response.json();
+    if(!response.ok||!data.ok)throw new Error(data.error||"Claim records unavailable");
+    claimRecords=data.claims||[];
+    renderClaims();
+    status.textContent=claimRecords.length+" buyer refund inquiry record(s) · last checked "+new Date().toLocaleString()+". Tracking confirmation and status are saved in this browser.";
+  } catch(error) { status.textContent="Could not refresh claims: "+(error.message||"network error"); }
+  finally { if(button)button.disabled=false; }
+}
+$("refreshClaims")?.addEventListener("click",refreshClaims);
+if (document.getElementById("claimsList")) refreshClaims();
 </script>
 </body></html>

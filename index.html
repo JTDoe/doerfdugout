@@ -271,6 +271,7 @@ a{color:#91c4ff}
   <section class="panel batch-panel" id="offers">
     <div class="panel-head"><h2>Drafts &amp; listings</h2><span class="batch-count" id="batchCount">0 drafts</span></div>
     <div class="panel-body">
+      <div class="batch-actions" style="margin:0 0 12px"><button class="primary" id="openBulkScheduleReviewOffers" type="button" hidden>Review pending bulk schedule</button></div>
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Approved cards will publish automatically at their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Nothing will be sent to eBay until you confirm.</p></div></section>
       <p class="muted" style="margin:0 0 14px">Follow each card from a saved draft through automatic scheduling to a confirmed live eBay listing.</p>
       <div class="comp-summary" id="listingQueueSummary">
@@ -1119,6 +1120,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   persistBatch();renderBatch();
   bulkIntake=[];await saveBulkIntake();renderBulkIntake();
   activeBulkOrderId=bulkOrderId;
+  $("bulkIntake").open=true;
   $("reviewBulkScheduleButton").hidden=false;
   const reviewCount=created.filter(entry=>entry.item.status==="Needs review").length;
   const basicCount=created.filter(entry=>entry.item.marketSignal?.level==="basic").length;
@@ -1388,6 +1390,7 @@ async function confirmBulkSchedule(){
   finally{button.disabled=false;button.textContent="Confirm bulk schedule";}
 }
 $("reviewBulkScheduleButton")?.addEventListener("click",()=>{document.querySelector('.top-nav a[href="#offers"]')?.click();renderBulkScheduleReview();});
+$("openBulkScheduleReviewOffers")?.addEventListener("click",renderBulkScheduleReview);
 $("closeBulkScheduleReview")?.addEventListener("click",()=>{$("bulkScheduleReview").hidden=true;});
 $("confirmBulkSchedule")?.addEventListener("click",confirmBulkSchedule);
 async function refreshScheduledPublishJobs(){
@@ -1599,7 +1602,7 @@ function renderBatch(){
   $("autoScheduledList").replaceChildren();
   if(!scheduledItems.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No automatically scheduled cards yet."; $("autoScheduledList").append(empty);}
   scheduledItems.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||""))).forEach(item=>{const row=document.createElement("div");row.className="batch-row";const info=document.createElement("div");const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||item.name||"Untitled card";const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=(item.scheduleType==="sunday"?"Sunday auction":item.scheduleType==="now"?"Publish next window":"Regular queue")+" · "+new Date(item.scheduledAt).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});info.append(name,meta);const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Publishing failed"?"FAILED":item.status==="Retrying"?"RETRYING":"SCHEDULED";row.append(info,status);$("autoScheduledList").append(row);});
-  $("reviewBulkScheduleButton").hidden=!batch.some(item=>item.bulkOrderId&&!item.bulkScheduleConfirmed&&!item.publishJobId);
+  const hasPendingBulk=batch.some(item=>item.bulkOrderId&&!item.bulkScheduleConfirmed&&!item.publishJobId);$("reviewBulkScheduleButton").hidden=!hasPendingBulk;$("openBulkScheduleReviewOffers").hidden=!hasPendingBulk;
   $("batchEmpty").hidden=drafts.length>0;
   $("batchList").hidden=drafts.length===0;
   $("batchList").innerHTML="";

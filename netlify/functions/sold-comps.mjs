@@ -63,7 +63,7 @@ export default async (request) => {
     url.searchParams.set("date_to",to);
     url.searchParams.set("max_pages","1");
     // Details can expose accepted Best Offer amounts for collectibles; this costs 2 credits per returned page.
-    url.searchParams.set("details","1");
+    const researchLevel=body.researchLevel==="basic"?"basic":"detailed";\n    // Basic searches request no Best Offer detail (1 credit/page); detailed searches include accepted-offer data (2 credits/page).\n    url.searchParams.set("details",researchLevel==="basic"?"0":"1");
     stage="provider request";
     const response=await fetch(url,{headers:{"x-api-key":process.env.TRAWL_API_KEY,Accept:"application/json"}});
     stage="provider response";

@@ -515,7 +515,7 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
 #listingModeChooser button[aria-pressed="true"]{outline:2px solid #f3a35e;outline-offset:2px;box-shadow:0 0 0 4px rgba(243,154,74,.12)}
 
 .access-modal[hidden]{display:none!important}.access-modal{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:rgba(3,7,14,.78);backdrop-filter:blur(5px)}.access-modal-card{width:min(100%,420px);padding:22px;border:1px solid #40516b;border-radius:16px;background:#171f2b;box-shadow:0 24px 80px rgba(0,0,0,.55)}.access-modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:16px}.access-modal-close{border:0;background:transparent;color:#aebbd0;font-size:25px;cursor:pointer}.access-modal-card p{color:#aebbd0;font-size:13px;line-height:1.5}.access-modal-card label{display:block;margin:16px 0 6px;font-size:12px;font-weight:700}.access-modal-card input{width:100%;padding:12px;border:1px solid #52627a;border-radius:9px;background:#0d131c;color:#fff;font-size:15px}.access-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}.access-modal-card .muted{min-height:16px;margin-top:9px}.access-ready{box-shadow:0 0 0 2px rgba(52,211,153,.38),0 0 18px rgba(52,211,153,.13)!important;border-color:#36b98a!important}.access-needed{border-color:#9b6b35!important}
-</style>
+\n/* Friendly single-card workflow: clear states, readable instructions, reliable touch targets. */\n.test-mode-bar{border-width:2px;padding:14px 16px;gap:14px}.test-mode-bar[data-mode="test"]{border-color:#b77935;background:linear-gradient(100deg,#3b2918,#211d19)}.test-mode-bar[data-mode="live"]{border-color:#27845f;background:linear-gradient(100deg,#15392e,#1b2421)}.test-mode-bar label{font-size:14px}.test-mode-bar span{font-size:12px;line-height:1.55}.upload-note{font-size:12px!important;line-height:1.6!important}.photo-file-status span{font-size:11px;padding:8px 4px}.drop{min-height:205px}.drop strong{font-size:15px}.drop .upload-copy span{font-size:12px}.single-identify{align-items:flex-start}.single-identify .primary{min-height:48px;font-size:14px;padding:13px 18px}.single-identify .muted{font-size:12px;line-height:1.55}.field label{font-size:13px!important}.field input,.field textarea,.field select{font-size:14px;min-height:44px}.actions .primary,.actions .secondary{min-height:46px;font-size:13px}@media(max-width:700px){.upload-grid{grid-template-columns:1fr}.drop{min-height:180px}.single-identify{display:flex;flex-direction:column}.single-identify .primary{width:100%}}\n</style>
 </head>
 <body>
 <header>
@@ -723,9 +723,9 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
   
           </div>
         </details>
-        <div class="upload-note">Photos are saved in this browser. Upload them securely to eBay before creating a listing—no Imgur or public image-hosting account.</div>
+        <div class="upload-note">Your photos are saved in this browser first. When Testing mode is OFF, Prepare listing uploads them securely to eBay before creating a listing.</div>
          <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button" hidden>Upload photos to eBay</button></div>
-         <div class="muted" id="photoUploadStatus" aria-live="polite">Photos upload automatically when you prepare the listing.</div>
+         <div class="muted" id="photoUploadStatus" aria-live="polite">Choose a front photo, then add the back if you have it. In Testing mode, photos stay on this device and are not uploaded to eBay.</div>
         <div class="single-identify">
           <button class="primary" id="analyzeCard" type="button">Prepare listing</button>
           <span class="muted" id="aiImportStatus" aria-live="polite">One click uploads your photos to eBay, identifies the card, and fills in the listing details.</span>
@@ -815,7 +815,9 @@ function updateTestModeUI(){
     ?"ON · Preview and queue cards locally. AI, sold-comps and eBay uploads are paused."
     :"OFF · AI identification, sold-comps and eBay photo/listing actions are enabled and may use API credits.";
   const prepareButton=$("analyzeCard");
-  if(prepareButton)prepareButton.textContent=localTestMode?"Preview test listing":"Prepare listing";
+  if(prepareButton)prepareButton.textContent=localTestMode?"Preview only · Test mode":"Prepare my listing";
+  const bar=$("testModeBar");
+  if(bar){bar.dataset.mode=localTestMode?"test":"live";bar.setAttribute("aria-label",localTestMode?"Testing mode is on; uploads and AI are paused":"Testing mode is off; AI and photo uploads are enabled");}
   const help=$("aiImportStatus");
   if(help)help.textContent=localTestMode
     ?"Test Mode: enter a title and description to preview the local listing. No AI or eBay calls will run."
@@ -937,7 +939,7 @@ async function uploadPhotoToEbay(file, side) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      fileName: (file.name || side + "-card-photo").replace(/\\.[^.]+$/, ".jpg"),
+      fileName: (file.name || side + "-card-photo").replace(/\.[^.]+$/, ".jpg"),
       contentType: "image/jpeg",
       imageBase64
     })
@@ -1074,10 +1076,18 @@ function fileToDataUrl(file){
     }catch(error){if(objectUrl)URL.revokeObjectURL(objectUrl);reject(error);}
   });
 }
+function normalizeSavedPhoto(value,side){
+  if(value instanceof Blob)return new File([value],side+"-card-photo.jpg",{type:value.type||"image/jpeg"});
+  if(value?.blob instanceof Blob)return new File([value.blob],value.name||side+"-card-photo.jpg",{type:value.type||value.blob.type||"image/jpeg",lastModified:value.lastModified||Date.now()});
+  return null;
+}
 async function getCurrentCardPhotos(){
-  if(selectedPhotos.front || selectedPhotos.back)return {front:selectedPhotos.front,back:selectedPhotos.back};
-  if(editingCardId)return await loadCardPhotos(editingCardId);
-  return {front:null,back:null};
+  // Keep the untouched side when a user replaces only the front or back of a saved draft.
+  const saved=editingCardId?await loadCardPhotos(editingCardId):{};
+  return {
+    front:selectedPhotos.front||normalizeSavedPhoto(saved.front,"front"),
+    back:selectedPhotos.back||normalizeSavedPhoto(saved.back,"back")
+  };
 }
 $("analyzeCard").addEventListener("click",async()=>{
   const button=$("analyzeCard");button.disabled=true;
@@ -1118,6 +1128,7 @@ $("analyzeCard").addEventListener("click",async()=>{
     }
     const uploadedCount=sides.filter(side=>uploadedPhotoUrls[side]).length;
     if(!uploadedCount)throw new Error("Photos could not be uploaded to eBay. "+failures.join("; "));
+    if(failures.length)throw new Error("One or more selected photos did not upload. "+failures.join("; ")+" Your successful upload is saved; click Prepare my listing again to retry the missing photo.");
     $("photoUploadStatus").textContent="Photos ready on eBay: "+sides.filter(side=>uploadedPhotoUrls[side]).join(" and ")+(failures.length?". One photo failed: "+failures.join("; "):".");
     button.textContent="Identifying card…";
     $("aiImportStatus").textContent="Step 2 of 2 · Identifying the card and preparing your listing.";

@@ -479,18 +479,8 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
         <div class="comp-stat"><b id="scheduleToday">0</b><span>Publishing today</span></div>
         <div class="comp-stat"><b id="scheduleNext">—</b><span>Next available date</span></div>
         <div class="comp-stat"><b id="schedulePremium">0</b><span>Sunday priority</span></div>
-        <div class="comp-stat"><b id="scheduleUnassigned">0</b><span>Needs scheduling</span></div>
+        <div class="comp-stat"><b id="scheduleUnassigned">0</b><span>Awaiting publish</span></div>
       </div>
-      <details class="simple-advanced"><summary>Change scheduling settings</summary>
-        <div class="fields" style="margin-top:10px;align-items:end">
-          <div class="field"><label for="dailyListingLimit">Daily listing target</label><select id="dailyListingLimit"><option value="5">5 cards / day</option><option value="6">6 cards / day</option><option value="7">7 cards / day</option><option value="8" selected>8 cards / day</option><option value="9">9 cards / day</option><option value="10">10 cards / day</option></select></div>
-          <div class="field"><label for="scheduleMode">New card scheduling</label><select id="scheduleMode"><option value="standard" selected>Automatic daily queue</option><option value="priority">Publish priority cards today</option></select></div>
-        </div>
-        <div class="ai-import-actions" style="margin:12px 0 0">
-          <button class="secondary" id="fillSchedule" type="button">Schedule unassigned cards</button>
-          <button class="secondary" id="releaseToday" type="button">Move queued cards to today</button>
-        </div>
-      </details>
       <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">This is a read-only calendar of listings you have already approved and assigned a time to. Complete every card step in Your Listings; nothing is prepared or approved here.</p>
       <div class="batch-list" id="scheduleList"><div class="batch-empty">Add cards to your batch and they'll appear here automatically.</div></div>
     </div>
@@ -500,6 +490,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
     <div class="panel-body">
       <div class="batch-actions" style="margin:0 0 12px"><button class="primary" id="openBulkScheduleReviewOffers" type="button" hidden>Review pending bulk schedule</button></div>
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Confirming creates unpublished eBay drafts and holds them on the calendar. They will not be live until their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Confirming creates held eBay drafts. Nothing becomes public until its scheduled time.</p></div></section>
+      <section class="panel" id="listingTimingChooser" hidden style="margin:0 0 16px;border-color:#45658c"><div class="panel-head"><h3 style="font-size:14px;margin:0">Choose when this card goes live</h3><button class="tiny-button" id="closeTimingChooser" type="button">Close</button></div><div class="panel-body"><p class="muted" id="timingCardLabel" style="margin:0 0 12px"></p><div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="primary" id="timingImmediate" type="button">Immediate listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Publish live now</small></button><button class="secondary" id="timingQueue" type="button">Add to queue<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next available daily slot</small></button><button class="secondary" id="timingSunday" type="button">Sunday listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next Sunday · 7:30 PM Central</small></button></div><p class="muted" id="timingChoiceStatus" aria-live="polite" style="margin:12px 0 0">This is the final approval step. DoerfDugout handles submission after you choose.</p></div></section>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
       <p class="muted" style="margin:0 0 16px">Edit a card, publish it now, or schedule it. Anything needing attention will explain why.</p>
@@ -1598,6 +1589,38 @@ function stopEditing(){
   $("cancelEdit").hidden=true;
 }
 $("cancelEdit").addEventListener("click",()=>{stopEditing();$("statusLine").textContent="Editing cancelled. Saved queue was not changed.";});
+let timingCardId=null;
+function showTimingChooser(id){
+  const item=batch.find(card=>card.id===id);if(!item)return;
+  timingCardId=id;
+  $("timingCardLabel").textContent=(item.title||item.name||"This card")+" · "+(item.format==="FIXED_PRICE"?"Buy It Now":"7-day auction")+" · $"+Number(item.price||0).toFixed(2);
+  $("timingChoiceStatus").textContent="Choose once. No additional approval is required after this step.";
+  $("listingTimingChooser").hidden=false;
+  $("listingTimingChooser").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function closeTimingChooser(){$("listingTimingChooser").hidden=true;timingCardId=null;}
+$("closeTimingChooser")?.addEventListener("click",closeTimingChooser);
+$("timingImmediate")?.addEventListener("click",async()=>{
+  const item=batch.find(card=>card.id===timingCardId);if(!item)return;
+  $("timingImmediate").disabled=true;$("timingChoiceStatus").textContent="Publishing this approved listing to eBay now…";
+  try{await stageBatchCardOnEbay(item);if(item.status==="Published")closeTimingChooser();else $("timingChoiceStatus").textContent=item.lastEbayError||"eBay did not confirm publication. The card remains in Your Listings for attention.";}
+  finally{$("timingImmediate").disabled=false;}
+});
+async function scheduleChosenCard(destination){
+  const item=batch.find(card=>card.id===timingCardId);if(!item)return;
+  const orderId="timing-"+item.id;
+  item.bulkOrderId=orderId;item.bulkDestination=destination;item.bulkScheduleConfirmed=false;
+  activeBulkOrderId=orderId;
+  $("timingQueue").disabled=true;$("timingSunday").disabled=true;
+  $("timingChoiceStatus").textContent="Creating and verifying the unpublished eBay draft, then saving its calendar slot…";
+  try{
+    await confirmBulkSchedule();
+    if(item.publishJobId){$("timingChoiceStatus").textContent="Held eBay draft verified. The listing is scheduled and will publish automatically at its assigned time.";closeTimingChooser();}
+    else $("timingChoiceStatus").textContent=$("bulkReviewStatus")?.textContent||"The schedule could not be confirmed. The card remains in Your Listings.";
+  }finally{$("timingQueue").disabled=false;$("timingSunday").disabled=false;}
+}
+$("timingQueue")?.addEventListener("click",()=>scheduleChosenCard("queue"));
+$("timingSunday")?.addEventListener("click",()=>scheduleChosenCard("sunday"));
 async function stageBatchCardOnEbay(item) {
   if (item.offerId && String(item.ebayStatus||"").toUpperCase()==="PUBLISHED") {
     $("statusLine").textContent = "This card is already live on eBay under offer " + item.offerId + ". It was not submitted again.";
@@ -2042,7 +2065,7 @@ function renderBatch(){
     }else{
       const status=document.createElement("span");status.className="batch-state-label state-ready";status.innerHTML='<span class="state-dot"></span><span>Ready to publish</span>';controls.append(status);
     }
-    const send=document.createElement("button");send.className=item.status==="Needs review"?"tiny-button action-fix":"tiny-button action-publish";send.type="button";send.textContent=item.status==="Needs review"?"Fix details":"Publish now";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):stageBatchCardOnEbay(item));
+    const send=document.createElement("button");send.className=item.status==="Needs review"?"tiny-button action-fix":"tiny-button action-publish";send.type="button";send.textContent=item.status==="Needs review"?"Review listing":"Choose timing";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):showTimingChooser(item.id));
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});
     controls.append(send,remove);row.append(info,controls);$("batchList").append(row);loadQueueThumbnail();
   });

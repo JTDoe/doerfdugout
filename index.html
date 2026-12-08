@@ -464,7 +464,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
 <body>
 <header>
   <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
-  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Add cards</a><a href="#offers">Your listings</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Add cards</a><a href="#processingQueue">Processing queue</a><a href="#offers">Your listings</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
 </header>
 <main>
   <div class="intro">
@@ -485,25 +485,35 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
       <div class="batch-list" id="scheduleList"><div class="batch-empty">Add cards to your batch and they'll appear here automatically.</div></div>
     </div>
   </section>
-  <section class="panel batch-panel" id="offers">
-    <div class="panel-head"><h2>Your Listings</h2><span class="batch-count" id="batchCount">0 cards</span></div>
+  <section class="panel batch-panel" id="processingQueue">
+    <div class="panel-head"><h2>Processing Queue</h2><span class="batch-count" id="batchCount">0 cards</span></div>
     <div class="panel-body">
       <div class="batch-actions" style="margin:0 0 12px"><button class="primary" id="openBulkScheduleReviewOffers" type="button" hidden>Review pending bulk schedule</button></div>
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Confirming creates unpublished eBay drafts and holds them on the calendar. They will not be live until their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Confirming creates held eBay drafts. Nothing becomes public until its scheduled time.</p></div></section>
       <section class="panel" id="listingTimingChooser" hidden style="margin:0 0 16px;border-color:#45658c"><div class="panel-head"><h3 style="font-size:14px;margin:0">Choose when this card goes live</h3><button class="tiny-button" id="closeTimingChooser" type="button">Close</button></div><div class="panel-body"><p class="muted" id="timingCardLabel" style="margin:0 0 12px"></p><div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="primary" id="timingImmediate" type="button">Immediate listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Publish live now</small></button><button class="secondary" id="timingQueue" type="button">Add to queue<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next available daily slot</small></button><button class="secondary" id="timingSunday" type="button">Sunday listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next Sunday · 7:30 PM Central</small></button></div><div class="field" style="max-width:260px;margin-top:14px"><label for="timingDailyLimit">Daily queue limit</label><select id="timingDailyLimit"><option value="5">5 cards per day</option><option value="6">6 cards per day</option><option value="7">7 cards per day</option><option value="8">8 cards per day</option><option value="9">9 cards per day</option><option value="10">10 cards per day</option></select></div><p class="muted" id="timingChoiceStatus" aria-live="polite" style="margin:12px 0 0">This is the final approval step. DoerfDugout handles submission after you choose.</p></div></section>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
-      <p class="muted" style="margin:0 0 16px">Edit a card, publish it now, or schedule it. Anything needing attention will explain why.</p>
-      <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
-        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready to publish</span></div>
+      <p class="muted" style="margin:0 0 16px">Routine low-value cards can move through automatically. Higher-value cards wait here for your listing type, price, and timing decision; exceptions explain what needs attention.</p>
+      <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px">
+        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready for a decision</span></div>
         <div class="comp-stat"><b id="reviewCardCount">0</b><span>Need attention</span></div>
-        <div class="comp-stat"><b id="liveListingCount">0</b><span>Live on eBay</span></div>
         <b id="ebayDraftCount" hidden>0</b>
       </div>
       <div class="panel-head" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Your cards</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
       <div id="bulkTimingActions" class="panel" hidden style="margin:0 0 12px;border-color:#45658c"><div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px"><strong id="bulkTimingCount" style="font-size:12px">0 cards selected</strong><div class="batch-controls"><button class="primary" id="bulkTimingImmediate" type="button">Immediate</button><button class="secondary" id="bulkTimingQueue" type="button">Add to queue</button><button class="secondary" id="bulkTimingSunday" type="button">Sunday listing</button><button class="tiny-button" id="clearBulkTimingSelection" type="button">Clear</button></div></div></div>
       <div class="batch-empty" id="batchEmpty">No cards yet. Choose Single card or Bulk list to get started.</div>
       <div class="batch-list" id="batchList" hidden></div>
+
+    </div>
+  </section>
+  <section class="panel batch-panel" id="offers">
+    <div class="panel-head"><h2>Your Listings</h2><span class="batch-count" id="batchCount">0 cards</span></div>
+    <div class="panel-body">
+      <p class="muted" style="margin:0 0 14px">Manage eBay drafts, scheduled listings, and cards that are already live. New cards and items needing decisions stay in Processing Queue.</p>
+      <div class="comp-summary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px">
+        <div class="comp-stat"><b id="liveListingCount">0</b><span>Live on eBay</span></div>
+        <div class="comp-stat"><b id="ebayDraftCount">0</b><span>Submitted · not live</span></div>
+      </div>
       <details class="sales-list-details" style="margin-top:14px">
         <summary><span>Scheduled &amp; submitted listings</span><span class="batch-count" id="autoScheduledCount">0 scheduled</span></summary>
         <div style="padding-top:10px">
@@ -2518,8 +2528,9 @@ $("chooseBulkListing").addEventListener("click",()=>setListingMode("bulk"));
   const main=document.querySelector("main");
   const links=[...document.querySelectorAll(".top-nav a")];
   const views=[
-    {id:"workspace",view:"listing",label:"Add cards",title:"Add cards",desc:"Choose one card to list, or add a group of cards at once."},
-    {id:"offers",view:"offers",label:"Your listings",title:"Your listings",desc:"See what is ready, what needs fixing, and what is already live on eBay."},
+    {id:"workspace",view:"listing",label:"Add cards",title:"Add cards",desc:"Upload one card or a batch of card photos. DoerfDugout handles the preparation."},
+    {id:"processingQueue",view:"processing",label:"Processing queue",title:"Processing queue",desc:"See automatically prepared cards and the cards that need your decision."},
+    {id:"offers",view:"offers",label:"Your listings",title:"Your listings",desc:"Manage held eBay drafts, scheduled listings, and cards already live on eBay."},
     {id:"salesTracker",view:"sales",label:"Sales",title:"Your sales",desc:"See what sold, what has been paid, and what still needs to ship."},
     {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Your expenses",desc:"Save card purchases, shipping costs, and receipts in one place."},
     {id:"listingSchedule",view:"schedule",label:"Schedule",title:"When your cards go live",desc:"See upcoming listings and choose how many cards to publish each day."}
@@ -2542,6 +2553,7 @@ $("chooseBulkListing").addEventListener("click",()=>setListingMode("bulk"));
     }
     if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
     if(page.view==="schedule"){refreshScheduledPublishJobs();renderSchedule();}
+    if(page.view==="processing"){renderBatch();}
     if(page.view==="offers"){refreshScheduledPublishJobs();refreshServerStagedOffers();}
     window.scrollTo({top:0,behavior:"smooth"});
   }

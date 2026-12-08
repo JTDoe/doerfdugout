@@ -1500,6 +1500,10 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
  if(bulkIntake.length>40){status.textContent="This combined AI run supports up to 40 photos. Split this upload into smaller runs; each run uses one AI request.";return;}
  const accessCode=await requestAccessCode("process this batch");
  if(!accessCode)return;
+ // Create a downloadable safety copy immediately before any bulk AI processing.
+ saveBatchBackup(batch,"before bulk processing");
+ exportBatchBackup();
+ status.textContent="A queue backup download has been started. Keep that file safe; now preparing your photos…";
  const originalIntake=bulkIntake.slice();
  button.disabled=true;button.textContent="Preparing photos…";
  status.textContent="Preparing "+bulkIntake.length+" photos for one combined AI request…";

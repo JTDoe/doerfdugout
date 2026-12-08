@@ -1151,7 +1151,12 @@ function saveCachedComps(key,data){
 }
 $("findComps").addEventListener("click",async()=>{
   const accessCode=$("appAccessCode").value.trim();
-  const query=currentCompsQuery||[$("cardName").value,$("year").value,$("set").value,$("number").value,$("parallel").value].filter(Boolean).join(" ").trim();
+  const identity={name:$("cardName").value.trim(),year:$("year").value.trim(),set:$("set").value.trim(),number:$("number").value.trim(),parallel:$("parallel").value.trim()};
+  const editingItem=editingCardId?batch.find(card=>card.id===editingCardId):null;
+  const parallelNeedsConfirmation=(editingItem?.reviewReasons||[]).some(reason=>/parallel.*(not confirmed|uncertain)|(?:not confirmed|uncertain).*parallel/i.test(String(reason||"")));
+  if(!identity.name||!identity.year||!identity.set||!identity.number){$("compsStatus").textContent="Confirm the player, year, set, and card number before researching.";return;}
+  if(parallelNeedsConfirmation&&!identity.parallel){$("compsStatus").textContent="Confirm the parallel first. Enter the exact parallel name, or enter Base if you have confirmed it is the base version. No Trawl credits have been used.";return;}
+  const query=[identity.year,identity.set,identity.name,identity.number,identity.parallel].filter(Boolean).join(" ").trim();
   if(query.length<4){$("compsStatus").textContent="Identify the card or enter a more specific search first.";return;}
   const cacheKey=currentCompsCacheKey(query);
   const cached=readCachedComps(cacheKey);
@@ -1169,6 +1174,13 @@ $("findComps").addEventListener("click",async()=>{
       data=await response.json();
       if(!response.ok||!data.ok)throw new Error(data.error||"Sold-comps search failed.");
       saveCachedComps(cacheKey,data);savedAt=Date.now();
+    }
+    if(editingItem){
+      editingItem.marketSignal={level:"manual",matchScope:"confirmed card identity",parallel:identity.parallel||"Base",summary:data.summary||null,exactMatchCount:data.exactMatchCount||0,resultCount:data.resultCount||0,checkedAt:new Date().toISOString(),cached:!!(cached&&!forceRefresh)};
+      editingItem.researchPending=false;
+      editingItem.compsQuery=query;
+      if(Number(data.summary?.priceCount||0)<3){editingItem.status="Needs review";editingItem.reviewReasons=[...(editingItem.reviewReasons||[]).filter(reason=>!/^Fewer than 3 exact priced sold comps/i.test(String(reason||""))),"Fewer than 3 exact priced sold comps; confirm the price manually"];}
+      persistBatch();renderBatch();
     }
     $("findComps").dataset.forceRefresh="false";
     const cachedLabel=cached&&!forceRefresh?" · Saved "+new Date(savedAt).toLocaleString()+" · cached results":" · Retrieved "+new Date(savedAt).toLocaleString();
@@ -1515,8 +1527,8 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    const coreIdentityReady=[item.name,item.year,item.set,item.number].every(value=>String(value||"").trim());
    const lowConfidence=String(item.confidence||"").toLowerCase()==="low";
    const parallelUnconfirmed=(item.reviewReasons||[]).some(reason=>/parallel.*(not confirmed|uncertain)|(?:not confirmed|uncertain).*parallel/i.test(String(reason||"")));
-   if(item.researchTier==="skip"||item.researchTier==="review"||!coreIdentityReady||lowConfidence){skipped++;continue;}
-   const researchQuery=parallelUnconfirmed?[item.year,item.set,item.name,item.number].filter(Boolean).join(" "):(item.compsQuery||"");
+   if(item.researchTier==="skip"||item.researchTier==="review"||!coreIdentityReady||lowConfidence||parallelUnconfirmed){if(parallelUnconfirmed)item.researchPending=true;skipped++;continue;}
+   const researchQuery=item.compsQuery||"";
    if(!researchQuery||researchQuery.length<4){item.status="Needs review";item.reviewReasons.push("No reliable sold-search query");failed++;continue;}
    try{
     status.textContent="Checking sold listings for "+item.name+(parallelUnconfirmed?" (parallel not assumed)…":"…");
@@ -1526,9 +1538,9 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
     })});
     const compData=await compResponse.json();
     if(!compResponse.ok||!compData.ok)throw new Error(compData.error||"Sold search failed");
-    item.marketSignal={level:item.researchTier,matchScope:parallelUnconfirmed?"player/set/card-number search; parallel not confirmed":"identified card search",parallelExcluded:parallelUnconfirmed,creditsCharged:compData.creditsCharged,summary:compData.summary||null,exactMatchCount:compData.exactMatchCount||0,resultCount:compData.resultCount||0,checkedAt:new Date().toISOString()};
-    if(!parallelUnconfirmed&&Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){const median=Number(compData.summary.median);if(median<5){item.format="AUCTION";item.price="1.49";item.duration="DAYS_7";item.priceBasis="90-day sold median under $5; automatic $1.49 7-day auction";}else{item.price=median.toFixed(2);item.priceBasis="Suggested from 90-day exact sold median; review listing type, price, and timing";}}
-    else if(parallelUnconfirmed){item.priceBasis="Sold comps are broad because parallel is unconfirmed; do not use this median as an exact-parallel valuation";}
+    item.marketSignal={level:item.researchTier,matchScope:"confirmed card identity",parallelExcluded:false,creditsCharged:compData.creditsCharged,summary:compData.summary||null,exactMatchCount:compData.exactMatchCount||0,resultCount:compData.resultCount||0,checkedAt:new Date().toISOString()};
+    item.researchPending=false;
+    if(Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){const median=Number(compData.summary.median);if(median<5){item.format="AUCTION";item.price="1.49";item.duration="DAYS_7";item.priceBasis="90-day sold median under $5; automatic $1.49 7-day auction";}else{item.price=median.toFixed(2);item.priceBasis="Suggested from 90-day sold median for confirmed card identity; review listing type, price, and timing";}}
     else{item.status="Needs review";item.reviewReasons.push("Fewer than 3 exact priced sold comps; confirm price manually");}
     searched++;
    }catch(error){item.marketSignal={level:item.researchTier,error:String(error.message||"Sold search unavailable")};item.status="Needs review";item.reviewReasons.push("Sold comps lookup failed");failed++;}

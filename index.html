@@ -1446,6 +1446,7 @@ function fileToGroupingDataUrl(file){
   }catch(error){if(objectUrl)URL.revokeObjectURL(objectUrl);reject(error);}
  });
 }
+const selectedTimingCards=new Set();
 $("bulkSuggestGroups")?.addEventListener("click",async()=>{
  const button=$("bulkSuggestGroups"),status=$("bulkIntakeStatus");
  if(!bulkIntake.length){status.textContent="Upload card photos first, then process the batch.";return;}
@@ -2112,7 +2113,6 @@ async function refreshServerStagedOffers(){
     if(data.ok){serverStagedOffers=data.offers||[];renderBatch();}
   }catch{}
 }
-const selectedTimingCards=new Set();
 function refreshBulkTimingActions(){
   const eligible=[...selectedTimingCards].filter(id=>batch.some(item=>item.id===id&&item.listingReviewed&&item.status!=="Needs review"&&!item.publishJobId&&!item.offerId));
   $("bulkTimingActions").hidden=eligible.length===0;

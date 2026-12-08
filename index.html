@@ -1155,7 +1155,7 @@ $("findComps").addEventListener("click",async()=>{
   const editingItem=editingCardId?batch.find(card=>card.id===editingCardId):null;
   const parallelNeedsConfirmation=(editingItem?.reviewReasons||[]).some(reason=>/parallel.*(not confirmed|uncertain)|(?:not confirmed|uncertain).*parallel/i.test(String(reason||"")));
   if(!identity.name||!identity.year||!identity.set||!identity.number){$("compsStatus").textContent="Confirm the player, year, set, and card number before researching.";return;}
-  if(parallelNeedsConfirmation&&!identity.parallel){$("compsStatus").textContent="Confirm the parallel first. Enter the exact parallel name, or enter Base if you have confirmed it is the base version. No Trawl credits have been used.";return;}
+  if(parallelNeedsConfirmation&&!identity.parallel&&!$("confirmCardReview").checked){$("compsStatus").textContent="If this is the base version, leave Parallel / variation blank and check the confirmation box on the right. If it is a parallel, enter its confirmed name. No Trawl credits have been used.";return;}
   const query=[identity.year,identity.set,identity.name,identity.number,identity.parallel].filter(Boolean).join(" ").trim();
   if(query.length<4){$("compsStatus").textContent="Identify the card or enter a more specific search first.";return;}
   const cacheKey=currentCompsCacheKey(query);
@@ -1176,7 +1176,7 @@ $("findComps").addEventListener("click",async()=>{
       saveCachedComps(cacheKey,data);savedAt=Date.now();
     }
     if(editingItem){
-      editingItem.marketSignal={level:"manual",matchScope:"confirmed card identity",parallel:identity.parallel||"Base",summary:data.summary||null,exactMatchCount:data.exactMatchCount||0,resultCount:data.resultCount||0,checkedAt:new Date().toISOString(),cached:!!(cached&&!forceRefresh)};
+      editingItem.marketSignal={level:"manual",matchScope:"confirmed card identity",parallel:identity.parallel||"Base (confirmed blank)",summary:data.summary||null,exactMatchCount:data.exactMatchCount||0,resultCount:data.resultCount||0,checkedAt:new Date().toISOString(),cached:!!(cached&&!forceRefresh)};
       editingItem.researchPending=false;
       editingItem.compsQuery=query;
       if(Number(data.summary?.priceCount||0)<3){editingItem.status="Needs review";editingItem.reviewReasons=[...(editingItem.reviewReasons||[]).filter(reason=>!/^Fewer than 3 exact priced sold comps/i.test(String(reason||""))),"Fewer than 3 exact priced sold comps; confirm the price manually"];}

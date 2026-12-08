@@ -947,6 +947,7 @@ function updateListingProgress(){
     if(marker)marker.textContent=complete[index]?"✓":String(index+1).padStart(2,"0");
   });
 }
+const activePhotoObjectUrls=new Map();
 function previewFile(inputId, dropId, previewId){
   const input=$(inputId);
   input.addEventListener("change", event => {
@@ -1444,7 +1445,6 @@ async function deleteCardPhotos(cardId){
     tx.onerror=()=>{db.close();reject(tx.error);};
   });
 }
-const activePhotoObjectUrls=new Map();
 function getStoredPhotoBlob(stored){
   const blob=stored instanceof Blob?stored:(stored?.blob instanceof Blob?stored.blob:null);
   return blob&&blob.size&&String(blob.type||"").startsWith("image/")?blob:null;

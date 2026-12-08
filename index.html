@@ -491,7 +491,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
           <button class="secondary" id="releaseToday" type="button">Move queued cards to today</button>
         </div>
       </details>
-      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">Local drafts stay in this browser. Once you confirm a bulk schedule, its publishing jobs are saved on the server and publish automatically at the assigned times. Auctions start at 7:30 PM Central for 7 days; BIN can publish any time.</p>
+      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">This is a read-only calendar of listings you have already approved and assigned a time to. Complete every card step in Your Listings; nothing is prepared or approved here.</p>
       <div class="batch-list" id="scheduleList"><div class="batch-empty">Add cards to your batch and they'll appear here automatically.</div></div>
     </div>
   </section>
@@ -2089,30 +2089,38 @@ function assignCardSchedule(item,type=schedulePrefs.mode||"standard"){
 function backfillSchedule(){let changed=false;batch.forEach(item=>{if(!item.scheduledDate&&isActiveQueueCard(item)){assignCardSchedule(item,"standard");changed=true;}});if(changed)persistBatch();}
 function renderSchedule(){
   if(!$("scheduleList"))return;
-  const active=batch.filter(isActiveQueueCard).sort((a,b)=>String(a.scheduledDate||"9999").localeCompare(String(b.scheduledDate||"9999")));
-  $("scheduleQueueCount").textContent=active.length+" planned";
-  $("scheduleToday").textContent=String(active.filter(item=>item.scheduledDate===localDateKey()).length);
-  $("schedulePremium").textContent=String(active.filter(item=>item.scheduleType==="premium").length);
-  $("scheduleUnassigned").textContent=String(active.filter(item=>!item.scheduledDate).length);
-  const next=active.find(item=>item.scheduledDate&&item.scheduledDate>=localDateKey()&&item.scheduleType==="standard");
-  $("scheduleNext").textContent=next?prettyScheduleDate(next.scheduledDate):"—";
+  const local=batch.filter(item=>item.publishJobId||item.offerId||["Published","Publishing failed","Retrying","Scheduled","Cancelled"].includes(item.status));
+  const remote=(serverPublishJobs||[]).filter(job=>job.status!=="cancelled");
+  const merged=new Map();
+  local.forEach(item=>merged.set(item.id,{id:item.id,title:item.title||item.name||"Untitled card",scheduledAt:item.scheduledAt||null,scheduledDate:item.scheduledDate||null,scheduleType:item.scheduleType||"queue",status:item.status,offerId:item.offerId||null,listingId:item.listingId||null,lastError:item.lastEbayError||""}));
+  remote.forEach(job=>merged.set(job.id,{...merged.get(job.id),...job,title:job.title||merged.get(job.id)?.title||"Scheduled card"}));
+  const items=[...merged.values()].sort((a,b)=>String(a.scheduledAt||a.scheduledDate||"9999").localeCompare(String(b.scheduledAt||b.scheduledDate||"9999")));
+  const planned=items.filter(item=>!["published","Published","cancelled","Cancelled"].includes(item.status));
+  $("scheduleQueueCount").textContent=planned.length+" planned";
+  $("scheduleToday").textContent=String(planned.filter(item=>(item.scheduledDate||String(item.scheduledAt||"").slice(0,10))===centralDateKey()).length);
+  $("schedulePremium").textContent=String(planned.filter(item=>["sunday","premium"].includes(item.scheduleType)).length);
+  $("scheduleUnassigned").textContent=String(planned.filter(item=>!item.scheduledAt&&!item.scheduledDate).length);
+  const next=planned.find(item=>item.scheduledAt||item.scheduledDate);
+  $("scheduleNext").textContent=next?prettyScheduleDate(next.scheduledDate||String(next.scheduledAt).slice(0,10)):"—";
   $("scheduleList").replaceChildren();
-  if(!active.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No unsent cards in the schedule yet. Add cards to your batch to start filling the calendar.";$("scheduleList").append(empty);return;}
-  active.forEach(item=>{
+  if(!items.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="Nothing is scheduled yet. Finish a card in Your Listings and choose when it should go live."; $("scheduleList").append(empty);return;}
+  items.forEach(item=>{
     const row=document.createElement("div");row.className="batch-row";
     const info=document.createElement("div");info.style.flex="1";info.style.minWidth="180px";
-    const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||item.name||"Untitled card";
-    const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=(item.scheduleType==="premium"?"Sunday premium":item.scheduleType==="priority"?"Priority release":item.scheduleType==="manual"?"Manual date":"Daily queue")+" · "+prettyScheduleDate(item.scheduledDate)+(item.scheduledEndDate?" → "+prettyScheduleDate(item.scheduledEndDate):"");
+    const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||"Untitled card";
+    const date=item.scheduledAt?new Date(item.scheduledAt).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):item.scheduledDate?prettyScheduleDate(item.scheduledDate):"Time not assigned";
+    const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=(item.scheduleType==="sunday"||item.scheduleType==="premium"?"Sunday listing":item.scheduleType==="now"?"Immediate listing":"Daily queue")+" · "+date+(item.offerId?" · Held eBay draft "+item.offerId:"");
     info.append(name,meta);
-    const controls=document.createElement("div");controls.className="batch-controls";
-    const date=document.createElement("input");date.type="date";date.className="batch-status";date.value=item.scheduledDate||"";date.setAttribute("aria-label","Listing date for "+(item.title||item.name||"card"));
-    date.addEventListener("change",()=>{if(!date.value)return;item.scheduledDate=date.value;item.scheduledEndDate=shiftDateKey(date.value,auctionDurationDays(item));item.scheduleType="manual";persistBatch();renderSchedule();renderBatch();});
-    const sunday=document.createElement("button");sunday.type="button";sunday.className="tiny-button";sunday.textContent="Sunday premium";sunday.addEventListener("click",()=>{assignCardSchedule(item,"premium");persistBatch();renderSchedule();renderBatch();});
-    const normal=document.createElement("button");normal.type="button";normal.className="tiny-button";normal.textContent="Auto queue";normal.addEventListener("click",()=>{assignCardSchedule(item,"standard");persistBatch();renderSchedule();renderBatch();});
-    controls.append(date,sunday,normal);row.append(info,controls);$("scheduleList").append(row);
+    const status=document.createElement("span");status.className="batch-status";
+    const state=String(item.status||"scheduled").toLowerCase();
+    status.textContent=state==="published"?"PUBLISHED":state==="failed"||state==="publishing failed"?"FAILED":state==="retry"||state==="retrying"?"RETRYING":state==="cancelled"?"CANCELLED":"SCHEDULED";
+    row.append(info,status);
+    if(item.lastError||item.lastEbayError){const error=document.createElement("div");error.className="batch-meta";error.style.color="#ffc66d";error.textContent="Needs attention: "+(item.lastError||item.lastEbayError);row.append(error);}
+    $("scheduleList").append(row);
   });
 }
-backfillSchedule();
+
+// Scheduling is assigned only after the user chooses a timing option in Your Listings.
 if($("dailyListingLimit"))$("dailyListingLimit").value=String(schedulePrefs.dailyLimit||8);
 if($("scheduleMode"))$("scheduleMode").value=schedulePrefs.mode||"standard";
 $("dailyListingLimit")?.addEventListener("change",()=>{schedulePrefs.dailyLimit=Math.max(5,Math.min(10,Number($("dailyListingLimit").value)||8));saveSchedulePrefs();$("scheduleStatus").textContent="Daily target updated. Existing dates are preserved; newly added and unassigned cards will use the new limit.";renderSchedule();});
@@ -2440,7 +2448,7 @@ $("chooseBulkListing").addEventListener("click",()=>setListingMode("bulk"));
       else setListingMode("choose");
     }
     if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
-    if(page.view==="schedule") renderSchedule();
+    if(page.view==="schedule"){refreshScheduledPublishJobs();renderSchedule();}
     if(page.view==="offers"){refreshScheduledPublishJobs();refreshServerStagedOffers();}
     window.scrollTo({top:0,behavior:"smooth"});
   }

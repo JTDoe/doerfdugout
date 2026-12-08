@@ -481,16 +481,45 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
 .test-mode-bar label{display:flex;align-items:center;gap:8px;color:#f3a35e;cursor:pointer;font-size:13px}
 .test-mode-bar input{accent-color:#e98b3e;width:17px;height:17px}
 .test-mode-bar span{color:#c7c0b7;line-height:1.45}
+
+/* Listing-first workspace: one clear top-to-bottom workflow. */
+main{gap:16px}
+main .intro{order:-10;margin-bottom:2px;align-items:flex-start}
+main #listingModeChooser{order:-9;width:100%;margin:0 0 2px!important}
+main>.listing-workflow{order:-8;width:100%;margin:0 0 2px}
+main>#bulkIntake{order:-7;width:100%;margin:0 0 2px!important}
+main>.workspace{order:-6;width:100%;margin:0 0 8px}
+main>#processingQueue{order:-5;width:100%;margin:0 0 8px}
+main>#offers{order:-4;width:100%;margin:0 0 8px}
+main>#listingSchedule{order:-3;width:100%;margin:0 0 8px}
+main>#salesTracker{order:-2;width:100%;margin:0 0 8px}
+main>#expensesTracker{order:-1;width:100%;margin:0 0 8px}
+main[data-view="listing"]>#processingQueue,main[data-view="listing"]>#offers,main[data-view="listing"]>#listingSchedule,main[data-view="listing"]>#salesTracker,main[data-view="listing"]>#expensesTracker{display:none!important}
+main[data-view="processing"]>#listingModeChooser,main[data-view="processing"]>#bulkIntake,main[data-view="processing"]>.listing-workflow,main[data-view="processing"]>#workspace,main[data-view="processing"]>#offers,main[data-view="processing"]>#listingSchedule,main[data-view="processing"]>#salesTracker,main[data-view="processing"]>#expensesTracker{display:none!important}
+main[data-view="offers"]>#listingModeChooser,main[data-view="offers"]>#bulkIntake,main[data-view="offers"]>.listing-workflow,main[data-view="offers"]>#workspace,main[data-view="offers"]>#processingQueue,main[data-view="offers"]>#listingSchedule,main[data-view="offers"]>#salesTracker,main[data-view="offers"]>#expensesTracker{display:none!important}
+main[data-view="sales"]>#listingModeChooser,main[data-view="sales"]>#bulkIntake,main[data-view="sales"]>.listing-workflow,main[data-view="sales"]>#workspace,main[data-view="sales"]>#processingQueue,main[data-view="sales"]>#offers,main[data-view="sales"]>#listingSchedule,main[data-view="sales"]>#expensesTracker{display:none!important}
+main[data-view="expenses"]>#listingModeChooser,main[data-view="expenses"]>#bulkIntake,main[data-view="expenses"]>.listing-workflow,main[data-view="expenses"]>#workspace,main[data-view="expenses"]>#processingQueue,main[data-view="expenses"]>#offers,main[data-view="expenses"]>#listingSchedule,main[data-view="expenses"]>#salesTracker{display:none!important}
+main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkIntake,main[data-view="schedule"]>.listing-workflow,main[data-view="schedule"]>#workspace,main[data-view="schedule"]>#processingQueue,main[data-view="schedule"]>#offers,main[data-view="schedule"]>#salesTracker,main[data-view="schedule"]>#expensesTracker{display:none!important}
+#listingModeChooser .panel-body{padding:14px 18px}
+#listingModeChooser .panel-head{padding:13px 18px}
+.listing-workflow{display:flex;align-items:center;gap:9px;padding:12px 16px;border:1px solid #293951;border-radius:12px;background:#111a28}
+.listing-workflow .workflow-step{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:11px;color:#94a3b8}
+.listing-workflow .workflow-step span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#25344a;color:#dbeafe;font-size:10px;font-weight:800}
+.listing-workflow .workflow-step.active{color:#fff}
+.listing-workflow .workflow-step.active span{background:#d97706;color:#111827}
+.listing-workflow .workflow-line{height:1px;flex:1;min-width:10px;background:#35445a}
+@media(max-width:700px){.listing-workflow{overflow-x:auto}.listing-workflow .workflow-step{font-size:10px}.listing-workflow .workflow-line{min-width:12px}}
+
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
-  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Add cards</a><a href="#processingQueue">Processing queue</a><a href="#offers">Your listings</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Listings</a><a href="#processingQueue">Processing queue</a><a href="#offers">eBay activity</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
 </header>
 <main>
   <div class="intro">
-    <div><div class="eyebrow">Your card-selling workspace</div><h1>What would you like to do?</h1><p>Add cards, manage your listings, or check your sales. Choose a section above to get started.</p></div>
+    <div><div class="eyebrow">DoerfDugout · Listing workflow</div><h1>Build your listings</h1><p>Start with your card photos. Work down the page as DoerfDugout identifies, prices, and prepares each listing.</p></div>
     <div class="pill" aria-label="eBay account connection">eBay connected</div>
   </div>
   <section class="panel batch-panel" id="listingSchedule">
@@ -508,13 +537,13 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
     </div>
   </section>
   <section class="panel batch-panel" id="processingQueue">
-    <div class="panel-head"><h2>Processing Queue</h2><span class="batch-count" id="batchCount">0 cards</span></div>
+    <div class="panel-head"><h2>Next up · Processing queue</h2><span class="batch-count" id="batchCount">0 cards</span></div>
     <div class="panel-body">
       <div class="batch-actions" style="margin:0 0 12px"><button class="primary" id="openBulkScheduleReviewOffers" type="button" hidden>Review pending bulk schedule</button></div>
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Confirming creates unpublished eBay drafts and holds them on the calendar. They will not be live until their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Confirming creates held eBay drafts. Nothing becomes public until its scheduled time.</p></div></section>
       <section class="panel" id="listingTimingChooser" hidden style="margin:0 0 16px;border-color:#45658c"><div class="panel-head"><h3 style="font-size:14px;margin:0">Choose when this card goes live</h3><button class="tiny-button" id="closeTimingChooser" type="button">Close</button></div><div class="panel-body"><p class="muted" id="timingCardLabel" style="margin:0 0 12px"></p><div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="primary" id="timingImmediate" type="button">Immediate listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Publish live now</small></button><button class="secondary" id="timingQueue" type="button">Add to queue<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next available daily slot</small></button><button class="secondary" id="timingSunday" type="button">Sunday listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next Sunday · 7:30 PM Central</small></button></div><div class="field" style="max-width:260px;margin-top:14px"><label for="timingDailyLimit">Daily queue limit</label><select id="timingDailyLimit"><option value="5">5 cards per day</option><option value="6">6 cards per day</option><option value="7">7 cards per day</option><option value="8">8 cards per day</option><option value="9">9 cards per day</option><option value="10">10 cards per day</option></select></div><p class="muted" id="timingChoiceStatus" aria-live="polite" style="margin:12px 0 0">This is the final approval step. DoerfDugout handles submission after you choose.</p></div></section>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
-      <p class="muted" style="margin:0 0 16px">Cards ready to go are listed first. Open any card to fix details or choose when to list it.</p>
+      <p class="muted" style="margin:0 0 16px">Cards move here after intake. Routine low-value cards advance automatically; only exceptions and cards needing a decision require your attention.</p>
       <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px">
         <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready for a decision</span></div>
         <div class="comp-stat"><b id="reviewCardCount">0</b><span>Need attention</span></div>

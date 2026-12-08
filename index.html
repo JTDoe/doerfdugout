@@ -518,6 +518,46 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
 
 /* Friendly single-card workflow: clear states, readable instructions, reliable touch targets. */
 .test-mode-bar{border-width:2px;padding:14px 16px;gap:14px}.test-mode-bar[data-mode="test"]{border-color:#b77935;background:linear-gradient(100deg,#3b2918,#211d19)}.test-mode-bar[data-mode="live"]{border-color:#27845f;background:linear-gradient(100deg,#15392e,#1b2421)}.test-mode-bar label{font-size:14px}.test-mode-bar span{font-size:12px;line-height:1.55}.upload-note{font-size:12px!important;line-height:1.6!important}.photo-file-status span{font-size:11px;padding:8px 4px}.drop{min-height:205px}.drop strong{font-size:15px}.drop .upload-copy span{font-size:12px}.single-identify{align-items:flex-start}.single-identify .primary{min-height:48px;font-size:14px;padding:13px 18px}.single-identify .muted{font-size:12px;line-height:1.55}.field label{font-size:13px!important}.field input,.field textarea,.field select{font-size:14px;min-height:44px}.actions .primary,.actions .secondary{min-height:46px;font-size:13px}@media(max-width:700px){.upload-grid{grid-template-columns:1fr}.drop{min-height:180px}.single-identify{display:flex;flex-direction:column}.single-identify .primary{width:100%}}
+
+/* iPhone usability pass */
+@media(max-width:700px){
+  html{scroll-padding-top:84px}
+  body{overflow-x:hidden;padding-bottom:env(safe-area-inset-bottom)}
+  header{padding-top:max(10px,env(safe-area-inset-top));padding-left:12px;padding-right:12px}
+  .header-right{min-width:0;max-width:calc(100vw - 110px)}
+  .top-nav{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:3px}
+  .top-nav::-webkit-scrollbar{display:none}
+  main{width:100%;max-width:100%;padding-left:12px;padding-right:12px}
+  .panel,.panel-body,.panel-head,.workspace,.listing-side,.listing-workflow{min-width:0}
+  .panel-head{gap:8px;flex-wrap:wrap}
+  .panel-head h2{font-size:14px}
+  .upload-grid{grid-template-columns:1fr;gap:12px}
+  .drop{min-height:190px;touch-action:manipulation}
+  .drop .upload-copy span{font-size:12px}
+  .photo-file-status{grid-template-columns:1fr;gap:4px}
+  .photo-file-status span{font-size:12px;padding:5px 2px}
+  .field input:not([type="checkbox"]):not([type="radio"]),.field textarea,.field select,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea,select{font-size:16px;min-height:44px;max-width:100%}
+  button,.top-nav a,.studio-switch button{min-height:44px}
+  .actions{display:grid;grid-template-columns:1fr}
+  .actions button,.single-identify .primary,.batch-actions button{width:100%;min-height:48px}
+  .single-identify{align-items:stretch}
+  .single-identify .muted{min-width:0}
+  .listing-workflow{scrollbar-width:none}
+  .listing-workflow .workflow-step{flex:0 0 auto}
+  .batch-actions{display:grid;grid-template-columns:1fr}
+  .batch-actions button{white-space:normal}
+  .panel-body{overflow-wrap:anywhere}
+}
+@media(max-width:390px){
+  .brand{font-size:12px;gap:7px}
+  .brand .mark{width:32px;height:32px}
+  .header-right{max-width:calc(100vw - 98px)}
+  main{padding-left:10px;padding-right:10px}
+  .intro h1{font-size:24px}
+  .drop{min-height:170px}
+}
+
 </style>
 </head>
 <body>
@@ -714,8 +754,8 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
       <div class="panel-head"><h2>Add card photos</h2><span class="muted">Front and back</span></div>
       <div class="panel-body">
         <div class="upload-grid">
-          <div class="drop" id="frontDrop"><input class="photo-input" id="frontFile" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><img id="frontPreview" alt="Front of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Front of card</strong><span>Click to add photo</span></div></div>
-          <div class="drop" id="backDrop"><input class="photo-input" id="backFile" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><img id="backPreview" alt="Back of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Back of card</strong><span>Choose a photo below</span></div></div>
+          <div class="drop" id="frontDrop"><input class="photo-input" id="frontFile" type="file" accept="image/*" capture="environment"><img id="frontPreview" alt="Front of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Front of card</strong><span>Click to add photo</span></div></div>
+          <div class="drop" id="backDrop"><input class="photo-input" id="backFile" type="file" accept="image/*" capture="environment"><img id="backPreview" alt="Back of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Back of card</strong><span>Choose a photo below</span></div></div>
         </div>
         
         <div class="photo-file-status"><span id="frontFileName">No front photo selected</span><span id="backFileName">No back photo selected</span></div>

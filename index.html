@@ -92,6 +92,22 @@ main[data-view="listing"] .intro h1{font-size:30px}
 .card-review-panel li{color:#f2d3a7}
 .review-confirm{color:#f1e6d7}
 #listingModeChooser .primary,#listingModeChooser .secondary{border-radius:13px}
+/* Compact processing rows: keep card photos thumbnail-sized. */
+#processingQueue .batch-row{align-items:center;padding:9px 11px;gap:12px;min-width:0}
+#processingQueue .batch-card-info{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+#processingQueue .batch-card-details{min-width:0;overflow:hidden}
+#processingQueue .batch-thumb{display:block;width:44px!important;height:58px!important;min-width:44px;max-width:44px;flex:0 0 44px;object-fit:contain;object-position:center;border-radius:6px;border:1px solid #3a4654;background:#101419}
+#processingQueue .batch-thumb.no-photo{visibility:visible;opacity:.45}
+#processingQueue .batch-name-button{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:none;color:#e5edf9;font:inherit;font-size:12px;font-weight:700;text-align:left;padding:0;cursor:pointer}
+#processingQueue .batch-meta{font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+#processingQueue .batch-controls{flex:0 0 auto;align-items:center;gap:6px}
+#processingQueue .batch-controls .tiny-button{padding:7px 9px;min-height:30px}
+#processingQueue .draft-row-ready{border-left:3px solid #269a70}
+#processingQueue .draft-row-attention{border-left:3px solid #e0a02e}
+@media(max-width:700px){#processingQueue .batch-row{align-items:flex-start;flex-wrap:wrap}#processingQueue .batch-controls{width:100%;padding-left:54px}}
+main[data-view="processing"]>#listingSchedule{display:none!important}
+main[data-view="schedule"]>#processingQueue{display:none!important}
+
 #offers .batch-row{align-items:center;padding:13px 15px;gap:14px}
 #offers .batch-card-info{display:flex;align-items:center;gap:13px;min-width:0;flex:1}
 #offers .draft-row-ready{border-left:4px solid #269a70;background:linear-gradient(90deg,rgba(24,105,75,.13),#0c1627 26%)}
@@ -480,14 +496,14 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
   <section class="panel batch-panel" id="listingSchedule">
     <div class="panel-head"><h2>Listing schedule</h2><span class="batch-count" id="scheduleQueueCount">0 planned</span></div>
     <div class="panel-body">
-      <p class="muted" style="margin:0 0 15px">This calendar only shows listings that have completed review and have a confirmed publishing time. Prep, editing, approvals, and timing choices all happen in Your Listings.</p>
+      <p class="muted" style="margin:0 0 15px">This calendar only shows listings that have completed review and have a confirmed publishing time. Prep, editing, approvals, and timing choices all happen in Processing Queue.</p>
       <div class="comp-summary" id="scheduleSummary">
         <div class="comp-stat"><b id="scheduleToday">0</b><span>Publishing today</span></div>
         <div class="comp-stat"><b id="scheduleNext">—</b><span>Next available date</span></div>
         <div class="comp-stat"><b id="schedulePremium">0</b><span>Sunday priority</span></div>
         <div class="comp-stat"><b id="scheduleUnassigned">0</b><span>Awaiting publish</span></div>
       </div>
-      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">This is a read-only calendar of listings you have already approved and assigned a time to. Complete every card step in Your Listings; nothing is prepared or approved here.</p>
+      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">This is a read-only calendar of listings you have already approved and assigned a time to. Complete every card step in Processing Queue; nothing is prepared or approved here.</p>
       <div class="batch-list" id="scheduleList"><div class="batch-empty">Add cards to your batch and they'll appear here automatically.</div></div>
     </div>
   </section>
@@ -498,7 +514,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Confirming creates unpublished eBay drafts and holds them on the calendar. They will not be live until their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Confirming creates held eBay drafts. Nothing becomes public until its scheduled time.</p></div></section>
       <section class="panel" id="listingTimingChooser" hidden style="margin:0 0 16px;border-color:#45658c"><div class="panel-head"><h3 style="font-size:14px;margin:0">Choose when this card goes live</h3><button class="tiny-button" id="closeTimingChooser" type="button">Close</button></div><div class="panel-body"><p class="muted" id="timingCardLabel" style="margin:0 0 12px"></p><div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="primary" id="timingImmediate" type="button">Immediate listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Publish live now</small></button><button class="secondary" id="timingQueue" type="button">Add to queue<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next available daily slot</small></button><button class="secondary" id="timingSunday" type="button">Sunday listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next Sunday · 7:30 PM Central</small></button></div><div class="field" style="max-width:260px;margin-top:14px"><label for="timingDailyLimit">Daily queue limit</label><select id="timingDailyLimit"><option value="5">5 cards per day</option><option value="6">6 cards per day</option><option value="7">7 cards per day</option><option value="8">8 cards per day</option><option value="9">9 cards per day</option><option value="10">10 cards per day</option></select></div><p class="muted" id="timingChoiceStatus" aria-live="polite" style="margin:12px 0 0">This is the final approval step. DoerfDugout handles submission after you choose.</p></div></section>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
-      <p class="muted" style="margin:0 0 16px">Routine low-value cards can move through automatically. Higher-value cards wait here for your listing type, price, and timing decision; exceptions explain what needs attention.</p>
+      <p class="muted" style="margin:0 0 16px">Cards ready to go are listed first. Open any card to fix details or choose when to list it.</p>
       <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px">
         <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready for a decision</span></div>
         <div class="comp-stat"><b id="reviewCardCount">0</b><span>Need attention</span></div>

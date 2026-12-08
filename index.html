@@ -513,6 +513,8 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
 
 #listingModeChooser{position:relative;z-index:1}
 #listingModeChooser button[aria-pressed="true"]{outline:2px solid #f3a35e;outline-offset:2px;box-shadow:0 0 0 4px rgba(243,154,74,.12)}
+
+.access-modal[hidden]{display:none!important}.access-modal{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:rgba(3,7,14,.78);backdrop-filter:blur(5px)}.access-modal-card{width:min(100%,420px);padding:22px;border:1px solid #40516b;border-radius:16px;background:#171f2b;box-shadow:0 24px 80px rgba(0,0,0,.55)}.access-modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:16px}.access-modal-close{border:0;background:transparent;color:#aebbd0;font-size:25px;cursor:pointer}.access-modal-card p{color:#aebbd0;font-size:13px;line-height:1.5}.access-modal-card label{display:block;margin:16px 0 6px;font-size:12px;font-weight:700}.access-modal-card input{width:100%;padding:12px;border:1px solid #52627a;border-radius:9px;background:#0d131c;color:#fff;font-size:15px}.access-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}.access-modal-card .muted{min-height:16px;margin-top:9px}.access-ready{box-shadow:0 0 0 2px rgba(52,211,153,.38),0 0 18px rgba(52,211,153,.13)!important;border-color:#36b98a!important}.access-needed{border-color:#9b6b35!important}
 </style>
 </head>
 <body>
@@ -958,19 +960,47 @@ function syncDurationVisibility(){
 $("format").addEventListener("change",syncDurationVisibility);
 syncDurationVisibility();
 
+
+let accessCodePromptResolver=null;
+function updateAccessButtonStates(){
+ const ready=!!$("appAccessCode")?.value.trim();
+ ["analyzeCard","findComps","bulkSuggestGroups","chatForm"].forEach(id=>{
+  const el=$(id);if(!el)return;
+  const button=id==="chatForm"?el.querySelector('button[type="submit"]'):el;
+  if(button){button.classList.toggle("access-ready",ready);button.classList.toggle("access-needed",!ready);}
+ });
+}
+function requestAccessCode(action){
+ const existing=$("appAccessCode")?.value.trim();if(existing)return Promise.resolve(existing);
+ $("accessCodePrompt").textContent="Enter your workspace access code to "+(action||"continue")+". Your original action will resume automatically.";
+ $("accessCodeModalInput").value="";$("accessCodeError").textContent="";
+ $("accessCodeModal").hidden=false;
+ requestAnimationFrame(()=>$("accessCodeModalInput").focus());
+ return new Promise(resolve=>{accessCodePromptResolver=resolve;});
+}
+function finishAccessCodePrompt(accepted){
+ const modal=$("accessCodeModal");if(modal.hidden)return;
+ const value=$("accessCodeModalInput").value.trim();
+ if(accepted&&!value){$("accessCodeError").textContent="Enter your access code to continue."; $("accessCodeModalInput").focus();return;}
+ if(accepted){$("appAccessCode").value=value;updateAccessButtonStates();}
+ modal.hidden=true;
+ const resolve=accessCodePromptResolver;accessCodePromptResolver=null;
+ if(resolve)resolve(accepted?value:null);
+}
+$("accessCodeContinue").addEventListener("click",()=>finishAccessCodePrompt(true));
+$("accessCodeCancel").addEventListener("click",()=>finishAccessCodePrompt(false));
+$("accessCodeCancel2").addEventListener("click",()=>finishAccessCodePrompt(false));
+$("accessCodeModalInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();finishAccessCodePrompt(true);}if(event.key==="Escape")finishAccessCodePrompt(false);});
+$("appAccessCode").addEventListener("input",updateAccessButtonStates);
+updateAccessButtonStates();
+
 let listingChatHistory=[];
 $("chatForm").addEventListener("submit", async event => {
   event.preventDefault();
   const message=$("chatInput").value.trim();
   if(!message)return;
-  const accessCode=$("appAccessCode").value.trim();
-  if(!accessCode){
-    $("aiAccessCodeField").hidden=false;
-    $("appAccessCode").focus();
-    $("aiImportStatus").textContent="Enter your workspace access code to use the AI listing assistant.";
-    $("statusLine").textContent="Your message is ready. Enter the access code to send it to the AI assistant.";
-    return;
-  }
+  const accessCode=await requestAccessCode("use the AI listing assistant");
+  if(!accessCode)return;
   const bubble=document.createElement("div");bubble.className="bubble user";
   const label=document.createElement("small");label.textContent="You";
   const textNode=document.createElement("div");textNode.textContent=message;
@@ -1066,8 +1096,8 @@ $("analyzeCard").addEventListener("click",async()=>{
       updateListingProgress();
       return;
     }
-    const accessCode=$("appAccessCode").value.trim();
-    if(!accessCode){$("aiAccessCodeField").hidden=false;$("appAccessCode").focus();$("aiImportStatus").textContent="Enter your workspace access code to use AI card identification.";return;}
+    const accessCode=await requestAccessCode("identify this card");
+    if(!accessCode)return;
     $("aiImportStatus").textContent="Step 1 of 2 · Sending your card photos securely to eBay.";
     const sides=["front","back"].filter(side=>photos[side]);
     const failures=[];
@@ -1150,7 +1180,8 @@ function saveCachedComps(key,data){
   catch(error){$("compsStatus").textContent+=" (Results shown but browser could not cache them.)";}
 }
 $("findComps").addEventListener("click",async()=>{
-  const accessCode=$("appAccessCode").value.trim();
+  const accessCode=await requestAccessCode("search sold cards");
+  if(!accessCode)return;
   const identity={name:$("cardName").value.trim(),year:$("year").value.trim(),set:$("set").value.trim(),number:$("number").value.trim(),parallel:$("parallel").value.trim()};
   const editingItem=editingCardId?batch.find(card=>card.id===editingCardId):null;
   const parallelNeedsConfirmation=(editingItem?.reviewReasons||[]).some(reason=>/parallel.*(not confirmed|uncertain)|(?:not confirmed|uncertain).*parallel/i.test(String(reason||"")));
@@ -1463,8 +1494,8 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
  const button=$("bulkSuggestGroups"),status=$("bulkIntakeStatus");
  if(!bulkIntake.length){status.textContent="Upload card photos first, then process the batch.";return;}
  if(bulkIntake.length>40){status.textContent="This combined AI run supports up to 40 photos. Split this upload into smaller runs; each run uses one AI request.";return;}
- const accessCode=$("appAccessCode")?.value.trim()||"";
- if(!accessCode){$("aiAccessCodeField").hidden=false;$("appAccessCode").focus();status.textContent="Enter your workspace access code to process this batch. Photos are sent as compressed images.";return;}
+ const accessCode=await requestAccessCode("process this batch");
+ if(!accessCode)return;
  const originalIntake=bulkIntake.slice();
  button.disabled=true;button.textContent="Preparing photos…";
  status.textContent="Preparing "+bulkIntake.length+" photos for one combined AI request…";
@@ -2637,4 +2668,15 @@ function setListingMode(mode){
   renderBatch();
 })();
 </script>
+
+<div class="access-modal" id="accessCodeModal" hidden role="dialog" aria-modal="true" aria-labelledby="accessCodeModalTitle">
+ <div class="access-modal-card">
+  <div class="access-modal-head"><strong id="accessCodeModalTitle">Workspace access required</strong><button type="button" class="access-modal-close" id="accessCodeCancel" aria-label="Close">×</button></div>
+  <p id="accessCodePrompt">Enter your access code to continue. Your original action will resume automatically.</p>
+  <label for="accessCodeModalInput">AI access code</label>
+  <input id="accessCodeModalInput" type="password" autocomplete="current-password" placeholder="Enter access code">
+  <div class="access-modal-actions"><button type="button" class="secondary" id="accessCodeCancel2">Cancel</button><button type="button" class="primary" id="accessCodeContinue">Continue</button></div>
+  <div class="muted" id="accessCodeError" aria-live="polite"></div>
+ </div>
+</div>
 </body></html>

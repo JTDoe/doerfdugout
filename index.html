@@ -2232,13 +2232,13 @@ function isAutoQueueUnderFive(item){
   if(!item.photoUrls?.front&&!item.photoUrls?.back&& !item.bulkAiProcessed)return false;
   if(item.obviousDefect===true||item.conditionIssue===true)return false;
   const conditionNotes=String(item.conditionNotes||"");
-  if(/\\b(crease|crack|dent|bend|fold|tear|stain|water damage|scratch|corner damage|edge damage|paper loss|ink mark|writing on the card)\\b/i.test(conditionNotes))return false;
+  if(/\b(crease|crack|dent|bend|fold|tear|stain|water damage|scratch|corner damage|edge damage|paper loss|ink mark|writing on the card)\b/i.test(conditionNotes))return false;
   if((Array.isArray(item.aiDiscussionNotes)?item.aiDiscussionNotes:[]).some(note=>String(note||"").trim()))return false;
   const reasons=Array.isArray(item.reviewReasons)?item.reviewReasons:[];
   if(reasons.some(reason=>!/^(?:Common base candidate|Base card candidate)$/i.test(String(reason||"").trim())))return false;
   const summary=item.marketSignal?.summary||{};
   const priceCount=Number(summary.priceCount||0),median=Number(summary.median);
-  const identifiedBase=item.researchTier==="skip"||/\\bbase(?: card| insert)?\\b/i.test(String(item.parallel||""));
+  const identifiedBase=item.researchTier==="skip"||/\bbase(?: card| insert)?\b/i.test(String(item.parallel||""));
   if(identifiedBase)return true;
   return priceCount>=3&&Number.isFinite(median)&&median>0&&median<5;
 }

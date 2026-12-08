@@ -490,11 +490,12 @@ main>.listing-workflow{order:-8;width:100%;margin:0 0 2px}
 main>#bulkIntake{order:-7;width:100%;margin:0 0 2px!important}
 main>.workspace{order:-6;width:100%;margin:0 0 8px}
 main>#processingQueue{order:-5;width:100%;margin:0 0 8px}
-main>#offers{order:-4;width:100%;margin:0 0 8px}
-main>#listingSchedule{order:-3;width:100%;margin:0 0 8px}
+main>#listingSchedule{order:-4;width:100%;margin:0 0 8px}
+main>#offers{order:-3;width:100%;margin:0 0 8px}
 main>#salesTracker{order:-2;width:100%;margin:0 0 8px}
 main>#expensesTracker{order:-1;width:100%;margin:0 0 8px}
-main[data-view="listing"]>#processingQueue,main[data-view="listing"]>#offers,main[data-view="listing"]>#listingSchedule,main[data-view="listing"]>#salesTracker,main[data-view="listing"]>#expensesTracker{display:none!important}
+main[data-view="listing"]>#processingQueue,main[data-view="listing"]>#listingSchedule,main[data-view="listing"]>#offers{display:block!important}
+main[data-view="listing"]>#salesTracker,main[data-view="listing"]>#expensesTracker{display:none!important}
 main[data-view="processing"]>#listingModeChooser,main[data-view="processing"]>#bulkIntake,main[data-view="processing"]>.listing-workflow,main[data-view="processing"]>#workspace,main[data-view="processing"]>#offers,main[data-view="processing"]>#listingSchedule,main[data-view="processing"]>#salesTracker,main[data-view="processing"]>#expensesTracker{display:none!important}
 main[data-view="offers"]>#listingModeChooser,main[data-view="offers"]>#bulkIntake,main[data-view="offers"]>.listing-workflow,main[data-view="offers"]>#workspace,main[data-view="offers"]>#processingQueue,main[data-view="offers"]>#listingSchedule,main[data-view="offers"]>#salesTracker,main[data-view="offers"]>#expensesTracker{display:none!important}
 main[data-view="sales"]>#listingModeChooser,main[data-view="sales"]>#bulkIntake,main[data-view="sales"]>.listing-workflow,main[data-view="sales"]>#workspace,main[data-view="sales"]>#processingQueue,main[data-view="sales"]>#offers,main[data-view="sales"]>#listingSchedule,main[data-view="sales"]>#expensesTracker{display:none!important}

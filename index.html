@@ -22,7 +22,7 @@ main{max-width:1440px;margin:0 auto;padding:32px 22px 60px;display:flex;flex-dir
 .drop strong{font-size:13px;letter-spacing:.01em}
 .drop .upload-copy span{font-size:11px;color:#9aacc4}
 .drop.has-image{border-style:solid;border-color:#355273;background:#070d17;padding:8px}
-.drop.has-image img{border-radius:9px}
+.drop.has-image img{border-radius:9px}#frontDrop.has-image #frontPreview,#backDrop.has-image #backPreview{display:block!important;visibility:visible!important;opacity:1!important;z-index:1!important}#frontDrop.has-image .upload-copy,#backDrop.has-image .upload-copy{display:none!important}
 .photo-file-status{gap:10px;margin-top:9px}
 .photo-file-status span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 2px;font-size:10px;color:#8fa4bf}
 @media(max-width:620px){.drop{min-height:165px;padding:12px}.drop .plus{width:36px;height:36px}}.upload-copy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;line-height:1.25;max-width:100%;pointer-events:none}.drop .plus{font-size:26px;line-height:1;color:#93c5fd;margin:0 0 2px}.drop strong{font-size:13px;line-height:1.3;font-weight:700}.drop span{font-size:11px;line-height:1.35;color:#8294ad;margin:0}.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#080e18;display:none}.drop.has-image img{display:block}.drop.has-image .upload-copy{display:none}.studio-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0;padding:11px 12px;border:1px solid #2b405e;border-radius:11px;background:#0d192b}.studio-label{font-size:11px;color:#9fb0c8}.studio-switch{display:flex;gap:6px}.studio-switch button{border:1px solid #3a4d68;background:#101e31;color:#cbd5e1;border-radius:8px;padding:7px 11px;font-size:11px}.studio-switch button[aria-pressed="true"]{background:#1d4ed8;border-color:#3b82f6;color:white}.studio-tools .studio-note{width:100%;font-size:10px;color:#8192a9;line-height:1.4}.photo-file-status{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;color:#91a2b9;font-size:10px;overflow-wrap:anywhere}.photo-file-status span{padding:7px 2px}.upload-note{font-size:11px;color:#8192a9;line-height:1.5;margin:12px 1px 0}
@@ -950,38 +950,50 @@ function updateListingProgress(){
 function previewFile(inputId, dropId, previewId){
   const input=$(inputId);
   input.addEventListener("change", event => {
-    const file = event.target.files && event.target.files[0];
-    if(!file) { $("statusLine").textContent="No photo was selected."; return; }
-    const fileLabel=$(inputId === "frontFile" ? "frontFileName" : "backFileName");
+    const file=event.target.files&&event.target.files[0];
+    if(!file){$("statusLine").textContent="No photo was selected.";return;}
+    const side=inputId==="frontFile"?"front":"back";
+    const fileLabel=$(inputId==="frontFile"?"frontFileName":"backFileName");
     fileLabel.textContent="Selected: "+file.name+" ("+Math.max(1,Math.round(file.size/1024))+" KB)";
-    if(!file.type || !file.type.startsWith("image/")) {
-      $("statusLine").textContent = "That file was selected, but its format ("+(file.type || "unrecognized")+") is not being recognized as an image.";
-      return;
+    $("statusLine").textContent="Preparing "+side+" photo preview…";
+    try{
+      if(!file.type||!file.type.startsWith("image/")){
+        $("statusLine").textContent="Selected file type ("+(file.type||"unknown")+") is not recognized as an image.";
+        return;
+      }
+      clearStoredPhotoPreview(dropId,previewId);
+      selectedPhotos[side]=file;
+      uploadedPhotoUrls[side]=null;
+      $("photoUploadStatus").textContent="A new "+side+" photo is selected. Upload it to eBay again before creating an offer.";
+      const preview=$(previewId),drop=$(dropId);
+      const previous=activePhotoObjectUrls.get(previewId);
+      if(previous){URL.revokeObjectURL(previous);activePhotoObjectUrls.delete(previewId);}
+      const objectUrl=URL.createObjectURL(file);
+      activePhotoObjectUrls.set(previewId,objectUrl);
+      preview.onload=()=>{
+        drop.classList.add("has-image");
+        preview.style.setProperty("display","block","important");
+        preview.style.setProperty("visibility","visible","important");
+        preview.style.setProperty("opacity","1","important");
+        $("statusLine").textContent=file.name+" preview ready. It will be saved with the card.";
+      };
+      preview.onerror=()=>{
+        drop.classList.remove("has-image");
+        preview.removeAttribute("src");
+        const active=activePhotoObjectUrls.get(previewId);
+        if(active===objectUrl){URL.revokeObjectURL(objectUrl);activePhotoObjectUrls.delete(previewId);}
+        $("statusLine").textContent="Safari selected the file but could not decode its preview ("+(file.type||"unknown format")+").";
+      };
+      drop.classList.add("has-image");
+      preview.style.setProperty("display","block","important");
+      preview.style.setProperty("visibility","visible","important");
+      preview.style.setProperty("opacity","1","important");
+      preview.src=objectUrl;
+      $("statusLine").textContent="Loading "+file.name+" preview…";
+    }catch(error){
+      $("statusLine").textContent="Photo preview error: "+(error&&error.message?error.message:String(error));
+      console.error("DoerfDugout photo preview failed",error);
     }
-    const side = inputId === "frontFile" ? "front" : "back";
-    clearStoredPhotoPreview(dropId,previewId);
-    selectedPhotos[side] = file;
-    uploadedPhotoUrls[side] = null;
-    $("photoUploadStatus").textContent = "A new "+side+" photo is selected. Upload it to eBay again before creating an offer.";
-    $("statusLine").textContent = "Loading photo: "+file.name+" ("+Math.round(file.size/1024)+" KB)…";
-    const preview=$(previewId),drop=$(dropId);
-    // Use a local object URL for the thumbnail instead of FileReader data URLs.
-    // This avoids Safari's data-URL preview path and keeps the original File
-    // available for the later save/upload steps.
-    const previous=activePhotoObjectUrls.get(previewId);
-    if(previous){URL.revokeObjectURL(previous);activePhotoObjectUrls.delete(previewId);}
-    const objectUrl=URL.createObjectURL(file);
-    activePhotoObjectUrls.set(previewId,objectUrl);
-    preview.onload=()=>{$("statusLine").textContent=file.name+" loaded. It will be saved with the card when you add or update it.";};
-    preview.onerror=()=>{
-      drop.classList.remove("has-image");
-      preview.removeAttribute("src");
-      const active=activePhotoObjectUrls.get(previewId);
-      if(active===objectUrl){URL.revokeObjectURL(objectUrl);activePhotoObjectUrls.delete(previewId);}
-      $("statusLine").textContent="The file was selected, but this browser could not display it. Try a JPG or PNG copy.";
-    };
-    drop.classList.add("has-image");
-    preview.src=objectUrl;
   });
 }
 previewFile("frontFile","frontDrop","frontPreview");

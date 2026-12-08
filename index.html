@@ -826,6 +826,7 @@ main[data-view="schedule"]>#listingSchedule{display:block}
             <div class="field"><label for="number">Card number</label><input id="number" placeholder="Card number"></div>
             <div class="field"><label for="team">Team</label><input id="team" placeholder="Team"></div>
             <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
+            <div class="field full"><label for="condition">Card condition</label><select id="condition"><option value="">Choose the card condition</option><option value="Near Mint or Better">Near Mint or Better</option><option value="Excellent">Excellent</option><option value="Very Good">Very Good</option><option value="Good">Good</option><option value="Acceptable">Acceptable</option></select><small class="muted">Choose the condition that best matches the card. eBay requires this.</small></div>
           </div>
           </div>
         </details>
@@ -1666,7 +1667,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    const name=String(card.cardName||"").trim();
    const title=String(card.title||"").trim()||name||"Baseball card — needs identification";
    const item={
-    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"Near Mint or Better",description:buyerSafeDescription(card.description,{year:card.year,set:card.set,name,number:card.number,team:card.team,parallel:card.parallel}),aiDiscussionNotes:[...uncertainties],
+    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"",description:buyerSafeDescription(card.description,{year:card.year,set:card.set,name,number:card.number,team:card.team,parallel:card.parallel}),aiDiscussionNotes:[...uncertainties],
     format:"Auction",price:"1.49",duration:"7",weight:"3",compsQuery:String(card.compsQuery||"").trim(),confidence:String(card.confidence||group.confidence||"low"),
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
     researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true,bulkOrderId
@@ -1805,7 +1806,7 @@ function restoreLatestBatchBackup(){
   $("batchRecoveryStatus").textContent=saved?"Restored "+batch.length+" card(s) from "+new Date(latest.savedAt).toLocaleString()+".":"Restore could not be saved; existing storage was protected.";
 }
 let editingCardId = null;
-const cardFieldIds = ["cardName","year","set","number","team","parallel","title","description","format","startingPrice","duration","weight"];
+const cardFieldIds = ["cardName","year","set","number","team","parallel","condition","title","description","format","startingPrice","duration","weight"];
 function openDraftForEditing(id){
   const item=batch.find(card=>card.id===id);if(!item)return;
   document.querySelector('.top-nav a[href="#workspace"]')?.click();
@@ -2444,7 +2445,7 @@ function renderBatch(){
       }
       const status=document.createElement("span");status.className="batch-status";status.textContent=isLive?"LIVE ON EBAY":"EBAY DRAFT";
       row.append(info,status);
-      if(!isLive&&localCard){const retry=document.createElement("button");retry.type="button";retry.className="tiny-button";retry.textContent="Retry publish";retry.addEventListener("click",()=>stageBatchCardOnEbay(localCard));row.append(retry);}
+      if(!isLive&&localCard){const edit=document.createElement("button");edit.type="button";edit.className="tiny-button";edit.textContent="Edit card";edit.addEventListener("click",()=>openDraftForEditing(localCard.id));row.append(edit);const retry=document.createElement("button");retry.type="button";retry.className="tiny-button";retry.textContent="Retry publish";retry.addEventListener("click",()=>stageBatchCardOnEbay(localCard));row.append(retry);}
       target.append(row);
     });
   }
@@ -2632,7 +2633,7 @@ saveButton.addEventListener("click",async event=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}
-  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:"Near Mint or Better",description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("format").value==="AUCTION"?($("duration").value||"DAYS_7"):"",weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoMode,photoUrls:{...uploadedPhotoUrls}};
+  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("format").value==="AUCTION"?($("duration").value||"DAYS_7"):"",weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoMode,photoUrls:{...uploadedPhotoUrls}};
   if(editingCardId){
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}

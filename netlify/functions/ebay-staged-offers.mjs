@@ -21,7 +21,12 @@ export default async (request) => {
         price: record.price ?? null,
         status: record.status || "UNVERIFIED",
         listingId: record.listingId || null,
-        publishedAt: record.publishedAt || null
+        publishedAt: record.publishedAt || null,
+        lastError: record.lastError || null,
+        lastErrorStage: record.lastErrorStage || null,
+        lastErrorStatus: record.lastErrorStatus || null,
+        lastErrorDetails: Array.isArray(record.lastErrorDetails) ? record.lastErrorDetails : [],
+        lastAttemptAt: record.lastAttemptAt || null
       });
     }
     offers.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));

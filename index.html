@@ -558,6 +558,34 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
   .drop{min-height:170px}
 }
 
+
+/* Dedicated page navigation and header layout */
+.top-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 10px;border-radius:9px;white-space:nowrap}
+.top-nav a[aria-current="page"]{background:#1b2c45;border:1px solid #45658c;color:#fff}
+main[data-view]>.intro{margin-bottom:18px}
+main[data-view="listing"]>#listingModeChooser,
+main[data-view="listing"]>#bulkIntake,
+main[data-view="listing"]>.listing-workflow,
+main[data-view="listing"]>#workspace{display:block}
+main[data-view="processing"]>#processingQueue,
+main[data-view="offers"]>#offers,
+main[data-view="sales"]>#salesTracker,
+main[data-view="expenses"]>#expensesTracker,
+main[data-view="schedule"]>#listingSchedule{display:block}
+@media(max-width:620px){
+  header{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;padding:10px 12px}
+  .brand{order:0;flex:0 0 100%;width:100%;min-width:0;font-size:13px}
+  .brand small{display:none}
+  .header-right{order:1;display:flex;flex:0 0 100%;width:100%;max-width:none;min-width:0;justify-content:space-between;align-items:center;gap:8px}
+  .top-nav{order:0;display:flex;flex:1 1 auto;width:auto;min-width:0;max-width:calc(100% - 40px);justify-content:flex-start;gap:6px;margin:0;padding:2px 2px 5px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .top-nav::-webkit-scrollbar{display:none}
+  .top-nav a{flex:0 0 auto;min-height:40px;padding:8px 10px;font-size:11px}
+  .top-nav a[aria-current="page"]{padding:7px 9px}
+  .avatar{flex:0 0 30px}
+  main{padding-top:16px}
+  main>.intro{margin-bottom:12px}
+}
+
 </style>
 </head>
 <body>

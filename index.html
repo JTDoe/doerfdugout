@@ -1460,17 +1460,36 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
     const compData=await compResponse.json();
     if(!compResponse.ok||!compData.ok)throw new Error(compData.error||"Sold search failed");
     item.marketSignal={level:item.researchTier,creditsCharged:compData.creditsCharged,summary:compData.summary||null,exactMatchCount:compData.exactMatchCount||0,resultCount:compData.resultCount||0,checkedAt:new Date().toISOString()};
-    if(Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){const median=Number(compData.summary.median);if(median<5){item.format="AUCTION";item.price="1.49";item.duration=item.duration||"DAYS_7";item.priceBasis="Median sold price under $5; default $1.49 auction start";}else{item.price=median.toFixed(2);item.priceBasis="Suggested from 90-day exact sold median; review before staging";}}
+    if(Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){const median=Number(compData.summary.median);if(median<5){item.format="AUCTION";item.price="1.49";item.duration="DAYS_7";item.priceBasis="90-day sold median under $5; automatic $1.49 7-day auction";}else{item.price=median.toFixed(2);item.priceBasis="Suggested from 90-day exact sold median; review listing type, price, and timing";}}
     else{item.status="Needs review";item.reviewReasons.push("Fewer than 3 exact priced sold comps; confirm price manually");}
     searched++;
    }catch(error){item.marketSignal={level:item.researchTier,error:String(error.message||"Sold search unavailable")};item.status="Needs review";item.reviewReasons.push("Sold comps lookup failed");failed++;}
    persistBatch();
   }
+  const autoQueue=created.filter(entry=>{
+   const item=entry.item;
+   const hasBothPhotos=!!entry.front&&!!entry.back;
+   const reasons=(item.reviewReasons||[]).filter(reason=>!/^Fewer than 3 exact priced sold comps/i.test(String(reason||"")));
+   const ready=hasBothPhotos&&reasons.length===0&&item.status!=="Needs review"&&isAutoQueueUnderFive(item);
+   if(ready){
+    item.format="AUCTION";item.price="1.49";item.duration="7";item.listingReviewed=true;
+    item.bulkDestination="queue";item.autoQueued=true;item.status="Queued";
+    item.priceBasis="Automatic standard: confident base/under-$5 card, $1.49 start, 7-day auction";
+   }else{
+    item.listingReviewed=false;item.bulkDestination="review";
+    if(item.status!=="Needs review")item.status="Needs review";
+   }
+   return ready;
+  });
   persistBatch();renderBatch();
   bulkIntake=[];await saveBulkIntake();renderBulkIntake();
   activeBulkOrderId=bulkOrderId;
   $("bulkIntake").open=true;
-  $("reviewBulkScheduleButton").hidden=false;
+  $("reviewBulkScheduleButton").hidden=!created.some(entry=>!entry.item.autoQueued);
+  if(autoQueue.length){
+   status.textContent=autoQueue.length+" qualifying card(s) automatically added to the $1.49 / 7-day auction queue. Preparing their held eBay drafts…";
+   await confirmBulkSchedule();
+  }
   const reviewCount=created.filter(entry=>entry.item.status==="Needs review").length;
   const basicCount=created.filter(entry=>entry.item.marketSignal?.level==="basic").length;
   const detailedCount=created.filter(entry=>entry.item.marketSignal?.level==="detailed").length;
@@ -2205,6 +2224,23 @@ function hasInternalAiDescription(value){
 function getAiDiscussionNotes(item){
   const notes=[...(Array.isArray(item?.aiDiscussionNotes)?item.aiDiscussionNotes:[]),...(Array.isArray(item?.reviewReasons)?item.reviewReasons:[]),item?.researchReason,item?.conditionNotes].map(value=>String(value||"").trim()).filter(Boolean);
   return [...new Set(notes)].filter(note=>!/^front or back photo assignment/i.test(note));
+}
+function isAutoQueueUnderFive(item){
+  const confidence=String(item.confidence||"").trim().toLowerCase();
+  if(!["high","very high"].includes(confidence))return false;
+  if(!item.name||!item.year||!item.set||!item.number||!item.team||!item.title||!item.description)return false;
+  if(!item.photoUrls?.front&&!item.photoUrls?.back&& !item.bulkAiProcessed)return false;
+  if(item.obviousDefect===true||item.conditionIssue===true)return false;
+  const conditionNotes=String(item.conditionNotes||"");
+  if(/\\b(crease|crack|dent|bend|fold|tear|stain|water damage|scratch|corner damage|edge damage|paper loss|ink mark|writing on the card)\\b/i.test(conditionNotes))return false;
+  if(getAiDiscussionNotes(item).length)return false;
+  const reasons=Array.isArray(item.reviewReasons)?item.reviewReasons:[];
+  if(reasons.some(reason=>!/^(?:Common base candidate|Base card candidate)$/i.test(String(reason||"").trim())))return false;
+  const summary=item.marketSignal?.summary||{};
+  const priceCount=Number(summary.priceCount||0),median=Number(summary.median);
+  const identifiedBase=item.researchTier==="skip"||/\\bbase(?: card| insert)?\\b/i.test(String(item.parallel||""));
+  if(identifiedBase)return true;
+  return priceCount>=3&&Number.isFinite(median)&&median>0&&median<5;
 }
 function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain){
   const reasons=[];

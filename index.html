@@ -544,6 +544,10 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
   <section class="panel batch-panel" id="processingQueue">
     <div class="panel-head"><h2>Next up · Processing queue</h2><span class="batch-count" id="batchCount">0 cards</span></div>
     <div class="panel-body">
+      <section class="panel" id="batchRecoveryPanel" style="margin:0 0 14px;border-color:#52627a">
+       <div class="panel-head"><h3 style="font-size:13px;margin:0">Queue safety & recovery</h3><span class="batch-count" id="batchBackupCount">Local backups</span></div>
+       <div class="panel-body"><p class="muted" id="batchRecoveryStatus" aria-live="polite" style="margin:0 0 10px">Your queue stays in this browser. Download a backup before testing updates or clearing browser data.</p><div class="batch-actions"><button class="secondary" id="downloadBatchBackup" type="button">Download queue backup</button><button class="secondary" id="restoreBatchBackup" type="button">Restore latest backup</button></div></div>
+      </section>
       <div class="batch-actions" style="margin:0 0 12px"><button class="primary" id="openBulkScheduleReviewOffers" type="button" hidden>Review pending bulk schedule</button></div>
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Confirming creates unpublished eBay drafts and holds them on the calendar. They will not be live until their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Confirming creates held eBay drafts. Nothing becomes public until its scheduled time.</p></div></section>
       <section class="panel" id="listingTimingChooser" hidden style="margin:0 0 16px;border-color:#45658c"><div class="panel-head"><h3 style="font-size:14px;margin:0">Choose when this card goes live</h3><button class="tiny-button" id="closeTimingChooser" type="button">Close</button></div><div class="panel-body"><p class="muted" id="timingCardLabel" style="margin:0 0 12px"></p><div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="primary" id="timingImmediate" type="button">Immediate listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Publish live now</small></button><button class="secondary" id="timingQueue" type="button">Add to queue<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next available daily slot</small></button><button class="secondary" id="timingSunday" type="button">Sunday listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next Sunday · 7:30 PM Central</small></button></div><div class="field" style="max-width:260px;margin-top:14px"><label for="timingDailyLimit">Daily queue limit</label><select id="timingDailyLimit"><option value="5">5 cards per day</option><option value="6">6 cards per day</option><option value="7">7 cards per day</option><option value="8">8 cards per day</option><option value="9">9 cards per day</option><option value="10">10 cards per day</option></select></div><p class="muted" id="timingChoiceStatus" aria-live="polite" style="margin:12px 0 0">This is the final approval step. DoerfDugout handles submission after you choose.</p></div></section>
@@ -1617,21 +1621,64 @@ $("bulkPairByName")?.addEventListener("click",async()=>{if(!bulkIntake.length)re
 $("bulkClearIntake")?.addEventListener("click",async()=>{if(!bulkIntake.length)return;if(!confirm("Remove all photos from bulk intake? Cards already saved to your batch will not be affected."))return;bulkIntake=[];await saveBulkIntake();renderBulkIntake();$("bulkIntakeStatus").textContent="Bulk intake cleared. Saved batch cards and their photos were not changed.";});
 loadBulkIntake().then(async items=>{bulkIntake=items||[];let metadataUpdated=false;for(const item of bulkIntake){if(!Number.isFinite(item.capturedAt)&&item.file?.type==="image/jpeg"){item.capturedAt=await readJpegCaptureTime(item.file);if(Number.isFinite(item.capturedAt))metadataUpdated=true;}}if(bulkIntake.length&&!bulkIntake.some(item=>item.startsGroup)){bulkIntake.forEach((item,index)=>item.startsGroup=index===0);metadataUpdated=true;}if(metadataUpdated)await saveBulkIntake();renderBulkIntake();}).catch(()=>{$("bulkIntakeStatus").textContent="Bulk intake storage could not be opened in this browser.";});
 const BATCH_STORAGE_KEY = "doerfdugout_batch_v1";
+const BATCH_BACKUP_KEY = "doerfdugout_batch_backups_v1";
+const BATCH_RECOVERY_KEY = "doerfdugout_batch_recovery_v1";
 let batch = [];
+let batchStorageWarning = "";
+function readBatchBackups(){
+  try{const value=JSON.parse(localStorage.getItem(BATCH_BACKUP_KEY)||"[]");return Array.isArray(value)?value.filter(entry=>entry&&Array.isArray(entry.cards)):[];}catch{return [];}
+}
+function saveBatchBackup(cards,reason="autosave"){
+  if(!Array.isArray(cards)||!cards.length)return false;
+  try{
+    const backups=readBatchBackups();
+    const snapshot={savedAt:new Date().toISOString(),reason,count:cards.length,cards:JSON.parse(JSON.stringify(cards))};
+    const last=backups[backups.length-1];
+    if(last&&JSON.stringify(last.cards)===JSON.stringify(snapshot.cards))return true;
+    backups.push(snapshot);
+    localStorage.setItem(BATCH_BACKUP_KEY,JSON.stringify(backups.slice(-5)));
+    return true;
+  }catch(error){return false;}
+}
 try {
-  const saved = JSON.parse(localStorage.getItem(BATCH_STORAGE_KEY) || "[]");
-  if(Array.isArray(saved)) batch = saved.filter(item => item && typeof item === "object");
+  const raw=localStorage.getItem(BATCH_STORAGE_KEY);
+  const saved=JSON.parse(raw||"[]");
+  if(Array.isArray(saved)){
+    batch=saved.filter(item=>item&&typeof item==="object");
+    if(batch.length)saveBatchBackup(batch,"startup safety snapshot");
+  }else{
+    batchStorageWarning="Saved queue data has an unexpected format. It was preserved for recovery.";
+    localStorage.setItem(BATCH_RECOVERY_KEY,raw||"");
+  }
 } catch(error) {
-  batch = [];
+  try{localStorage.setItem(BATCH_RECOVERY_KEY,localStorage.getItem(BATCH_STORAGE_KEY)||"");}catch{}
+  batchStorageWarning="Saved queue data could not be read. The original data was preserved; do not clear site data.";
 }
 function persistBatch(){
   try {
+    const current=localStorage.getItem(BATCH_STORAGE_KEY);
+    if(current){try{const parsed=JSON.parse(current);if(Array.isArray(parsed)&&parsed.length)saveBatchBackup(parsed,"before queue update");}catch{localStorage.setItem(BATCH_RECOVERY_KEY,current);throw new Error("Existing queue data is unreadable; refusing to overwrite it.");}}
+    if(batch.length)saveBatchBackup(batch,"autosave");
     localStorage.setItem(BATCH_STORAGE_KEY, JSON.stringify(batch));
     return true;
   } catch(error) {
-    $("statusLine").textContent = "Could not save the queue in this browser. Check available site storage.";
+    $("statusLine").textContent = "Queue was not overwritten: "+(error.message||"browser storage unavailable")+". Export or recover your saved data before continuing.";
     return false;
   }
+}
+function exportBatchBackup(){
+  const payload={app:"DoerfDugout",exportedAt:new Date().toISOString(),cards:batch,backups:readBatchBackups()};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="doerfdugout-backup-"+new Date().toISOString().slice(0,10)+".json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function restoreLatestBatchBackup(){
+  const backups=readBatchBackups();const latest=backups[backups.length-1];
+  if(!latest||!latest.cards.length){$("batchRecoveryStatus").textContent="No local backup is available in this browser.";return;}
+  if(batch.length&&!confirm("Replace the current queue with the latest backup? A backup of the current queue will be kept first."))return;
+  saveBatchBackup(batch,"before manual restore");
+  batch=JSON.parse(JSON.stringify(latest.cards));
+  const saved=persistBatch();renderBatch();
+  $("batchRecoveryStatus").textContent=saved?"Restored "+batch.length+" card(s) from "+new Date(latest.savedAt).toLocaleString()+".":"Restore could not be saved; existing storage was protected.";
 }
 let editingCardId = null;
 const cardFieldIds = ["cardName","year","set","number","team","parallel","title","description","format","startingPrice","duration","weight"];
@@ -2167,6 +2214,14 @@ function refreshBulkTimingActions(){
   $("bulkTimingCount").textContent=eligible.length+(eligible.length===1?" card selected":" cards selected");
   $("bulkTimingSunday").disabled=!eligible.some(id=>batch.find(item=>item.id===id)?.format!=="FIXED_PRICE");
 }
+$("downloadBatchBackup")?.addEventListener("click",exportBatchBackup);
+$("restoreBatchBackup")?.addEventListener("click",restoreLatestBatchBackup);
+(function updateBatchRecoveryStatus(){
+ const backups=readBatchBackups();const label=$("batchBackupCount");
+ if(label)label.textContent=backups.length?backups.length+" backup(s)":"No backups yet";
+ if(batchStorageWarning)$("batchRecoveryStatus").textContent=batchStorageWarning;
+ else if(backups.length){const latest=backups[backups.length-1];$("batchRecoveryStatus").textContent="This browser has "+backups.length+" saved backup(s). Latest: "+latest.count+" card(s), "+new Date(latest.savedAt).toLocaleString()+". Download one before making changes.";}
+})();
 function renderBatch(){
   const stagedMap=new Map(serverStagedOffers.map(offer=>[offer.offerId,{...offer,ebayStatus:offer.status,title:offer.title||("eBay SKU "+offer.sku)}]));
   batch.filter(item=>item.offerId).forEach(item=>stagedMap.set(item.offerId,{...item,ebayStatus:item.ebayStatus||item.status}));

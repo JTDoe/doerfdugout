@@ -2589,11 +2589,9 @@ function resetNewCardForm(){
 // Queue save uses a document-level capture handler so clicks are not lost if the listing panel is re-rendered.
 // It also reports every failure in the visible status line; no eBay endpoint is called here.
 window.addEventListener("unhandledrejection",event=>{const reason=event.reason;$("statusLine").textContent="Save failed: "+(reason&&reason.message?reason.message:String(reason||"Unexpected browser storage error"))+". Your form has been kept; nothing was published to eBay.";console.error("DoerfDugout save action failed",reason);});
-document.addEventListener("click",async event=>{
-  const saveButton=event.target instanceof Element?event.target.closest("#addToBatch"):null;
-  if(!saveButton)return;
+const saveButton=$("addToBatch");
+saveButton.addEventListener("click",async event=>{
   event.preventDefault();
-  event.stopImmediatePropagation();
   saveButton.disabled=true;
   $("statusLine").textContent="Save started. Checking details and saving photos…";
   try {
@@ -2661,7 +2659,7 @@ document.addEventListener("click",async event=>{
   } finally {
     saveButton.disabled=false;
   }
-},true);
+});
 $("clearBatch").addEventListener("click",()=>{const staged=batch.filter(item=>item.offerId);const removed=batch.filter(item=>!item.offerId);batch=staged;persistBatch();removed.forEach(item=>deleteCardPhotos(item.id).catch(()=>{}));renderBatch();$("statusLine").textContent=removed.length+" unsent card(s) cleared. "+staged.length+" staged eBay offer(s) were kept so they remain tracked.";});
 
 document.querySelectorAll("#frontFile,#backFile,#cardName,#title,#description").forEach(el=>{

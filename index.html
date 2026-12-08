@@ -494,7 +494,7 @@ main>#listingSchedule{order:-4;width:100%;margin:0 0 8px}
 main>#offers{order:-3;width:100%;margin:0 0 8px}
 main>#salesTracker{order:-2;width:100%;margin:0 0 8px}
 main>#expensesTracker{order:-1;width:100%;margin:0 0 8px}
-main[data-view="listing"]>#processingQueue,main[data-view="listing"]>#listingSchedule,main[data-view="listing"]>#offers{display:block!important}
+main[data-view="listing"]>#processingQueue,main[data-view="listing"]>#listingSchedule,main[data-view="listing"]>#offers{display:none!important}
 main[data-view="listing"]>#salesTracker,main[data-view="listing"]>#expensesTracker{display:none!important}
 main[data-view="processing"]>#listingModeChooser,main[data-view="processing"]>#bulkIntake,main[data-view="processing"]>.listing-workflow,main[data-view="processing"]>#workspace,main[data-view="processing"]>#offers,main[data-view="processing"]>#listingSchedule,main[data-view="processing"]>#salesTracker,main[data-view="processing"]>#expensesTracker{display:none!important}
 main[data-view="offers"]>#listingModeChooser,main[data-view="offers"]>#bulkIntake,main[data-view="offers"]>.listing-workflow,main[data-view="offers"]>#workspace,main[data-view="offers"]>#processingQueue,main[data-view="offers"]>#listingSchedule,main[data-view="offers"]>#salesTracker,main[data-view="offers"]>#expensesTracker{display:none!important}
@@ -661,10 +661,10 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
       <div class="panel-head"><h2>What would you like to do?</h2><span class="muted">Choose a listing workflow</span></div>
       <div class="panel-body">
         <div class="grid-two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
-          <button class="primary" id="chooseSingleListing" type="button" style="min-height:88px;text-align:left;padding:18px">
+          <button class="primary" id="chooseSingleListing" type="button" onclick="setListingMode('single')" style="min-height:88px;text-align:left;padding:18px">
             <strong style="display:block;font-size:16px">Single card</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Add photos, edit details and prepare one listing</span>
           </button>
-          <button class="secondary" id="chooseBulkListing" type="button" style="min-height:88px;text-align:left;padding:18px">
+          <button class="secondary" id="chooseBulkListing" type="button" onclick="setListingMode('bulk')" style="min-height:88px;text-align:left;padding:18px">
             <strong style="display:block;font-size:16px">Bulk list</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Upload multiple cards and process them together</span>
           </button>
         </div>
@@ -2571,8 +2571,7 @@ function setListingMode(mode){
   if(selected==="bulk"){bulk.open=true;renderBulkIntake();window.scrollTo({top:0,behavior:"smooth"});}
   if(selected==="single"){bulk.open=false;window.scrollTo({top:0,behavior:"smooth"});}
 }
-$("chooseSingleListing").addEventListener("click",()=>setListingMode("single"));
-$("chooseBulkListing").addEventListener("click",()=>setListingMode("bulk"));
+// Inline click fallback on the two mode buttons keeps intake selection directly actionable.
 // Focused section navigation: keep the workspace compact instead of stacking every tool.
 (function(){
   const main=document.querySelector("main");

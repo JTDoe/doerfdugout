@@ -2586,6 +2586,9 @@ function resetNewCardForm(){
   syncPreview();
   updateListingProgress();
 }
+// Immediate save feedback plus a visible fallback for rejected async storage operations.
+$("addToBatch").addEventListener("click",()=>{$("statusLine").textContent="Save started. Checking details and saving photos…";},{capture:true});
+window.addEventListener("unhandledrejection",event=>{const reason=event.reason;$("statusLine").textContent="Save failed: "+(reason&&reason.message?reason.message:String(reason||"Unexpected browser storage error"))+". Your form has been kept; nothing was published to eBay.";console.error("DoerfDugout save action failed",reason);});
 $("addToBatch").addEventListener("click",async()=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();

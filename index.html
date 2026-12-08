@@ -501,6 +501,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
         <b id="ebayDraftCount" hidden>0</b>
       </div>
       <div class="panel-head" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Your cards</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
+      <div id="bulkTimingActions" class="panel" hidden style="margin:0 0 12px;border-color:#45658c"><div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px"><strong id="bulkTimingCount" style="font-size:12px">0 cards selected</strong><div class="batch-controls"><button class="primary" id="bulkTimingImmediate" type="button">Immediate</button><button class="secondary" id="bulkTimingQueue" type="button">Add to queue</button><button class="secondary" id="bulkTimingSunday" type="button">Sunday listing</button><button class="tiny-button" id="clearBulkTimingSelection" type="button">Clear</button></div></div></div>
       <div class="batch-empty" id="batchEmpty">No cards yet. Choose Single card or Bulk list to get started.</div>
       <div class="batch-list" id="batchList" hidden></div>
       <details class="sales-list-details" style="margin-top:14px">
@@ -1804,6 +1805,26 @@ $("reviewBulkScheduleButton")?.addEventListener("click",()=>{document.querySelec
 $("openBulkScheduleReviewOffers")?.addEventListener("click",renderBulkScheduleReview);
 $("closeBulkScheduleReview")?.addEventListener("click",()=>{$("bulkScheduleReview").hidden=true;});
 $("confirmBulkSchedule")?.addEventListener("click",confirmBulkSchedule);
+$("clearBulkTimingSelection")?.addEventListener("click",()=>{selectedTimingCards.clear();renderBatch();});
+async function scheduleSelectedCards(destination){
+  const chosen=[...selectedTimingCards].map(id=>batch.find(item=>item.id===id)).filter(item=>item&&item.listingReviewed&&item.status!=="Needs review"&&!item.publishJobId&&!item.offerId);
+  if(!chosen.length)return;
+  if(destination==="sunday"&&chosen.every(item=>item.format==="FIXED_PRICE"))return;
+  const eligible=destination==="sunday"?chosen.filter(item=>item.format!=="FIXED_PRICE"):chosen;
+  if(destination==="immediate"){
+    for(const item of eligible)await stageBatchCardOnEbay(item);
+    selectedTimingCards.clear();renderBatch();return;
+  }
+  const orderId="bulk-timing-"+Date.now();
+  eligible.forEach(item=>{item.bulkOrderId=orderId;item.bulkDestination=destination;item.bulkScheduleConfirmed=false;});
+  activeBulkOrderId=orderId;
+  $("bulkTimingQueue").disabled=true;$("bulkTimingSunday").disabled=true;
+  try{await confirmBulkSchedule();if(eligible.every(item=>item.publishJobId))selectedTimingCards.clear();renderBatch();}
+  finally{$("bulkTimingQueue").disabled=false;$("bulkTimingSunday").disabled=false;}
+}
+$("bulkTimingImmediate")?.addEventListener("click",()=>scheduleSelectedCards("immediate"));
+$("bulkTimingQueue")?.addEventListener("click",()=>scheduleSelectedCards("queue"));
+$("bulkTimingSunday")?.addEventListener("click",()=>scheduleSelectedCards("sunday"));
 async function ebayPublishControl(action){
   const accessCode=$("appAccessCode")?.value.trim();
   if(!accessCode){$("ebayPreflightResults").textContent="Enter your workspace access code in Bulk photo intake first.";return null;}
@@ -2010,6 +2031,13 @@ async function refreshServerStagedOffers(){
     if(data.ok){serverStagedOffers=data.offers||[];renderBatch();}
   }catch{}
 }
+const selectedTimingCards=new Set();
+function refreshBulkTimingActions(){
+  const eligible=[...selectedTimingCards].filter(id=>batch.some(item=>item.id===id&&item.listingReviewed&&item.status!=="Needs review"&&!item.publishJobId&&!item.offerId));
+  $("bulkTimingActions").hidden=eligible.length===0;
+  $("bulkTimingCount").textContent=eligible.length+(eligible.length===1?" card selected":" cards selected");
+  $("bulkTimingSunday").disabled=!eligible.some(id=>batch.find(item=>item.id===id)?.format!=="FIXED_PRICE");
+}
 function renderBatch(){
   const stagedMap=new Map(serverStagedOffers.map(offer=>[offer.offerId,{...offer,ebayStatus:offer.status,title:offer.title||("eBay SKU "+offer.sku)}]));
   batch.filter(item=>item.offerId).forEach(item=>stagedMap.set(item.offerId,{...item,ebayStatus:item.ebayStatus||item.status}));
@@ -2064,6 +2092,7 @@ function renderBatch(){
     meta.textContent=(item.format==="FIXED_PRICE"?"Buy It Now":"Auction")+" · $"+item.price+(item.marketSignal?.summary?.median!=null?" · Sold median $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.status==="Needs review"&&item.reviewReasons?.length?" · Needs: "+item.reviewReasons.join("; "):"");
     details.append(open,meta);info.append(thumb,details);
     const controls=document.createElement("div");controls.className="batch-controls";
+    if(item.listingReviewed&&item.status!=="Needs review"&&!item.publishJobId&&!item.offerId){const pick=document.createElement("input");pick.type="checkbox";pick.checked=selectedTimingCards.has(item.id);pick.setAttribute("aria-label","Select "+(item.title||item.name)+" for bulk timing");pick.addEventListener("change",()=>{if(pick.checked)selectedTimingCards.add(item.id);else selectedTimingCards.delete(item.id);refreshBulkTimingActions();});controls.append(pick);}
     if(item.status==="Needs review"){
       const review=document.createElement("span");review.className="batch-state-label state-attention";review.innerHTML='<span class="state-dot"></span><span>Action required</span>';review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
     }else{
@@ -2073,6 +2102,7 @@ function renderBatch(){
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});
     controls.append(send,remove);row.append(info,controls);$("batchList").append(row);loadQueueThumbnail();
   });
+  refreshBulkTimingActions();
   function renderEbayRows(items,target,emptyText,isLive){
     target.innerHTML="";
     if(!items.length){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent=emptyText;target.append(empty);return;}

@@ -2233,7 +2233,7 @@ function isAutoQueueUnderFive(item){
   if(item.obviousDefect===true||item.conditionIssue===true)return false;
   const conditionNotes=String(item.conditionNotes||"");
   if(/\\b(crease|crack|dent|bend|fold|tear|stain|water damage|scratch|corner damage|edge damage|paper loss|ink mark|writing on the card)\\b/i.test(conditionNotes))return false;
-  if(getAiDiscussionNotes(item).length)return false;
+  if((Array.isArray(item.aiDiscussionNotes)?item.aiDiscussionNotes:[]).some(note=>String(note||"").trim()))return false;
   const reasons=Array.isArray(item.reviewReasons)?item.reviewReasons:[];
   if(reasons.some(reason=>!/^(?:Common base candidate|Base card candidate)$/i.test(String(reason||"").trim())))return false;
   const summary=item.marketSignal?.summary||{};

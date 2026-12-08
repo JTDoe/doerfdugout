@@ -60,45 +60,18 @@ async function publishOne(job, auth, offerStore, queueStore, key) {
   if (matches.length > 1 && !offer) throw new Error("Multiple eBay offers were found for this SKU. Manual review is required.");
   if (recorded?.offerId && !offer) throw new Error("A prior offer ID is recorded but eBay did not return it by SKU. No replacement offer was created; manual review is required.");
   if (recorded?.offerId && offer && offer.offerId !== recorded.offerId) throw new Error("A different offer was found for this SKU. Manual review is required.");
-  if (!offer) {
-    const conditionMap = {
-      "Near Mint or Better": "USED_EXCELLENT", "Excellent": "USED_EXCELLENT",
-      "Very Good": "USED_VERY_GOOD", "Good": "USED_GOOD", "Acceptable": "USED_ACCEPTABLE"
-    };
-    const imageUrls = [card.photoUrls.front, card.photoUrls.back].filter(Boolean);
-    const description = card.description + "\n\nPlease review all photos for the exact card and its condition.";
-    const inventoryItem = {
-      availability: { shipToLocationAvailability: { quantity: 1 } },
-      condition: conditionMap[card.condition],
-      product: { title: card.title, description, imageUrls, aspects: makeAspects(card) }
-    };
-    const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
-      body: JSON.stringify(inventoryItem)
-    });
-    if (!item.response.ok && item.response.status !== 204) throw new Error(item.data.errors?.[0]?.message || "eBay could not save the inventory item.");
-
-    const pricingSummary = card.format === "AUCTION"
-      ? { auctionStartPrice: { value: Number(card.price).toFixed(2), currency: "USD" } }
-      : { price: { value: Number(card.price).toFixed(2), currency: "USD" } };
-    const payload = {
-      sku, marketplaceId: MARKETPLACE, format: card.format, categoryId: CATEGORY_ID,
-      listingDescription: description,
-      listingDuration: card.format === "AUCTION" ? "DAYS_7" : "GTC",
-      pricingSummary, merchantLocationKey: MERCHANT_LOCATION_KEY, listingPolicies: LISTING_POLICIES
-    };
-    const created = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer", auth, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
-      body: JSON.stringify(payload)
-    });
-    if (!created.response.ok || !created.data.offerId) throw new Error(created.data.errors?.[0]?.message || "eBay could not create the offer.");
-    offer = { offerId: created.data.offerId, status: "UNPUBLISHED" };
-    await offerStore.setJSON(sku, {
-      offerId: offer.offerId, createdAt: new Date().toISOString(), cardId: card.id,
-      title: card.title, format: card.format, price: card.price, status: "UNPUBLISHED"
-    });
+  // Scheduled jobs must already reference a verified, unpublished offer created
+  // when the user chose a calendar slot. Never create an offer at publish time.
+  if (!job.offerId || !offer || offer.offerId !== job.offerId) {
+    throw new Error("The scheduled eBay draft is missing or does not match its saved offer ID. No replacement offer was created; manual review is required.");
+  }
+  const verified = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(job.offerId), auth, {
+    headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+  });
+  if (!verified.response.ok) throw new Error(verified.data.errors?.[0]?.message || "eBay could not verify the held draft.");
+  offer = verified.data;
+  if (offer.status !== "UNPUBLISHED" && offer.status !== "PUBLISHED") {
+    throw new Error("The scheduled eBay offer is in an unexpected state (" + String(offer.status || "unknown") + "). Manual review is required.");
   }
 
   if (offer.status === "PUBLISHED") {

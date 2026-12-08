@@ -873,6 +873,16 @@ main[data-view="schedule"]>#listingSchedule{display:block}
     </section>
   </div>
 </main>
+<div class="access-modal" id="accessCodeModal" hidden role="dialog" aria-modal="true" aria-labelledby="accessCodeModalTitle">
+ <div class="access-modal-card">
+  <div class="access-modal-head"><strong id="accessCodeModalTitle">Workspace access required</strong><button type="button" class="access-modal-close" id="accessCodeCancel" aria-label="Close">×</button></div>
+  <p id="accessCodePrompt">Enter your access code to continue. Your original action will resume automatically.</p>
+  <label for="accessCodeModalInput">AI access code</label>
+  <input id="accessCodeModalInput" type="password" autocomplete="current-password" placeholder="Enter access code">
+  <div class="access-modal-actions"><button type="button" class="secondary" id="accessCodeCancel2">Cancel</button><button type="button" class="primary" id="accessCodeContinue">Continue</button></div>
+  <div class="muted" id="accessCodeError" aria-live="polite"></div>
+ </div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 // Safe local testing mode is ON by default. It blocks paid/provider and eBay write endpoints.
@@ -2849,14 +2859,5 @@ function setListingMode(mode){
 })();
 </script>
 
-<div class="access-modal" id="accessCodeModal" hidden role="dialog" aria-modal="true" aria-labelledby="accessCodeModalTitle">
- <div class="access-modal-card">
-  <div class="access-modal-head"><strong id="accessCodeModalTitle">Workspace access required</strong><button type="button" class="access-modal-close" id="accessCodeCancel" aria-label="Close">×</button></div>
-  <p id="accessCodePrompt">Enter your access code to continue. Your original action will resume automatically.</p>
-  <label for="accessCodeModalInput">AI access code</label>
-  <input id="accessCodeModalInput" type="password" autocomplete="current-password" placeholder="Enter access code">
-  <div class="access-modal-actions"><button type="button" class="secondary" id="accessCodeCancel2">Cancel</button><button type="button" class="primary" id="accessCodeContinue">Continue</button></div>
-  <div class="muted" id="accessCodeError" aria-live="polite"></div>
- </div>
-</div>
+
 </body></html>

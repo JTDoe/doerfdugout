@@ -140,7 +140,11 @@ export default async (request) => {
           method: "POST", headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
         });
         const publishData = await readJson(publishResponse);
-        if (!publishResponse.ok) return json(502, { ok: false, stage: "publish_offer", status: publishResponse.status, sku, offerId: found.offerId, offerCreated: true, errors: publishData.errors || publishData, error: publishData.errors?.[0]?.message || "Offer exists on eBay, but publication was not confirmed. It was not recreated." });
+        if (!publishResponse.ok) {
+          const lastError = publishData.errors?.[0]?.message || "Offer exists on eBay, but publication was not confirmed. It was not recreated.";
+          await offerStore.setJSON(sku, { ...priorOffer, offerId: found.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: found.status || "UNPUBLISHED", lastError, lastErrorStage: "publish_offer", lastErrorStatus: publishResponse.status, lastErrorDetails: publishData.errors || [], lastAttemptAt: new Date().toISOString() });
+          return json(502, { ok: false, stage: "publish_offer", status: publishResponse.status, sku, offerId: found.offerId, offerCreated: true, errors: publishData.errors || publishData, error: lastError });
+        }
         finalStatus = "PUBLISHED";
         listingId = publishData.listingId || listingId;
       }
@@ -230,8 +234,9 @@ export default async (request) => {
       });
       const publishData = await readJson(publishResponse);
       if (!publishResponse.ok) {
-        await offerStore.setJSON(sku, { offerId: verified.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: verified.status });
-        return json(502, { ok: false, stage: "publish_offer", status: publishResponse.status, sku, offerId: verified.offerId, offerCreated: true, errors: publishData.errors || publishData, error: publishData.errors?.[0]?.message || "Offer was created, but eBay did not confirm publication. Do not recreate it." });
+        const lastError = publishData.errors?.[0]?.message || "Offer was created, but eBay did not confirm publication. Do not recreate it.";
+        await offerStore.setJSON(sku, { offerId: verified.offerId, createdAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: verified.status || "UNPUBLISHED", lastError, lastErrorStage: "publish_offer", lastErrorStatus: publishResponse.status, lastErrorDetails: publishData.errors || [], lastAttemptAt: new Date().toISOString() });
+        return json(502, { ok: false, stage: "publish_offer", status: publishResponse.status, sku, offerId: verified.offerId, offerCreated: true, errors: publishData.errors || publishData, error: lastError });
       }
       finalStatus = "PUBLISHED";
       listingId = publishData.listingId || listingId;

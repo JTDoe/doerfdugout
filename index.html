@@ -1464,6 +1464,9 @@ function clearStoredPhotoPreview(dropId,previewId){
   if(previous){URL.revokeObjectURL(previous);activePhotoObjectUrls.delete(previewId);}
   const preview=$(previewId);
   preview.onload=null;preview.onerror=null;preview.removeAttribute("src");
+  // Photo previews use important inline styles to work around Safari repaint issues.
+  // Remove those styles when clearing so the empty upload tile and its picker prompt return.
+  ["display","visibility","opacity","z-index"].forEach(property=>preview.style.removeProperty(property));
   $(dropId).classList.remove("has-image");
 }
 function showStoredPhoto(stored,dropId,previewId){

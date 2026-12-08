@@ -2422,18 +2422,24 @@ function renderBatch(){
       meta.textContent=(isLive?"Published on eBay":"Saved on eBay · Not published")+" · "+(item.format||"Listing")+(item.price!=null?" · $"+Number(item.price).toFixed(2):"")+(item.offerId?" · eBay reference "+item.offerId:"");
       info.append(name,meta);
       const localCard=!isLive?batch.find(card=>card.offerId===item.offerId&&String(card.ebayStatus||"").toUpperCase()!=="PUBLISHED"):null;
-      if(!isLive&&localCard){
+      if(!isLive){
         const diagnostics=document.createElement("div");diagnostics.className="batch-meta";
         const parts=[];
-        if(localCard.ebayStatus)parts.push("eBay status: "+String(localCard.ebayStatus));
-        if(localCard.ebayCreatedAt)parts.push("Created: "+new Date(localCard.ebayCreatedAt).toLocaleString());
-        if(Number.isFinite(Number(localCard.ebayImageCount)))parts.push("Photos sent: "+Number(localCard.ebayImageCount));
+        if(item.ebayStatus||item.status)parts.push("eBay status: "+String(item.ebayStatus||item.status));
+        if(item.createdAt||localCard?.ebayCreatedAt)parts.push("Created: "+new Date(item.createdAt||localCard.ebayCreatedAt).toLocaleString());
+        if(Number.isFinite(Number(localCard?.ebayImageCount)))parts.push("Photos sent: "+Number(localCard.ebayImageCount));
         diagnostics.textContent=parts.length?parts.join(" · "):"eBay offer saved; publication has not been confirmed.";
         info.append(diagnostics);
-        if(localCard.lastEbayError){
-          const error=document.createElement("div");error.className="batch-meta";error.style.color="var(--danger, #ff8a80)";error.style.whiteSpace="normal";error.textContent="Last eBay response: "+String(localCard.lastEbayError).slice(0,500);info.append(error);
+        const savedError=item.lastError||localCard?.lastEbayError||"";
+        if(savedError){
+          const error=document.createElement("div");error.className="batch-meta";error.style.color="var(--danger, #ff8a80)";error.style.whiteSpace="normal";
+          error.textContent="eBay response"+(item.lastErrorStatus?" (HTTP "+item.lastErrorStatus+")":"")+": "+String(savedError).slice(0,500);info.append(error);
+          if(item.lastErrorDetails?.length){
+            const details=document.createElement("div");details.className="batch-meta";details.style.whiteSpace="normal";
+            details.textContent=item.lastErrorDetails.map(entry=>[entry.errorId,entry.message,entry.longMessage].filter(Boolean).join(" · ")).join(" | ").slice(0,900);info.append(details);
+          }
         }else{
-          const note=document.createElement("div");note.className="batch-meta";note.textContent="No saved eBay error is available for this offer.";info.append(note);
+          const note=document.createElement("div");note.className="batch-meta";note.textContent="No publication error has been recorded for this offer yet.";info.append(note);
         }
       }
       const status=document.createElement("span");status.className="batch-status";status.textContent=isLive?"LIVE ON EBAY":"EBAY DRAFT";

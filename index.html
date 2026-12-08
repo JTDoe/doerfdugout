@@ -966,9 +966,12 @@ function previewFile(inputId, dropId, previewId){
     $("statusLine").textContent = "Loading photo: "+file.name+" ("+Math.round(file.size/1024)+" KB)…";
     const reader = new FileReader();
     reader.onload = () => {
-      const preview=$(previewId);
-      preview.onload=()=>{$(dropId).classList.add("has-image");$("statusLine").textContent=file.name+" loaded. It will be saved with the card when you add or update it.";};
-      preview.onerror=()=>{$("statusLine").textContent="The file was selected, but this browser could not display it. Try a JPG or PNG copy.";};
+      const preview=$(previewId),drop=$(dropId);
+      preview.onload=()=>{drop.classList.add("has-image");$("statusLine").textContent=file.name+" loaded. It will be saved with the card when you add or update it.";};
+      preview.onerror=()=>{drop.classList.remove("has-image");preview.removeAttribute("src");$("statusLine").textContent="The file was selected, but this browser could not display it. Try a JPG or PNG copy.";};
+      // Reveal the image before assigning its source. Safari can fail to fire
+      // the load event when the preview is still display:none.
+      drop.classList.add("has-image");
       preview.src = reader.result;
     };
     reader.onerror = () => {$("statusLine").textContent="The browser could not read that photo. Try another image file.";};

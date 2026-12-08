@@ -1512,18 +1512,23 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   let searched=0,skipped=0,failed=0;
   for(const entry of created){
    const item=entry.item;
-   if(item.researchTier==="skip"||item.researchTier==="review"||item.status==="Needs review"){skipped++;continue;}
-   if(!item.compsQuery||item.compsQuery.length<4){item.status="Needs review";item.reviewReasons.push("No reliable sold-search query");failed++;continue;}
+   const coreIdentityReady=[item.name,item.year,item.set,item.number].every(value=>String(value||"").trim());
+   const lowConfidence=String(item.confidence||"").toLowerCase()==="low";
+   const parallelUnconfirmed=(item.reviewReasons||[]).some(reason=>/parallel.*(not confirmed|uncertain)|(?:not confirmed|uncertain).*parallel/i.test(String(reason||"")));
+   if(item.researchTier==="skip"||item.researchTier==="review"||!coreIdentityReady||lowConfidence){skipped++;continue;}
+   const researchQuery=parallelUnconfirmed?[item.year,item.set,item.name,item.number].filter(Boolean).join(" "):(item.compsQuery||"");
+   if(!researchQuery||researchQuery.length<4){item.status="Needs review";item.reviewReasons.push("No reliable sold-search query");failed++;continue;}
    try{
-    status.textContent="Checking sold listings for "+item.name+"…";
+    status.textContent="Checking sold listings for "+item.name+(parallelUnconfirmed?" (parallel not assumed)…":"…");
     const compResponse=await fetch("/.netlify/functions/sold-comps",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-     accessCode,query:item.compsQuery,player:item.name,year:item.year,set:item.set,number:item.number,parallel:item.parallel,
+     accessCode,query:researchQuery,player:item.name,year:item.year,set:item.set,number:item.number,parallel:parallelUnconfirmed?"":item.parallel,
      researchLevel:item.researchTier==="detailed"?"detailed":"basic"
     })});
     const compData=await compResponse.json();
     if(!compResponse.ok||!compData.ok)throw new Error(compData.error||"Sold search failed");
-    item.marketSignal={level:item.researchTier,creditsCharged:compData.creditsCharged,summary:compData.summary||null,exactMatchCount:compData.exactMatchCount||0,resultCount:compData.resultCount||0,checkedAt:new Date().toISOString()};
-    if(Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){const median=Number(compData.summary.median);if(median<5){item.format="AUCTION";item.price="1.49";item.duration="DAYS_7";item.priceBasis="90-day sold median under $5; automatic $1.49 7-day auction";}else{item.price=median.toFixed(2);item.priceBasis="Suggested from 90-day exact sold median; review listing type, price, and timing";}}
+    item.marketSignal={level:item.researchTier,matchScope:parallelUnconfirmed?"player/set/card-number search; parallel not confirmed":"identified card search",parallelExcluded:parallelUnconfirmed,creditsCharged:compData.creditsCharged,summary:compData.summary||null,exactMatchCount:compData.exactMatchCount||0,resultCount:compData.resultCount||0,checkedAt:new Date().toISOString()};
+    if(!parallelUnconfirmed&&Number(compData.summary?.priceCount||0)>=3&&Number.isFinite(Number(compData.summary?.median))){const median=Number(compData.summary.median);if(median<5){item.format="AUCTION";item.price="1.49";item.duration="DAYS_7";item.priceBasis="90-day sold median under $5; automatic $1.49 7-day auction";}else{item.price=median.toFixed(2);item.priceBasis="Suggested from 90-day exact sold median; review listing type, price, and timing";}}
+    else if(parallelUnconfirmed){item.priceBasis="Sold comps are broad because parallel is unconfirmed; do not use this median as an exact-parallel valuation";}
     else{item.status="Needs review";item.reviewReasons.push("Fewer than 3 exact priced sold comps; confirm price manually");}
     searched++;
    }catch(error){item.marketSignal={level:item.researchTier,error:String(error.message||"Sold search unavailable")};item.status="Needs review";item.reviewReasons.push("Sold comps lookup failed");failed++;}

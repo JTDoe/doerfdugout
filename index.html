@@ -964,18 +964,24 @@ function previewFile(inputId, dropId, previewId){
     uploadedPhotoUrls[side] = null;
     $("photoUploadStatus").textContent = "A new "+side+" photo is selected. Upload it to eBay again before creating an offer.";
     $("statusLine").textContent = "Loading photo: "+file.name+" ("+Math.round(file.size/1024)+" KB)…";
-    const reader = new FileReader();
-    reader.onload = () => {
-      const preview=$(previewId),drop=$(dropId);
-      preview.onload=()=>{drop.classList.add("has-image");$("statusLine").textContent=file.name+" loaded. It will be saved with the card when you add or update it.";};
-      preview.onerror=()=>{drop.classList.remove("has-image");preview.removeAttribute("src");$("statusLine").textContent="The file was selected, but this browser could not display it. Try a JPG or PNG copy.";};
-      // Reveal the image before assigning its source. Safari can fail to fire
-      // the load event when the preview is still display:none.
-      drop.classList.add("has-image");
-      preview.src = reader.result;
+    const preview=$(previewId),drop=$(dropId);
+    // Use a local object URL for the thumbnail instead of FileReader data URLs.
+    // This avoids Safari's data-URL preview path and keeps the original File
+    // available for the later save/upload steps.
+    const previous=activePhotoObjectUrls.get(previewId);
+    if(previous){URL.revokeObjectURL(previous);activePhotoObjectUrls.delete(previewId);}
+    const objectUrl=URL.createObjectURL(file);
+    activePhotoObjectUrls.set(previewId,objectUrl);
+    preview.onload=()=>{$("statusLine").textContent=file.name+" loaded. It will be saved with the card when you add or update it.";};
+    preview.onerror=()=>{
+      drop.classList.remove("has-image");
+      preview.removeAttribute("src");
+      const active=activePhotoObjectUrls.get(previewId);
+      if(active===objectUrl){URL.revokeObjectURL(objectUrl);activePhotoObjectUrls.delete(previewId);}
+      $("statusLine").textContent="The file was selected, but this browser could not display it. Try a JPG or PNG copy.";
     };
-    reader.onerror = () => {$("statusLine").textContent="The browser could not read that photo. Try another image file.";};
-    reader.readAsDataURL(file);
+    drop.classList.add("has-image");
+    preview.src=objectUrl;
   });
 }
 previewFile("frontFile","frontDrop","frontPreview");

@@ -2556,7 +2556,8 @@ function isAutoQueueUnderFive(item){
 function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain){
   const reasons=[];
   const add=(message)=>{if(!reasons.includes(message))reasons.push(message);};
-  // Cards default to Near Mint or Better; only clear physical damage is escalated.
+  // Never assume a card condition. The user must choose one before publishing.
+  if(!["Near Mint or Better","Excellent","Very Good","Good","Acceptable"].includes(String(details.condition||"")))add("Choose the card condition.");
   const conditionNotes=String(item.conditionNotes||details.conditionNotes||"");
   const defectPattern=/\b(crease[sd]?|crack(?:ed)?|dent(?:ed)?|bend(?:ed)?|fold(?:ed)?|tear(?:s|ing)?|stain(?:ed)?|water damage|surface scratch(?:es)?|deep scratch(?:es)?|corner damage|edge damage|paper loss|ink mark|writing on (?:the )?card|missing (?:paper|piece)|major print line)\b/i;
   const negatedDefect=/\b(no|not|without|cannot see|unable to confirm|not visible)\b.{0,35}\b(crease|crack|dent|bend|fold|tear|stain|scratch|damage|paper loss|ink mark)\b/i.test(conditionNotes);

@@ -821,6 +821,10 @@ function updateTestModeUI(){
   if(prepareButton)prepareButton.textContent=localTestMode?"Preview only · Test mode":"Prepare my listing";
   const bar=$("testModeBar");
   if(bar){bar.dataset.mode=localTestMode?"test":"live";bar.setAttribute("aria-label",localTestMode?"Testing mode is on; uploads and AI are paused":"Testing mode is off; AI and photo uploads are enabled");}
+  const photoStatus=$("photoUploadStatus");
+  if(photoStatus)photoStatus.textContent=localTestMode
+    ?"TEST MODE · Photos stay on this device. Nothing is uploaded to eBay."
+    :"Ready · Prepare my listing uploads your selected photos securely to eBay.";
   const help=$("aiImportStatus");
   if(help)help.textContent=localTestMode
     ?"Test Mode: enter a title and description to preview the local listing. No AI or eBay calls will run."

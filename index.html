@@ -1436,7 +1436,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
     researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true,bulkOrderId
    };
-   assignCardSchedule(item,schedulePrefs.mode||"standard");
+   item.listingReviewed=false;
    batch.push(item);created.push({item,front:frontFile,back:backFile,details:detailFiles});
    selectedPhotos={front:frontFile,back:backFile,details:detailFiles};
    try{await saveCardPhotos(id);}catch(error){item.status="Needs review";item.reviewReasons.push("Photo storage failed; reattach photos before listing");}
@@ -2057,7 +2057,7 @@ function renderBatch(){
     const details=document.createElement("div");details.className="batch-card-details";
     const open=document.createElement("button");open.className="batch-name-button";open.type="button";open.textContent=item.title||item.name||"Untitled card";open.title="Edit this card";open.addEventListener("click",()=>openDraftForEditing(item.id));
     const meta=document.createElement("div");meta.className="batch-meta";
-    meta.textContent=(item.format==="FIXED_PRICE"?"Buy It Now":"Auction")+" · $"+item.price+(item.scheduledDate?" · Target "+prettyScheduleDate(item.scheduledDate):"")+(item.marketSignal?.summary?.median!=null?" · Sold median $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.status==="Needs review"&&item.reviewReasons?.length?" · Needs: "+item.reviewReasons.join("; "):"");
+    meta.textContent=(item.format==="FIXED_PRICE"?"Buy It Now":"Auction")+" · $"+item.price+(item.marketSignal?.summary?.median!=null?" · Sold median $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.status==="Needs review"&&item.reviewReasons?.length?" · Needs: "+item.reviewReasons.join("; "):"");
     details.append(open,meta);info.append(thumb,details);
     const controls=document.createElement("div");controls.className="batch-controls";
     if(item.status==="Needs review"){
@@ -2065,7 +2065,7 @@ function renderBatch(){
     }else{
       const status=document.createElement("span");status.className="batch-state-label state-ready";status.innerHTML='<span class="state-dot"></span><span>Ready to publish</span>';controls.append(status);
     }
-    const send=document.createElement("button");send.className=item.status==="Needs review"?"tiny-button action-fix":"tiny-button action-publish";send.type="button";send.textContent=item.status==="Needs review"?"Review listing":"Choose timing";send.addEventListener("click",()=>item.status==="Needs review"?openDraftForEditing(item.id):showTimingChooser(item.id));
+    const send=document.createElement("button");send.className=item.status==="Needs review"?"tiny-button action-fix":"tiny-button action-publish";send.type="button";send.textContent=item.status==="Needs review"||!item.listingReviewed?"Review listing":"Choose timing";send.addEventListener("click",()=>item.status==="Needs review"||!item.listingReviewed?openDraftForEditing(item.id):showTimingChooser(item.id));
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});
     controls.append(send,remove);row.append(info,controls);$("batchList").append(row);loadQueueThumbnail();
   });
@@ -2260,6 +2260,7 @@ $("addToBatch").addEventListener("click",async()=>{
     item.reviewAcknowledged=reviewAcknowledged;
     item.reviewReasons=reasons;
     item.status=reasons.length?"Needs review":"Queued";
+    item.listingReviewed=!reasons.length;
     item.bulkDestination=reasons.length?"review":recommendedBulkDestination(item);
     renderCardReview(item,reasons);
     selectedPhotos={front:null,back:null};
@@ -2275,8 +2276,7 @@ $("addToBatch").addEventListener("click",async()=>{
     return;
   }
   const newId="DD-"+Date.now()+"-"+Math.floor(Math.random()*10000);
-  const newItem={id:newId,...details,status:"Needs review",reviewReasons:[]};
-  assignCardSchedule(newItem,schedulePrefs.mode||"standard");
+  const newItem={id:newId,...details,status:"Needs review",reviewReasons:[],listingReviewed:false};
   batch.push(newItem);
   let photosSaved=true;
   try { await saveCardPhotos(newId); } catch(error) { photosSaved=false; }

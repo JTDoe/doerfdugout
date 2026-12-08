@@ -511,6 +511,8 @@ main[data-view="schedule"]>#listingModeChooser,main[data-view="schedule"]>#bulkI
 .listing-workflow .workflow-line{height:1px;flex:1;min-width:10px;background:#35445a}
 @media(max-width:700px){.listing-workflow{overflow-x:auto}.listing-workflow .workflow-step{font-size:10px}.listing-workflow .workflow-line{min-width:12px}}
 
+#listingModeChooser{position:relative;z-index:1}
+#listingModeChooser button[aria-pressed="true"]{outline:2px solid #f3a35e;outline-offset:2px;box-shadow:0 0 0 4px rgba(243,154,74,.12)}
 </style>
 </head>
 <body>
@@ -2564,10 +2566,14 @@ function setListingMode(mode){
   const chooser=$("listingModeChooser"),bulk=$("bulkIntake"),workspace=$("workspace"),access=$("aiAccessCodeField");
   if(!chooser||!bulk||!workspace)return;
   const selected=mode==="single"||mode==="bulk"?mode:"choose";
-  chooser.hidden=selected!=="choose";
+  // Keep both entry choices visible so the user can switch modes at any time.
+  chooser.hidden=false;
   workspace.hidden=selected!=="single";
   bulk.hidden=selected!=="bulk";
   if(access)access.hidden=selected==="choose";
+  const singleButton=$("chooseSingleListing"),bulkButton=$("chooseBulkListing");
+  if(singleButton)singleButton.setAttribute("aria-pressed",String(selected==="single"));
+  if(bulkButton)bulkButton.setAttribute("aria-pressed",String(selected==="bulk"));
   if(selected==="bulk"){bulk.open=true;renderBulkIntake();window.scrollTo({top:0,behavior:"smooth"});}
   if(selected==="single"){bulk.open=false;window.scrollTo({top:0,behavior:"smooth"});}
 }

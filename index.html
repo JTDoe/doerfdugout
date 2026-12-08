@@ -70,7 +70,13 @@ main{max-width:1320px;padding:30px 24px 64px;gap:18px}
 #salesTracker .sales-list-details .batch-list::-webkit-scrollbar-thumb{background:#30435e;border-radius:8px}
 #salesTracker .claims-settings{margin:10px 0 14px}#claimsList .batch-controls{min-width:210px;justify-content:flex-end}
 .notice{border-radius:11px}
-main>.workspace,main>#offers,main>#salesTracker,main>#expensesTracker{width:100%}
+main>.workspace,main>#processingQueue,main>#offers,main>#salesTracker,main>#expensesTracker{width:100%}
+main[data-view="listing"]>#processingQueue,main[data-view="listing"]>#offers,main[data-view="listing"]>#salesTracker,main[data-view="listing"]>#expensesTracker{display:none}
+main[data-view="processing"]>#workspace,main[data-view="processing"]>#offers,main[data-view="processing"]>#salesTracker,main[data-view="processing"]>#expensesTracker,main[data-view="processing"]>#listingSchedule{display:none}
+main[data-view="offers"]>#workspace,main[data-view="offers"]>#processingQueue,main[data-view="offers"]>#salesTracker,main[data-view="offers"]>#expensesTracker{display:none}
+main[data-view="sales"]>#workspace,main[data-view="sales"]>#processingQueue,main[data-view="sales"]>#offers,main[data-view="sales"]>#expensesTracker{display:none}
+main[data-view="expenses"]>#workspace,main[data-view="expenses"]>#processingQueue,main[data-view="expenses"]>#offers,main[data-view="expenses"]>#salesTracker,main[data-view="expenses"]>#listingSchedule{display:none}
+main[data-view="schedule"]>#workspace,main[data-view="schedule"]>#processingQueue,main[data-view="schedule"]>#offers,main[data-view="schedule"]>#salesTracker,main[data-view="schedule"]>#expensesTracker,main[data-view="schedule"]>#bulkIntake,main[data-view="schedule"]>.listing-workflow{display:none}
 main[data-view="listing"]>#offers,main[data-view="listing"]>#salesTracker,main[data-view="listing"]>#expensesTracker{display:none}
 main[data-view="offers"]>#workspace,main[data-view="offers"]>#salesTracker,main[data-view="offers"]>#expensesTracker{display:none}
 main[data-view="sales"]>#workspace,main[data-view="sales"]>#offers,main[data-view="sales"]>#expensesTracker{display:none}
@@ -497,7 +503,6 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
       <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px">
         <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready for a decision</span></div>
         <div class="comp-stat"><b id="reviewCardCount">0</b><span>Need attention</span></div>
-        <b id="ebayDraftCount" hidden>0</b>
       </div>
       <div class="panel-head" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Your cards</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
       <div id="bulkTimingActions" class="panel" hidden style="margin:0 0 12px;border-color:#45658c"><div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px"><strong id="bulkTimingCount" style="font-size:12px">0 cards selected</strong><div class="batch-controls"><button class="primary" id="bulkTimingImmediate" type="button">Immediate</button><button class="secondary" id="bulkTimingQueue" type="button">Add to queue</button><button class="secondary" id="bulkTimingSunday" type="button">Sunday listing</button><button class="tiny-button" id="clearBulkTimingSelection" type="button">Clear</button></div></div></div>
@@ -507,7 +512,7 @@ input::placeholder,textarea::placeholder{color:#8e8b86!important}
     </div>
   </section>
   <section class="panel batch-panel" id="offers">
-    <div class="panel-head"><h2>Your Listings</h2><span class="batch-count" id="batchCount">0 cards</span></div>
+    <div class="panel-head"><h2>Your Listings</h2><span class="batch-count">eBay activity</span></div>
     <div class="panel-body">
       <p class="muted" style="margin:0 0 14px">Manage eBay drafts, scheduled listings, and cards that are already live. New cards and items needing decisions stay in Processing Queue.</p>
       <div class="comp-summary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px">

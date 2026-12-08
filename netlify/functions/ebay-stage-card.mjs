@@ -82,6 +82,13 @@ export default async (request) => {
     if (card.format === "AUCTION" && !["DAYS_1", "DAYS_3", "DAYS_5", "DAYS_7", "DAYS_10"].includes(card.duration)) {
       return json(400, { ok: false, error: "Choose a supported auction duration." });
     }
+    const conditionMap = {
+      "Near Mint or Better": "USED_EXCELLENT",
+      "Excellent": "USED_EXCELLENT",
+      "Very Good": "USED_VERY_GOOD",
+      "Good": "USED_GOOD",
+      "Acceptable": "USED_ACCEPTABLE"
+    };
     const imageUrls = [card.photoUrls.front, card.photoUrls.back].filter(Boolean);
     if (!ebayImageUrl(card.photoUrls.front) || !ebayImageUrl(card.photoUrls.back)) {
       return json(400, { ok: false, error: "Upload both the front and back photos to eBay first. Only eBay-hosted image URLs can be used." });
@@ -133,6 +140,21 @@ export default async (request) => {
       if (!found) return json(409, { ok: false, stage: "multiple_offers", sku, error: "Multiple offers exist for this SKU. Manual review is required; no new offer was created." });
       if (priorOffer?.offerId && found.offerId !== priorOffer.offerId) return json(409, { ok: false, stage: "offer_mismatch", sku, error: "A different offer was found for this SKU. Manual review is required." });
       const createdAt = priorOffer?.createdAt || new Date().toISOString();
+      const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
+      const inventoryItem = {
+        availability: { shipToLocationAvailability: { quantity: 1 } },
+        condition: conditionMap[card.condition],
+        product: { title: card.title, description: inventoryDescription, imageUrls, aspects: makeAspects(card) }
+      };
+      const itemResponse = await fetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), {
+        method: "PUT",
+        headers: { ...auth, "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+        body: JSON.stringify(inventoryItem)
+      });
+      const itemData = await readJson(itemResponse);
+      if (!itemResponse.ok && itemResponse.status !== 204) {
+        return json(502, { ok: false, stage: "update_inventory_item", status: itemResponse.status, sku, offerId: found.offerId, errors: itemData.errors || itemData, error: itemData.errors?.[0]?.message || "eBay could not update the existing card details. The offer was not republished." });
+      }
       let finalStatus = found.status;
       let listingId = found.listingId || priorOffer?.listingId || null;
       if (finalStatus !== "PUBLISHED") {
@@ -166,13 +188,6 @@ export default async (request) => {
         error: "No offer was returned for this SKU, although a prior Offer ID is recorded. No new offer was created; investigate before retrying."
       });
     }
-    const conditionMap = {
-      "Near Mint or Better": "USED_EXCELLENT",
-      "Excellent": "USED_EXCELLENT",
-      "Very Good": "USED_VERY_GOOD",
-      "Good": "USED_GOOD",
-      "Acceptable": "USED_ACCEPTABLE"
-    };
     const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
     const inventoryItem = {
       availability: { shipToLocationAvailability: { quantity: 1 } },

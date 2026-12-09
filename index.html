@@ -623,6 +623,50 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  #batchList .batch-meta{overflow-wrap:anywhere}
 }
 
+
+/* First-time seller experience: clear steps, friendly language, one obvious next action. */
+.beginner-lead{margin:0 0 14px;color:#d7d0c8;font-size:14px;line-height:1.6}
+#listingModeChooser{border-color:#5b493c!important;background:linear-gradient(145deg,#252321,#1b1c1e)!important}
+#listingModeChooser .panel-head{padding:19px 21px!important}
+#listingModeChooser .panel-head h2{font-size:19px!important}
+#listingModeChooser .panel-body{padding:18px 21px 20px!important}
+#listingModeChooser .grid-two{gap:12px!important}
+#listingModeChooser button{min-height:132px!important;border-radius:14px!important;padding:19px!important}
+#listingModeChooser button strong{font-size:18px!important;line-height:1.25}
+#listingModeChooser button span{font-size:13px!important;line-height:1.55!important;max-width:360px}
+#listingModeChooser #chooseSingleListing{background:linear-gradient(145deg,#f2a15b,#d87532)!important;border:1px solid #ffc18d!important;color:#20140c!important}
+#listingModeChooser #chooseBulkListing{background:#292c30!important;border:1px solid #656a70!important;color:#f5f1eb!important}
+#listingModeChooser button:hover{transform:translateY(-2px);box-shadow:0 9px 24px #0005}
+.beginner-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:17px}
+.beginner-steps>div{display:flex;align-items:center;gap:10px;min-width:0;padding:11px;border:1px solid #41444a;border-radius:11px;background:#17191c}
+.beginner-steps>div>b{display:grid;place-items:center;flex:0 0 27px;height:27px;border-radius:9px;background:#49301f;color:#ffc18d;font-size:12px}
+.beginner-steps>div>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.beginner-steps strong{font-size:11px;color:#f7eee5}
+.beginner-steps small{font-size:10px;line-height:1.35;color:#b9b3ab}
+.test-mode-bar{border:1px solid #79603d!important;background:#26211b!important;border-radius:12px!important;padding:11px 14px!important}
+.test-mode-bar label{color:#ffd09d!important}
+#aiAccessCodeField{border-color:#4d4943!important;background:#1a1c1f!important;border-radius:11px!important}
+#workspace>.panel>.panel-head h2,.listing-side .preview>.panel-head h2{font-size:17px!important}
+#workspace .panel-body{padding:21px!important}
+#workspace .drop{min-height:215px!important;border-width:2px!important}
+#workspace .drop strong{font-size:16px!important}
+#workspace .single-identify .primary{min-width:250px;min-height:52px;font-size:15px}
+#workspace .single-identify .muted{font-size:13px;line-height:1.55}
+#workspace .listing-side .preview .panel-body{padding:21px!important}
+#workspace .listing-side .preview .actions .primary{min-width:210px;min-height:50px;font-size:14px}
+#workspace .beginner-note{font-size:12px;line-height:1.6}
+#workspace .card-details>summary strong,#workspace .workflow-tools>summary strong,#workspace .assistant-drawer>summary strong{font-size:12px}
+#bulkIntake:not([hidden]){border-color:#6b5038!important}
+#bulkIntake>summary{padding:19px 21px!important}
+#bulkIntake>summary strong{font-size:16px!important}
+#bulkIntake .panel-body{padding:20px!important}
+#bulkIntake .batch-actions .primary{min-height:48px}
+#processingQueue .queue-intro{font-size:13px;line-height:1.65;color:#d0cbc4}
+#processingQueue .queue-list-heading h3{font-size:16px!important}
+#processingQueue #batchEmpty{font-size:13px;line-height:1.6;padding:22px}
+@media(max-width:760px){.beginner-steps{grid-template-columns:repeat(2,minmax(0,1fr))}#listingModeChooser .grid-two{grid-template-columns:1fr!important}#listingModeChooser button{min-height:112px!important}#workspace>.panel>.panel-head h2{font-size:15px!important}}
+@media(max-width:420px){.beginner-steps{grid-template-columns:1fr}.beginner-steps>div{padding:9px}}
+
 </style>
 </head>
 <body>
@@ -632,7 +676,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 </header>
 <main>
   <div class="intro">
-    <div><div class="eyebrow">DoerfDugout · Listing workflow</div><h1>Let’s list some cards</h1><p>Add photos and we’ll help identify your cards, check recent sales, and get them ready for eBay.</p></div>
+    <div><div class="eyebrow">DoerfDugout · Your card listing helper</div><h1>Let’s get your cards ready</h1><p>Start with pictures. We’ll help identify each card, check the details and sold prices, and build a draft for you to review. You stay in control before anything goes live.</p></div>
     <div class="pill" aria-label="eBay account connection">eBay connected</div>
   </div>
   <section class="panel batch-panel" id="listingSchedule">
@@ -660,7 +704,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Confirming creates unpublished eBay drafts and holds them on the calendar. They will not be live until their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Confirming creates held eBay drafts. Nothing becomes public until its scheduled time.</p></div></section>
       <section class="panel" id="listingTimingChooser" hidden style="margin:0 0 16px;border-color:#45658c"><div class="panel-head"><h3 style="font-size:14px;margin:0">Choose when this card goes live</h3><button class="tiny-button" id="closeTimingChooser" type="button">Close</button></div><div class="panel-body"><p class="muted" id="timingCardLabel" style="margin:0 0 12px"></p><div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="primary" id="timingImmediate" type="button">Immediate listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Publish live now</small></button><button class="secondary" id="timingQueue" type="button">Add to queue<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next available daily slot</small></button><button class="secondary" id="timingSunday" type="button">Sunday listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next Sunday · 7:30 PM Central</small></button></div><div class="field" style="max-width:260px;margin-top:14px"><label for="timingDailyLimit">Daily queue limit</label><select id="timingDailyLimit"><option value="5">5 cards per day</option><option value="6">6 cards per day</option><option value="7">7 cards per day</option><option value="8">8 cards per day</option><option value="9">9 cards per day</option><option value="10">10 cards per day</option></select></div><p class="muted" id="timingChoiceStatus" aria-live="polite" style="margin:12px 0 0">This is the final approval step. DoerfDugout handles submission after you choose.</p></div></section>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
-      <p class="muted queue-intro" style="margin:0 0 16px">Your cards show up here after you add photos. Check any card marked “Needs attention,” then choose when the others should go live.</p>
+      <p class="muted queue-intro" style="margin:0 0 16px">Your saved cards appear here. Open any card that needs attention, make the changes, then choose when you want it listed. Nothing goes live until you approve it.</p>
       <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px">
         <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready to schedule</span></div>
         <div class="comp-stat"><b id="reviewCardCount">0</b><span>Needs attention</span></div>
@@ -774,26 +818,28 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     </div>
   </section>
     <section class="panel" id="listingModeChooser" style="margin-bottom:18px">
-      <div class="panel-head"><h2>How many cards are you adding?</h2><span class="muted">Choose one card or a whole stack</span></div>
+      <div class="panel-head"><h2>First, what are you listing?</h2><span class="muted">Choose the path that matches your cards</span></div>
       <div class="panel-body">
+        <p class="beginner-lead">You do not need to know how to make an eBay listing. Just choose one of these and follow the steps.</p>
         <div class="grid-two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
           <button class="primary" id="chooseSingleListing" type="button" onclick="setListingMode('single')" style="min-height:88px;text-align:left;padding:18px">
-            <strong style="display:block;font-size:16px">One card</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Add pictures of the front and back</span>
+            <strong style="display:block;font-size:16px">List one card</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Best when you want to work on one card at a time. Add its front and back pictures.</span>
           </button>
           <button class="secondary" id="chooseBulkListing" type="button" onclick="setListingMode('bulk')" style="min-height:88px;text-align:left;padding:18px">
-            <strong style="display:block;font-size:16px">A stack of cards</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Add pictures of several cards at once</span>
+            <strong style="display:block;font-size:16px">List a stack of cards</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Add lots of pictures together. We’ll help sort them into cards for you to check.</span>
           </button>
         </div>
+        <div class="beginner-steps" aria-label="How listing works"><div><b>1</b><span><strong>Add pictures</strong><small>Show the front and back.</small></span></div><div><b>2</b><span><strong>Check the card</strong><small>Make sure we got it right.</small></span></div><div><b>3</b><span><strong>Review your draft</strong><small>Check the title and price.</small></span></div><div><b>4</b><span><strong>Choose when to list</strong><small>You approve before it goes live.</small></span></div></div>
       </div>
     </section>
     <div class="test-mode-bar" id="testModeBar">
-      <label><input id="localTestMode" type="checkbox" checked> <strong>Safe test mode</strong></label>
-      <span id="testModeDescription">ON · Nothing is sent to eBay. Turn this off only when you are ready to create real listings.</span>
+      <label><input id="localTestMode" type="checkbox" checked> <strong>Practice mode · ON</strong></label>
+      <span id="testModeDescription">ON · Practice safely. Your cards stay on this device, and nothing is sent to eBay.</span>
     </div>
     <div class="simple-access" id="aiAccessCodeField">
-      <label for="appAccessCode">Card research access code</label>
-      <input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter to identify cards and check recent sales">
-      <span>Only needed for card identification and recent sold-price research.</span>
+      <label for="appAccessCode">Unlock automatic card research</label>
+      <input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter your research access code">
+      <span>Only needed for automatic card identification and sold-price research. You can still practice without it.</span>
     </div>
     <details class="panel" id="bulkIntake" style="margin-bottom:16px" hidden>
       <summary style="cursor:pointer;list-style:none;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:12px">
@@ -812,11 +858,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
       <div class="workflow-step active"><span>01</span><b>Add photos</b></div><div class="workflow-line"></div>
       <div class="workflow-step"><span>02</span><b>Find your card</b></div><div class="workflow-line"></div>
       <div class="workflow-step"><span>03</span><b>Check details &amp; price</b></div><div class="workflow-line"></div>
-      <div class="workflow-step"><span>04</span><b>Send to eBay</b></div>
+      <div class="workflow-step"><span>04</span><b>Save your draft</b></div>
     </div>
   <div class="workspace" id="workspace" hidden>
     <section class="panel">
-      <div class="panel-head"><h2>Add pictures of your card</h2><span class="muted">Front and back</span></div>
+      <div class="panel-head"><h2>Step 1 · Add pictures of your card</h2><span class="muted">Front first, then back</span></div>
       <div class="panel-body">
         <div class="upload-grid">
           <div class="drop" id="frontDrop"><input class="photo-input" id="frontFile" type="file" accept="image/*"><img id="frontPreview" alt="Front of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Front of card</strong><span>Take a picture or choose a photo</span></div></div>
@@ -835,7 +881,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
          <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button" hidden>Upload photos to eBay</button></div>
          <div class="muted" id="photoUploadStatus" aria-live="polite">Start with the front. Add the back too if you have it. Safe test mode keeps your photos off eBay.</div>
         <div class="single-identify">
-          <button class="primary" id="analyzeCard" type="button">Identify card &amp; prepare listing</button>
+          <button class="primary" id="analyzeCard" type="button">Identify my card</button>
           <span class="muted" id="aiImportStatus" aria-live="polite">We’ll identify the card and fill in the listing details for you.</span>
         </div>
         <details class="workflow-tools" id="researchTools">
@@ -873,7 +919,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     </section>
     <section class="listing-side">
       <div class="panel preview">
-        <div class="panel-head"><h2>Listing details</h2><span class="muted">Check before saving</span></div>
+        <div class="panel-head"><h2>Step 3 · Check your draft</h2><span class="muted">You can change anything</span></div>
         <div class="panel-body">
           <div class="field"><label for="title">eBay title</label><input id="title" maxlength="80" placeholder="Card title will appear here"></div>
           <div class="preview-grid" style="margin-top:14px"><div><div class="preview-title" id="previewTitle">Your listing title will appear here</div><div class="preview-desc" id="previewDescription">Your description will appear here after card details are added.</div></div><div class="price" id="previewPrice">$1.49</div></div>
@@ -889,9 +935,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
             <ul id="cardReviewReasons"></ul>
             <label class="review-confirm"><input id="confirmCardReview" type="checkbox"> I checked and corrected the flagged details. Save & Add to Queue will not run AI or sold-comps again.</label>
           </div>
-          <div class="actions"><button class="primary" id="addToBatch" type="button">Add to queue</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
+          <div class="actions"><button class="primary" id="addToBatch" type="button">Save draft to My Cards</button><button class="secondary" id="cancelEdit" type="button" hidden>Cancel editing</button><button class="secondary" id="saveNotes" type="button">Save conversation notes</button></div>
           <div class="statusline" id="statusLine">New card workspace. No changes have been sent to eBay.</div>
-          <div class="notice">Add to queue saves this card in DoerfDugout only. It does not use AI, upload photos, or publish to eBay.</div>
+          <div class="notice beginner-note"><strong>Good to know:</strong> Saving makes a draft in DoerfDugout. It does not publish anything. You’ll get another chance to review it before sending it to eBay.</div>
         </div>
       </div>
       <details class="assistant-drawer">
@@ -931,10 +977,10 @@ function updateTestModeUI(){
   const toggle=$("localTestMode"),description=$("testModeDescription");
   if(toggle)toggle.checked=localTestMode;
   if(description)description.textContent=localTestMode
-    ?"ON · Preview and queue cards locally. AI, sold-comps and eBay uploads are paused."
+    ?"ON · Practice safely. Photos and drafts stay on this device. AI research and eBay actions are paused."
     :"OFF · AI identification, sold-comps and eBay photo/listing actions are enabled and may use API credits.";
   const prepareButton=$("analyzeCard");
-  if(prepareButton)prepareButton.textContent=localTestMode?"Preview only · Test mode":"Prepare my listing";
+  if(prepareButton)prepareButton.textContent=localTestMode?"Practice mode · Preview draft":"Identify my card";
   const bar=$("testModeBar");
   if(bar){bar.dataset.mode=localTestMode?"test":"live";bar.setAttribute("aria-label",localTestMode?"Testing mode is on; uploads and AI are paused":"Testing mode is off; AI and photo uploads are enabled");}
   const photoStatus=$("photoUploadStatus");
@@ -2911,7 +2957,7 @@ function setListingMode(mode){
   const links=[...document.querySelectorAll(".top-nav a")];
   const views=[
     {id:"workspace",view:"listing",label:"Add cards",title:"Add cards",desc:"Upload one card or a batch of card photos. DoerfDugout handles the preparation."},
-    {id:"processingQueue",view:"processing",label:"Processing queue",title:"Processing queue",desc:"See automatically prepared cards and the cards that need your decision."},
+    {id:"processingQueue",view:"processing",label:"Cards to finish",title:"Cards to finish",desc:"Your saved cards live here. Open one to check its details or finish anything that needs attention."},
     {id:"offers",view:"offers",label:"Your listings",title:"Your listings",desc:"Manage held eBay drafts, scheduled listings, and cards already live on eBay."},
     {id:"salesTracker",view:"sales",label:"Sales",title:"Your sales",desc:"See what sold, what has been paid, and what still needs to ship."},
     {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Your expenses",desc:"Save card purchases, shipping costs, and receipts in one place."},

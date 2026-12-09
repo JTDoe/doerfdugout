@@ -2,13 +2,6 @@ import { getStore } from "@netlify/blobs";
 import { isSupportedCardCondition } from "./lib/ebay-listing.js";
 
 const MARKETPLACE = "EBAY_US";
-const CATEGORY_ID = "261328";
-const MERCHANT_LOCATION_KEY = "doerfdugout-home-77316";
-const LISTING_POLICIES = {
-  fulfillmentPolicyId: "405963247023",
-  paymentPolicyId: "405963249023",
-  returnPolicyId: "405963248023"
-};
 
 async function readJson(response) {
   const raw = await response.text();

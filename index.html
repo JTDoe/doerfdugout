@@ -826,7 +826,7 @@ main[data-view="schedule"]>#listingSchedule{display:block}
             <div class="field"><label for="number">Card number</label><input id="number" placeholder="Card number"></div>
             <div class="field"><label for="team">Team</label><input id="team" placeholder="Team"></div>
             <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
-            <div class="field full"><label for="condition">Card condition</label><select id="condition"><option value="">Choose the card condition</option><option value="Near Mint or Better">Near Mint or Better</option><option value="Excellent">Excellent</option><option value="Very Good">Very Good</option><option value="Good">Good</option><option value="Acceptable">Acceptable</option></select><small class="muted">Choose the condition that best matches the card. eBay requires this.</small></div>
+            <div class="field full"><label for="condition">Card condition</label><select id="condition"><option value="">Choose the card condition</option><option value="Near Mint or Better">Near Mint or Better</option><option value="Excellent">Excellent</option><option value="Very Good">Very Good</option><option value="Poor">Poor</option></select><small class="muted">Choose the condition that best matches the card. eBay requires this.</small></div>
           </div>
           </div>
         </details>
@@ -2557,7 +2557,7 @@ function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain)
   const reasons=[];
   const add=(message)=>{if(!reasons.includes(message))reasons.push(message);};
   // Never assume a card condition. The user must choose one before publishing.
-  if(!["Near Mint or Better","Excellent","Very Good","Good","Acceptable"].includes(String(details.condition||"")))add("Choose the card condition.");
+  if(!["Near Mint or Better","Excellent","Very Good","Poor"].includes(String(details.condition||"")))add("Choose the card condition.");
   const conditionNotes=String(item.conditionNotes||details.conditionNotes||"");
   const defectPattern=/\b(crease[sd]?|crack(?:ed)?|dent(?:ed)?|bend(?:ed)?|fold(?:ed)?|tear(?:s|ing)?|stain(?:ed)?|water damage|surface scratch(?:es)?|deep scratch(?:es)?|corner damage|edge damage|paper loss|ink mark|writing on (?:the )?card|missing (?:paper|piece)|major print line)\b/i;
   const negatedDefect=/\b(no|not|without|cannot see|unable to confirm|not visible)\b.{0,35}\b(crease|crack|dent|bend|fold|tear|stain|scratch|damage|paper loss|ink mark)\b/i.test(conditionNotes);

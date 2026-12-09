@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { buildInventoryItem, buildOfferPayload, isSupportedCardCondition, resolveListingPolicies } from "./lib/ebay-listing.js";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MARKETPLACE = "EBAY_US";
@@ -47,7 +48,7 @@ async function getEbayAuth() {
   });
   const token = await readJson(response);
   if (!response.ok || !token.access_token) throw new Error(token.error || "eBay authorization refresh failed.");
-  return { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US" };
+  return { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US", "Content-Language": "en-US" };
 }
 function makeAspects(card) {
   const aspects = {
@@ -68,7 +69,7 @@ function safeJob(job) {
   const scheduledAt = new Date(job?.scheduledAt);
   if (!id || !clean(card.name, 120) || !clean(card.title, 80) || !clean(card.description, 4000)) throw new Error("A card is missing its ID, player, title, or description.");
   if (!clean(card.year, 10) || !clean(card.set, 120) || !clean(card.number, 40) || !clean(card.team, 100)) throw new Error("Complete year, set, team, and card number before confirming the schedule.");
-  if (!["Near Mint or Better","Excellent","Very Good","Good","Acceptable"].includes(clean(card.condition,40))) throw new Error("Confirm a supported card condition before scheduling.");
+  if (!isSupportedCardCondition(clean(card.condition,40))) throw new Error("Confirm a supported trading-card condition before scheduling.");
   if (!["AUCTION", "FIXED_PRICE"].includes(format) || !Number.isFinite(price) || price <= 0) throw new Error("A card has an invalid listing format or price.");
   if (format === "AUCTION" && clean(card.duration || "DAYS_7", 20) !== "DAYS_7") throw new Error("DoerfDugout bulk auctions must use the approved 7-day duration.");
   if (!Number.isFinite(scheduledAt.getTime())) throw new Error("A card has an invalid scheduled publishing time.");
@@ -79,7 +80,7 @@ function safeJob(job) {
       id, name: clean(card.name, 120), year: clean(card.year, 10), set: clean(card.set, 120),
       number: clean(card.number, 40), team: clean(card.team, 100), parallel: clean(card.parallel, 100),
       title: clean(card.title, 80), description: clean(card.description, 4000),
-      condition: clean(card.condition, 40), format, price, duration: format === "AUCTION" ? "DAYS_7" : "",
+      condition: clean(card.condition, 40), format, price, duration: format === "AUCTION" ? "DAYS_7" : "", weight: clean(card.weight, 30) || "3 oz",
       photoUrls: { front: photoUrls.front, back: photoUrls.back }
     },
     scheduleType: clean(job.scheduleType, 20) || "standard",
@@ -105,30 +106,15 @@ async function createHeldOffer(job, auth, offerStore) {
   if (recorded?.offerId && offer && offer.offerId !== recorded.offerId) throw new Error(card.title + ": the eBay offer ID does not match the saved record.");
   if (offer?.status === "PUBLISHED") throw new Error(card.title + ": this offer is already live on eBay. It cannot be added as a held draft.");
   if (!offer) {
-    const conditionMap = {
-      "Near Mint or Better": "USED_EXCELLENT", "Excellent": "USED_EXCELLENT",
-      "Very Good": "USED_VERY_GOOD", "Good": "USED_GOOD", "Acceptable": "USED_ACCEPTABLE"
-    };
-    const description = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
-    const inventoryItem = {
-      availability: { shipToLocationAvailability: { quantity: 1 } },
-      condition: conditionMap[card.condition],
-      product: { title: card.title, description, imageUrls: [card.photoUrls.front, card.photoUrls.back], aspects: makeAspects(card) }
-    };
+    const listingPolicies = await resolveListingPolicies(auth);
+    const { description, inventoryItem } = buildInventoryItem(card);
     const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {
       method: "PUT",
       headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
       body: JSON.stringify(inventoryItem)
     });
     if (!item.response.ok && item.response.status !== 204) throw new Error(item.data.errors?.[0]?.message || (card.title + ": eBay could not save the inventory item."));
-    const pricingSummary = card.format === "AUCTION"
-      ? { auctionStartPrice: { value: card.price.toFixed(2), currency: "USD" } }
-      : { price: { value: card.price.toFixed(2), currency: "USD" } };
-    const payload = {
-      sku, marketplaceId: MARKETPLACE, format: card.format, categoryId: CATEGORY_ID,
-      listingDescription: description, listingDuration: card.format === "AUCTION" ? "DAYS_7" : "GTC",
-      pricingSummary, merchantLocationKey: MERCHANT_LOCATION_KEY, listingPolicies: LISTING_POLICIES
-    };
+    const payload = buildOfferPayload(card, sku, description, listingPolicies);
     const created = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer", auth, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },

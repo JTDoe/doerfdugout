@@ -972,6 +972,47 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #expensesTracker .actions .primary,#salesTracker .primary,#listingSchedule .primary{min-height:40px;padding:0 17px}
 #listingSchedule #scheduleList .batch-empty,#processingQueue #batchEmpty{border:1px dashed #454950;border-radius:11px;background:#1b1d20}
 #testModeBar label{display:inline-flex;align-items:center;gap:8px}
+
+/* Draft Queue — clear review-first workspace */
+#processingQueue{overflow:hidden;border-color:#393c42}
+#processingQueue>.panel-head{padding:22px 25px 17px;background:linear-gradient(100deg,#25272b,#1c1e21);align-items:center}
+#processingQueue>.panel-head h2{font-size:21px;letter-spacing:-.04em}
+#processingQueue>.panel-head #batchCount{padding:6px 10px;border:1px solid #44484f;border-radius:20px;background:#25282c;color:#c7c9cd;font-size:10px;font-weight:700}
+#processingQueue>.page-guide{display:flex;gap:13px;margin:0;padding:15px 25px;background:#211f1c;border-bottom:1px solid #44372c}
+#processingQueue>.page-guide .guide-icon{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border:1px solid #60442f;border-radius:9px;background:#39291f;color:#f4b17b;font-size:15px}
+#processingQueue>.page-guide strong{font-size:12px;color:#f1e8df}
+#processingQueue>.page-guide p{margin:4px 0 0;color:#b2aca5;font-size:11px;line-height:1.6}
+#processingQueue>.panel-body{padding:22px 25px 26px}
+#processingQueue #batchRecoveryPanel{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px!important;padding:10px 13px;border:1px solid #35393f!important;border-radius:10px;background:#1a1c1f}
+#processingQueue #batchRecoveryPanel>.panel-head{padding:0;border:0;background:none}
+#processingQueue #batchRecoveryPanel>.panel-head h3{font-size:11px!important;color:#c6c8cc}
+#processingQueue #batchRecoveryPanel>.panel-body{padding:0;display:flex;align-items:center;justify-content:flex-end;gap:14px;flex:1}
+#processingQueue #batchRecoveryStatus{margin:0!important;max-width:420px;font-size:10px;line-height:1.45}
+#processingQueue #batchRecoveryPanel .batch-actions{margin:0;gap:7px}
+#processingQueue #batchRecoveryPanel button{min-height:31px;padding:0 11px;font-size:10px}
+#processingQueue .queue-intro{max-width:760px;color:#b5b7bc;font-size:12px;line-height:1.7}
+#processingQueue #listingQueueSummary{gap:12px!important;margin-bottom:22px!important}
+#processingQueue #listingQueueSummary .comp-stat{position:relative;min-height:91px;padding:17px 18px 15px 58px;border:1px solid #3b3f45;border-radius:11px;background:linear-gradient(140deg,#23262a,#1c1f22)}
+#processingQueue #listingQueueSummary .comp-stat:before{position:absolute;left:18px;top:22px;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#38291f;color:#f2b17d;font-size:13px;font-weight:800}
+#processingQueue #listingQueueSummary .comp-stat:first-child:before{content:"✓"}
+#processingQueue #listingQueueSummary .comp-stat:last-child:before{content:"!"}
+#processingQueue #listingQueueSummary .comp-stat b{font-size:25px;letter-spacing:-.05em;color:#f4f2ee}
+#processingQueue #listingQueueSummary .comp-stat span{font-size:10px;color:#aeb1b7}
+#processingQueue .queue-list-heading{align-items:center;margin:0 0 11px!important}
+#processingQueue .queue-list-heading h3{font-size:13px!important;font-weight:750}
+#processingQueue #localDraftLabel{color:#9da1a8}
+#processingQueue #batchEmpty{padding:37px 18px;border:1px dashed #4a4e55;border-radius:12px;background:#1b1e21;color:#b9bbc0;font-size:12px;line-height:1.7;text-align:center}
+#processingQueue #batchList{display:flex;flex-direction:column;gap:10px}
+#processingQueue #listingTimingChooser{border:1px solid #62462f!important;border-radius:12px;background:#211f1c}
+#processingQueue #listingTimingChooser>.panel-head{padding:15px 18px;border-bottom:1px solid #44372c;background:#29231e}
+#processingQueue #listingTimingChooser>.panel-head h3{font-size:14px!important}
+#processingQueue #listingTimingChooser .panel-body{padding:18px}
+#processingQueue #listingTimingChooser .grid button{min-height:66px;border-radius:9px}
+#processingQueue #bulkTimingActions{border:1px solid #57432f!important;border-radius:11px;background:#211f1c}
+#processingQueue #bulkScheduleReview{border-radius:12px}
+#processingQueue #bulkScheduleReview .panel-body{padding:18px}
+@media(max-width:760px){#processingQueue>.panel-body{padding:17px}#processingQueue #batchRecoveryPanel{align-items:flex-start;flex-direction:column}#processingQueue #batchRecoveryPanel>.panel-body{width:100%;align-items:flex-start;flex-direction:column}#processingQueue #listingTimingChooser .grid{grid-template-columns:1fr!important}#processingQueue #listingQueueSummary{grid-template-columns:1fr!important}}
+
 </style>
 </head>
 <body>
@@ -1010,24 +1051,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   </section>
   <section class="panel batch-panel" id="processingQueue">
     <div class="panel-head"><h2>Draft Queue</h2><span class="batch-count" id="batchCount">0 cards</span></div>
-    <div class="page-guide"><span class="guide-icon">📋</span><div><strong>These are the cards you are working on.</strong><p>Open a card to fix anything that needs attention. When it is ready, choose when you want it listed. Nothing goes live until you approve it.</p></div></div>
+    <div class="page-guide"><span class="guide-icon">▤</span><div><strong>Every card moves through review before it reaches eBay.</strong><p>Check the identification, confirm the details and price, then choose when to publish. Nothing goes live without your approval.</p></div></div>
     <div class="panel-body">
       <section class="panel" id="batchRecoveryPanel" style="margin:0 0 14px;border-color:#52627a">
-       <div class="panel-head"><h3 style="font-size:13px;margin:0">Queue safety & recovery</h3><span class="batch-count" id="batchBackupCount">Local backups</span></div>
-       <div class="panel-body"><p class="muted" id="batchRecoveryStatus" aria-live="polite" style="margin:0 0 10px">Your queue stays in this browser. Download a backup before testing updates or clearing browser data.</p><div class="batch-actions"><button class="secondary" id="downloadBatchBackup" type="button">Download queue backup</button><button class="secondary" id="restoreBatchBackup" type="button">Restore latest backup</button></div></div>
+       <div class="panel-head"><h3 style="font-size:13px;margin:0">Backup &amp; restore</h3><span class="batch-count" id="batchBackupCount">Local backups</span></div>
+       <div class="panel-body"><p class="muted" id="batchRecoveryStatus" aria-live="polite" style="margin:0 0 10px">Drafts are saved in this browser. Download a backup before clearing browser data or moving to another device.</p><div class="batch-actions"><button class="secondary" id="downloadBatchBackup" type="button">Download backup</button><button class="secondary" id="restoreBatchBackup" type="button">Restore backup</button></div></div>
       </section>
       <div class="batch-actions" style="margin:0 0 12px"><button class="primary" id="openBulkScheduleReviewOffers" type="button" hidden>Review pending bulk schedule</button></div>
       <section class="panel" id="bulkScheduleReview" hidden style="margin-bottom:18px;border-color:#42628b"><div class="panel-head"><h3 style="font-size:14px;margin:0">Review bulk publishing schedule</h3><span class="batch-count" id="bulkReviewCount">0 cards</span></div><div class="panel-body"><p class="muted" style="margin:0 0 12px">Recommendations are based on card signals, not a guaranteed value estimate. Review or move cards between groups, then confirm once. Confirming creates unpublished eBay drafts and holds them on the calendar. They will not be live until their assigned times.</p><div class="comp-summary" id="bulkReviewSummary"></div><div class="batch-list" id="bulkReviewCards"></div><div class="batch-actions"><button class="primary" id="confirmBulkSchedule" type="button">Confirm bulk schedule</button><button class="secondary" id="closeBulkScheduleReview" type="button">Close review</button></div><p class="muted" id="bulkReviewStatus" aria-live="polite" style="margin:10px 0 0">Confirming creates held eBay drafts. Nothing becomes public until its scheduled time.</p></div></section>
-      <section class="panel" id="listingTimingChooser" hidden style="margin:0 0 16px;border-color:#45658c"><div class="panel-head"><h3 style="font-size:14px;margin:0">Choose when this card goes live</h3><button class="tiny-button" id="closeTimingChooser" type="button">Close</button></div><div class="panel-body"><p class="muted" id="timingCardLabel" style="margin:0 0 12px"></p><div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="primary" id="timingImmediate" type="button">Immediate listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Publish live now</small></button><button class="secondary" id="timingQueue" type="button">Add to queue<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next available daily slot</small></button><button class="secondary" id="timingSunday" type="button">Sunday listing<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next Sunday · 7:30 PM Central</small></button></div><div class="field" style="max-width:260px;margin-top:14px"><label for="timingDailyLimit">Daily queue limit</label><select id="timingDailyLimit"><option value="5">5 cards per day</option><option value="6">6 cards per day</option><option value="7">7 cards per day</option><option value="8">8 cards per day</option><option value="9">9 cards per day</option><option value="10">10 cards per day</option></select></div><p class="muted" id="timingChoiceStatus" aria-live="polite" style="margin:12px 0 0">This is the final approval step. DoerfDugout handles submission after you choose.</p></div></section>
+      <section class="panel" id="listingTimingChooser" hidden style="margin:0 0 16px;border-color:#45658c"><div class="panel-head"><h3 style="font-size:14px;margin:0">Choose a publishing time</h3><button class="tiny-button" id="closeTimingChooser" type="button">Close</button></div><div class="panel-body"><p class="muted" id="timingCardLabel" style="margin:0 0 12px"></p><div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="primary" id="timingImmediate" type="button">Publish now<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">List immediately</small></button><button class="secondary" id="timingQueue" type="button">Add to schedule<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Use the next available slot</small></button><button class="secondary" id="timingSunday" type="button">Sunday priority<small style="display:block;font-size:10px;font-weight:500;margin-top:5px">Next Sunday · 7:30 PM Central</small></button></div><div class="field" style="max-width:260px;margin-top:14px"><label for="timingDailyLimit">Daily queue limit</label><select id="timingDailyLimit"><option value="5">5 cards per day</option><option value="6">6 cards per day</option><option value="7">7 cards per day</option><option value="8">8 cards per day</option><option value="9">9 cards per day</option><option value="10">10 cards per day</option></select></div><p class="muted" id="timingChoiceStatus" aria-live="polite" style="margin:12px 0 0">Review the card details before confirming. Your choice authorizes the selected publishing action.</p></div></section>
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
-      <p class="muted queue-intro" style="margin:0 0 16px">Your saved cards appear here. Open any card that needs attention, make the changes, then choose when you want it listed. Nothing goes live until you approve it.</p>
+      <p class="muted queue-intro" style="margin:0 0 18px">Your saved card drafts are collected here. Review any flagged details, then approve a listing time when the card is ready.</p>
       <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px">
-        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready to schedule</span></div>
-        <div class="comp-stat"><b id="reviewCardCount">0</b><span>Needs attention</span></div>
+        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready for scheduling</span></div>
+        <div class="comp-stat"><b id="reviewCardCount">0</b><span>Needs review</span></div>
       </div>
-      <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Cards in this batch</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
+      <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Your card drafts</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
       <div id="bulkTimingActions" class="panel" hidden style="margin:0 0 12px;border-color:#45658c"><div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px"><strong id="bulkTimingCount" style="font-size:12px">0 cards selected</strong><div class="batch-controls"><button class="primary" id="bulkTimingImmediate" type="button">Immediate</button><button class="secondary" id="bulkTimingQueue" type="button">Add to queue</button><button class="secondary" id="bulkTimingSunday" type="button">Sunday listing</button><button class="tiny-button" id="clearBulkTimingSelection" type="button">Clear</button></div></div></div>
-      <div class="batch-empty" id="batchEmpty">No cards here yet. Add card photos to get started.</div>
+      <div class="batch-empty" id="batchEmpty">Your queue is empty. Add card photos to create your first draft.</div>
       <div class="batch-list" id="batchList" hidden></div>
 
     </div>

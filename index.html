@@ -2434,7 +2434,7 @@ function renderBatch(){
         const savedError=item.lastError||localCard?.lastEbayError||"";
         if(savedError){
           const error=document.createElement("div");error.className="batch-meta";error.style.color="var(--danger, #ff8a80)";error.style.whiteSpace="normal";
-          error.textContent="eBay response"+(item.lastErrorStatus?" (HTTP "+item.lastErrorStatus+")":"")+": "+String(savedError).slice(0,500);info.append(error);
+          error.textContent="Previous attempt: "+String(savedError).slice(0,500)+(item.lastErrorStatus?" (HTTP "+item.lastErrorStatus+")":"");info.append(error);
           if(item.lastErrorDetails?.length){
             const details=document.createElement("div");details.className="batch-meta";details.style.whiteSpace="normal";
             details.textContent=item.lastErrorDetails.map(entry=>[entry.errorId,entry.message,entry.longMessage].filter(Boolean).join(" · ")).join(" | ").slice(0,900);info.append(details);

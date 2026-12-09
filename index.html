@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b1020">
+<meta name="theme-color" content="#17191c">
 <title>DoerfDugout — Listing Workspace</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1020;color:#f8fafc}
@@ -960,6 +960,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:760px){.app-sidebar{position:sticky;inset:auto;width:100%;height:auto;min-height:0;padding:10px 14px 9px;border-right:0;border-bottom:1px solid #34373d;background:#17191cf5}.app-sidebar .brand{padding:0 2px 9px}.app-sidebar .mark{width:33px;height:33px;flex-basis:33px;border-radius:9px}.app-sidebar .brand small{font-size:8px}.sidebar-section-label,.sidebar-bottom{display:none}.app-sidebar .top-nav{flex-direction:row;overflow-x:auto;gap:5px;padding:0 0 2px}.app-sidebar .top-nav a{flex:0 0 auto;min-height:36px;padding:0 10px;font-size:10px;gap:6px}.nav-icon{width:19px;height:19px;flex-basis:19px;font-size:13px}.app-sidebar .top-nav a[aria-current=page]{box-shadow:inset 0 -2px #ef9958}body>main{margin:0;padding:28px 18px 52px;gap:18px}.intro{gap:10px}.intro .pill{display:none}#listingModeChooser .panel-head,#listingModeChooser .panel-body{padding-left:18px!important;padding-right:18px!important}#listingModeChooser .grid-two{grid-template-columns:1fr!important}#listingModeChooser .grid-two button{min-height:135px!important}#workspace{grid-template-columns:1fr}#salesSummary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.app-sidebar .brand{padding-bottom:7px}.app-sidebar .top-nav a{font-size:9px;padding:0 8px}.app-sidebar .top-nav a .nav-icon{display:none}body>main{padding:22px 12px 40px}.intro h1{font-size:29px}.panel-head{padding:16px 17px}.panel-body{padding:16px}#salesSummary{grid-template-columns:repeat(2,minmax(0,1fr))}.beginner-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+/* Crisp navigation iconography and shared controls */
+.app-sidebar .nav-icon{background:transparent;border-radius:7px}
+.app-sidebar .nav-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.app-sidebar .top-nav a[aria-current=page] .nav-icon{background:#573720}
+#processingQueue .panel-head h2,#offers .panel-head h2,#expensesTracker .panel-head h2,#listingSchedule .panel-head h2{font-size:18px}
+#processingQueue .batch-count,#offers .batch-count,#expensesTracker .batch-count,#listingSchedule .batch-count{font-size:10px;letter-spacing:.02em}
+#offers .sales-list-details,#salesTracker .sales-list-details,#salesTracker .claims-settings{border:1px solid #383c42;border-radius:11px;background:#1b1e21;padding:13px 15px}
+#offers .sales-list-details summary,#salesTracker .sales-list-details summary{font-size:12px;font-weight:700;color:#e6e3dd}
+#expensesTracker .actions .primary,#salesTracker .primary,#listingSchedule .primary{min-height:40px;padding:0 17px}
+#listingSchedule #scheduleList .batch-empty,#processingQueue #batchEmpty{border:1px dashed #454950;border-radius:11px;background:#1b1d20}
+#testModeBar label{display:inline-flex;align-items:center;gap:8px}
 </style>
 </head>
 <body>
@@ -967,12 +979,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   <a class="brand" href="#workspace" aria-label="DoerfDugout home"><span class="mark">DD</span><span class="brand-copy">DoerfDugout<small>SELLER WORKSPACE</small></span></a>
   <div class="sidebar-section-label">WORKSPACE</div>
   <nav class="top-nav" aria-label="Workspace navigation">
-    <a href="#workspace" data-nav="listing"><span class="nav-icon">▧</span><span>Add Cards</span></a>
-    <a href="#processingQueue" data-nav="processing"><span class="nav-icon">☷</span><span>Draft Queue</span></a>
-    <a href="#offers" data-nav="offers"><span class="nav-icon">↗</span><span>eBay Listings</span></a>
-    <a href="#salesTracker" data-nav="sales"><span class="nav-icon">⌁</span><span>Sales</span></a>
-    <a href="#expensesTracker" data-nav="expenses"><span class="nav-icon">▤</span><span>Expenses</span></a>
-    <a href="#listingSchedule" data-nav="schedule"><span class="nav-icon">▦</span><span>Listing Schedule</span></a>
+    <a href="#workspace" data-nav="listing"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/></svg></span><span>Add Cards</span></a>
+    <a href="#processingQueue" data-nav="processing"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></span><span>Draft Queue</span></a>
+    <a href="#offers" data-nav="offers"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></span><span>eBay Listings</span></a>
+    <a href="#salesTracker" data-nav="sales"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6M4 18h16"/><path d="m7 14 4-4 3 2 5-6"/></svg></span><span>Sales</span></a>
+    <a href="#expensesTracker" data-nav="expenses"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M14 4v4h4M9 12h6M9 16h6"/></svg></span><span>Expenses</span></a>
+    <a href="#listingSchedule" data-nav="schedule"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 14h2M14 14h2"/></svg></span><span>Listing Schedule</span></a>
   </nav>
   <div class="sidebar-bottom"><div class="sidebar-account"><span class="connection"><i></i> eBay connected</span><span class="avatar" title="Seller account">JD</span></div><div class="sidebar-footnote">Your cards. Your listings. One workspace.</div></div>
 </header>

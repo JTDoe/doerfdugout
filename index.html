@@ -976,21 +976,23 @@ try{const savedMode=localStorage.getItem(TEST_MODE_KEY);localTestMode=savedMode=
 function updateTestModeUI(){
   const toggle=$("localTestMode"),description=$("testModeDescription");
   if(toggle)toggle.checked=localTestMode;
+  const toggleLabel=toggle?.closest("label")?.querySelector("strong");
+  if(toggleLabel)toggleLabel.textContent=localTestMode?"Practice mode · ON":"Practice mode · OFF";
   if(description)description.textContent=localTestMode
-    ?"ON · Practice safely. Photos and drafts stay on this device. AI research and eBay actions are paused."
-    :"OFF · AI identification, sold-comps and eBay photo/listing actions are enabled and may use API credits.";
+    ?"ON · Practice safely. Photos and drafts stay on this device. Automatic research and eBay actions are paused."
+    :"OFF · Automatic card research and eBay actions are enabled. These actions may use API credits or change your eBay account.";
   const prepareButton=$("analyzeCard");
-  if(prepareButton)prepareButton.textContent=localTestMode?"Practice mode · Preview draft":"Identify my card";
+  if(prepareButton)prepareButton.textContent=localTestMode?"Preview my draft":"Identify my card";
   const bar=$("testModeBar");
-  if(bar){bar.dataset.mode=localTestMode?"test":"live";bar.setAttribute("aria-label",localTestMode?"Testing mode is on; uploads and AI are paused":"Testing mode is off; AI and photo uploads are enabled");}
+  if(bar){bar.dataset.mode=localTestMode?"test":"live";bar.setAttribute("aria-label",localTestMode?"Practice mode is on; research and eBay actions are paused":"Practice mode is off; research and eBay actions are enabled");}
   const photoStatus=$("photoUploadStatus");
   if(photoStatus)photoStatus.textContent=localTestMode
-    ?"TEST MODE · Photos stay on this device. Nothing is uploaded to eBay."
-    :"Ready · Prepare my listing uploads your selected photos securely to eBay.";
+    ?"PRACTICE MODE · Your photos stay on this device. Nothing is uploaded to eBay."
+    :"Ready · Your selected photos can be uploaded securely to eBay when you prepare the listing.";
   const help=$("aiImportStatus");
   if(help)help.textContent=localTestMode
-    ?"Test Mode: enter a title and description to preview the local listing. No AI or eBay calls will run."
-    :"We’ll identify the card and fill in the listing details for you.";
+    ?"Practice mode: add a title and description to preview your draft. No AI or eBay actions will run."
+    :"We’ll identify the card and help fill in the listing details for you.";
 }
 const nativeFetch=window.fetch.bind(window);
 window.fetch=async(input,init={})=>{

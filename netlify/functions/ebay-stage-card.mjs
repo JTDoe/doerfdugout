@@ -113,9 +113,6 @@ export default async (request) => {
     if (!ebayImageUrl(card.photoUrls.front) || !ebayImageUrl(card.photoUrls.back)) {
       return json(400, { ok: false, error: "Upload both the front and back photos to eBay first. Only eBay-hosted image URLs can be used." });
     }
-    if (!Object.hasOwn(conditionDescriptorMap, card.condition)) {
-      return json(400, { ok: false, error: "Confirm the card condition before publishing." });
-    }
     const controlStore = getStore("doerfdugout-publish-control");
     const publishControl = await controlStore.get("settings", { type: "json" });
     if (body.manualApproval !== true && publishControl?.enabled !== true) return json(423, { ok: false, error: "Automatic publishing is disabled. For a manual listing, use Send to eBay from your review screen." });

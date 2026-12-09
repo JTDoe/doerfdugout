@@ -91,6 +91,7 @@ export default async (request) => {
       format: clean(body.card?.format, 20),
       price: Number(body.card?.price),
       duration: clean(body.card?.duration, 20),
+      weight: clean(body.card?.weight, 30) || "3 oz",
       photoUrls: body.card?.photoUrls || {}
     };
 
@@ -118,6 +119,15 @@ export default async (request) => {
       condition: "USED_VERY_GOOD",
       conditionDescriptors: [{ name: "40001", values: [conditionDescriptorMap[card.condition]] }]
     };
+    const weightMatch = card.weight.match(/(\\d+(?:\\.\\d+)?)\\s*(oz|ounce|ounces|lb|lbs|pound|pounds|g|gram|grams|kg|kilogram|kilograms)?/i);
+    const weightValue = weightMatch ? Number(weightMatch[1]) : 3;
+    const weightUnitRaw = (weightMatch?.[2] || "oz").toLowerCase();
+    const weightUnit = ["lb","lbs","pound","pounds"].includes(weightUnitRaw) ? "POUND"
+      : ["g","gram","grams"].includes(weightUnitRaw) ? "GRAM"
+      : ["kg","kilogram","kilograms"].includes(weightUnitRaw) ? "KILOGRAM"
+      : "OUNCE";
+    if (!Number.isFinite(weightValue) || weightValue <= 0) return json(400, { ok: false, error: "Enter a valid package weight, such as 3 oz." });
+    const packageWeightAndSize = { weight: { value: weightValue, unit: weightUnit } };
     const imageUrls = [card.photoUrls.front, card.photoUrls.back].filter(Boolean);
     if (!ebayImageUrl(card.photoUrls.front) || !ebayImageUrl(card.photoUrls.back)) {
       return json(400, { ok: false, error: "Upload both the front and back photos to eBay first. Only eBay-hosted image URLs can be used." });
@@ -173,6 +183,7 @@ export default async (request) => {
       const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
       const inventoryItem = {
         availability: { shipToLocationAvailability: { quantity: 1 } },
+        packageWeightAndSize,
         ...tradingCardCondition,
         product: { title: card.title, description: inventoryDescription, imageUrls, aspects: makeAspects(card) }
       };
@@ -249,6 +260,7 @@ export default async (request) => {
     const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
     const inventoryItem = {
       availability: { shipToLocationAvailability: { quantity: 1 } },
+      packageWeightAndSize,
       ...tradingCardCondition,
       product: {
         title: card.title,

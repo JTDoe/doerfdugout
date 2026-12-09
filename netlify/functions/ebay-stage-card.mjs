@@ -122,7 +122,7 @@ export default async (request) => {
     }
     const controlStore = getStore("doerfdugout-publish-control");
     const publishControl = await controlStore.get("settings", { type: "json" });
-    if (publishControl?.enabled !== true) return json(423, { ok: false, error: "eBay publishing is disabled. Run preflight and explicitly enable publishing in Drafts & listings." });
+    if (body.manualApproval !== true && publishControl?.enabled !== true) return json(423, { ok: false, error: "Automatic publishing is disabled. For a manual listing, use Send to eBay from your review screen." });
 
     const skuSuffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
     const sku = "DD-" + (skuSuffix || Date.now().toString());

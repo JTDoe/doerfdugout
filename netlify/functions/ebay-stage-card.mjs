@@ -31,6 +31,30 @@ function ebayImageUrl(value) {
   } catch { return false; }
 }
 
+async function resolveListingPolicies(auth) {
+  const definitions = [
+    ["fulfillmentPolicyId", "https://api.ebay.com/sell/account/v1/fulfillment_policy?marketplace_id=" + MARKETPLACE, "fulfillmentPolicies", LISTING_POLICIES.fulfillmentPolicyId],
+    ["paymentPolicyId", "https://api.ebay.com/sell/account/v1/payment_policy?marketplace_id=" + MARKETPLACE, "paymentPolicies", LISTING_POLICIES.paymentPolicyId],
+    ["returnPolicyId", "https://api.ebay.com/sell/account/v1/return_policy?marketplace_id=" + MARKETPLACE, "returnPolicies", LISTING_POLICIES.returnPolicyId]
+  ];
+  const resolved = {};
+  for (const [field, url, collection, preferredId] of definitions) {
+    const response = await fetch(url, { headers: auth });
+    const data = await readJson(response);
+    if (!response.ok) {
+      throw new Error("Could not retrieve your eBay " + field.replace("PolicyId", "") + " policies (" + response.status + "): " + (data.errors?.[0]?.message || data.error || "request failed"));
+    }
+    const policies = Array.isArray(data[collection]) ? data[collection] : [];
+    const match = policies.find(policy => String(policy[field] || "") === String(preferredId));
+    const selected = match || policies.find(policy => policy.default === true || policy.isDefault === true) || (policies.length === 1 ? policies[0] : null);
+    if (!selected?.[field]) {
+      throw new Error("No unambiguous active eBay " + field.replace("PolicyId", "") + " policy was found. Check Business Policies in Seller Hub; no listing was published.");
+    }
+    resolved[field] = String(selected[field]);
+  }
+  return resolved;
+}
+
 function makeAspects(card) {
   const aspects = {
     "Sport": ["Baseball"],
@@ -120,6 +144,7 @@ export default async (request) => {
     }
 
     const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US", "Content-Language": "en-US" };
+    const listingPolicies = await resolveListingPolicies(auth);
     const offerStore = getStore("doerfdugout-ebay-offers");
     const priorOffer = await offerStore.get(sku, { type: "json" });
     // Query eBay by SKU to find every existing offer before any retry.
@@ -158,6 +183,34 @@ export default async (request) => {
       let finalStatus = found.status;
       let listingId = found.listingId || priorOffer?.listingId || null;
       if (finalStatus !== "PUBLISHED") {
+        const currentOfferResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(found.offerId), {
+          headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+        });
+        const currentOffer = await readJson(currentOfferResponse);
+        if (!currentOfferResponse.ok) {
+          return json(502, { ok: false, stage: "get_existing_offer", status: currentOfferResponse.status, offerId: found.offerId, errors: currentOffer.errors || currentOffer, error: "Could not load the existing eBay offer to refresh its business policies. Nothing was republished." });
+        }
+        const offerUpdate = {
+          sku: currentOffer.sku || sku,
+          marketplaceId: currentOffer.marketplaceId || MARKETPLACE,
+          format: currentOffer.format || card.format,
+          availableQuantity: currentOffer.availableQuantity || 1,
+          categoryId: currentOffer.categoryId || CATEGORY_ID,
+          listingDescription: currentOffer.listingDescription || inventoryDescription,
+          listingDuration: currentOffer.listingDuration || (card.format === "AUCTION" ? card.duration : "GTC"),
+          pricingSummary: currentOffer.pricingSummary,
+          merchantLocationKey: currentOffer.merchantLocationKey || MERCHANT_LOCATION_KEY,
+          listingPolicies
+        };
+        const updateOfferResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(found.offerId), {
+          method: "PUT",
+          headers: { ...auth, "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+          body: JSON.stringify(offerUpdate)
+        });
+        const updateOfferData = await readJson(updateOfferResponse);
+        if (!updateOfferResponse.ok && updateOfferResponse.status !== 204) {
+          return json(502, { ok: false, stage: "update_existing_offer_policies", status: updateOfferResponse.status, offerId: found.offerId, errors: updateOfferData.errors || updateOfferData, error: updateOfferData.errors?.[0]?.message || "eBay rejected the refreshed business policies. The existing offer was not republished." });
+        }
         const publishResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(found.offerId) + "/publish", {
           method: "POST", headers: { ...auth, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
         });
@@ -222,7 +275,7 @@ export default async (request) => {
       listingDuration: card.format === "AUCTION" ? card.duration : "GTC",
       pricingSummary,
       merchantLocationKey: MERCHANT_LOCATION_KEY,
-      listingPolicies: LISTING_POLICIES
+      listingPolicies
     };
     const offerResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer", {
       method: "POST",

@@ -1,13 +1,9 @@
 import { getStore } from "@netlify/blobs";
+import { resolveListingPolicies } from "./lib/ebay-listing.js";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MARKETPLACE = "EBAY_US";
 const LOCATION = "doerfdugout-home-77316";
-const POLICIES = {
-  fulfillmentPolicyId: "405963247023",
-  paymentPolicyId: "405963249023",
-  returnPolicyId: "405963248023"
-};
 function json(status, body) { return new Response(JSON.stringify(body), { status, headers }); }
 async function readJson(response) {
   const raw = await response.text();
@@ -70,12 +66,15 @@ export default async (request) => {
     }
     if (body.action !== "preflight") return json(400, { ok: false, error: "Choose preflight, enable, disable, or status." });
     const auth = await getAuth();
-    const checks = await Promise.all([
-      check(auth, "Fulfillment policy", "https://api.ebay.com/sell/account/v1/fulfillment_policy?marketplace_id=" + MARKETPLACE, POLICIES.fulfillmentPolicyId),
-      check(auth, "Payment policy", "https://api.ebay.com/sell/account/v1/payment_policy?marketplace_id=" + MARKETPLACE, POLICIES.paymentPolicyId),
-      check(auth, "Return policy", "https://api.ebay.com/sell/account/v1/return_policy?marketplace_id=" + MARKETPLACE, POLICIES.returnPolicyId),
-      check(auth, "Merchant location", "https://api.ebay.com/sell/inventory/v1/location/" + encodeURIComponent(LOCATION))
-    ]);
+    let policyCheck;
+    try {
+      const policies = await resolveListingPolicies(auth);
+      policyCheck = { name: "Business policies", ok: true, detail: "Active payment, fulfillment, and return policies resolved from your eBay account.", policies };
+    } catch (error) {
+      policyCheck = { name: "Business policies", ok: false, detail: error.message };
+    }
+    const locationCheck = await check(auth, "Merchant location", "https://api.ebay.com/sell/inventory/v1/location/" + encodeURIComponent(LOCATION));
+    const checks = [policyCheck, locationCheck];
     const passed = checks.every(item => item.ok);
     await store.setJSON("settings", { enabled: false, preflightPassed: passed, checks, preflightAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
     return json(200, { ok: true, passed, enabled: false, checks, message: passed ? "Account-level checks passed. Publishing remains disabled until you explicitly enable it." : "One or more account-level checks failed. Publishing remains disabled." });

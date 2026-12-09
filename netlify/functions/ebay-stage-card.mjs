@@ -119,7 +119,7 @@ export default async (request) => {
       condition: "USED_VERY_GOOD",
       conditionDescriptors: [{ name: "40001", values: [conditionDescriptorMap[card.condition]] }]
     };
-    const weightMatch = card.weight.match(/(\\d+(?:\\.\\d+)?)\\s*(oz|ounce|ounces|lb|lbs|pound|pounds|g|gram|grams|kg|kilogram|kilograms)?/i);
+    const weightMatch = card.weight.match(/(\d+(?:\.\d+)?)\s*(oz|ounce|ounces|lb|lbs|pound|pounds|g|gram|grams|kg|kilogram|kilograms)?/i);
     const weightValue = weightMatch ? Number(weightMatch[1]) : 3;
     const weightUnitRaw = (weightMatch?.[2] || "oz").toLowerCase();
     const weightUnit = ["lb","lbs","pound","pounds"].includes(weightUnitRaw) ? "POUND"

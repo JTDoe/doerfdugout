@@ -53,20 +53,20 @@ export function makeAspects(card) {
   };
   if (card.number) aspects["Card Number"] = [card.number];
   if (card.parallel) aspects["Parallel/Variety"] = [card.parallel];
-  if (/\\b(RC|rookie)\\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
+  if (/\b(RC|rookie)\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
   return Object.fromEntries(Object.entries(aspects).filter(([, values]) => values.every(Boolean)));
 }
 
 export function buildInventoryItem(card) {
   if (!isSupportedCardCondition(card.condition)) throw new Error("Confirm a supported trading-card condition before publishing.");
-  const weightMatch = String(card.weight || "3 oz").match(/(\\d+(?:\\.\\d+)?)\\s*(oz|ounce|ounces|lb|lbs|pound|pounds|g|gram|grams|kg|kilogram|kilograms)?/i);
+  const weightMatch = String(card.weight || "3 oz").match(/(\d+(?:\.\d+)?)\s*(oz|ounce|ounces|lb|lbs|pound|pounds|g|gram|grams|kg|kilogram|kilograms)?/i);
   const weightValue = weightMatch ? Number(weightMatch[1]) : 3;
   const rawUnit = (weightMatch?.[2] || "oz").toLowerCase();
   const unit = ["lb","lbs","pound","pounds"].includes(rawUnit) ? "POUND"
     : ["g","gram","grams"].includes(rawUnit) ? "GRAM"
     : ["kg","kilogram","kilograms"].includes(rawUnit) ? "KILOGRAM" : "OUNCE";
   if (!Number.isFinite(weightValue) || weightValue <= 0) throw new Error("Enter a valid package weight, such as 3 oz.");
-  const description = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
+  const description = card.description + "\n\nPlease review all photos for the exact card and its condition.";
   return {
     description,
     inventoryItem: {

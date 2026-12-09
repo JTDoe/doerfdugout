@@ -2,12 +2,6 @@ export const MARKETPLACE = "EBAY_US";
 export const CATEGORY_ID = "261328";
 export const MERCHANT_LOCATION_KEY = "doerfdugout-home-77316";
 
-const PREFERRED_POLICIES = {
-  fulfillmentPolicyId: "405963247023",
-  paymentPolicyId: "405963249023",
-  returnPolicyId: "405963248023"
-};
-
 export const CONDITION_DESCRIPTOR_MAP = {
   "Near Mint or Better": "400010",
   "Excellent": "400011",
@@ -37,8 +31,7 @@ export async function resolveListingPolicies(auth) {
     const data = await readEbayJson(response);
     if (!response.ok) throw new Error("Could not retrieve eBay " + endpoint.replace("_policy", "") + " policies (" + response.status + "): " + (data.errors?.[0]?.message || data.error || "request failed"));
     const policies = Array.isArray(data[collection]) ? data[collection] : [];
-    const preferred = policies.find(policy => String(policy[field] || "") === PREFERRED_POLICIES[field]);
-    const selected = preferred || policies.find(policy => policy.default === true || policy.isDefault === true) || (policies.length === 1 ? policies[0] : null);
+    const selected = policies.find(policy => policy.default === true || policy.isDefault === true) || (policies.length === 1 ? policies[0] : null);
     if (!selected?.[field]) throw new Error("No unambiguous active eBay " + endpoint.replace("_policy", "") + " policy was found. No listing was created.");
     resolved[field] = String(selected[field]);
   }

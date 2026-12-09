@@ -1013,6 +1013,53 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #processingQueue #bulkScheduleReview .panel-body{padding:18px}
 @media(max-width:760px){#processingQueue>.panel-body{padding:17px}#processingQueue #batchRecoveryPanel{align-items:flex-start;flex-direction:column}#processingQueue #batchRecoveryPanel>.panel-body{width:100%;align-items:flex-start;flex-direction:column}#processingQueue #listingTimingChooser .grid{grid-template-columns:1fr!important}#processingQueue #listingQueueSummary{grid-template-columns:1fr!important}}
 
+
+/* Navigation and page hierarchy correction: every destination starts with its page title. */
+body>main>.intro{order:-100!important;position:relative;z-index:0;padding:0 0 23px;margin:0 0 2px;border-bottom:1px solid #30343a}
+body>main>.intro h1{font-size:clamp(30px,3vw,38px);font-weight:760;letter-spacing:-.055em;line-height:1.12}
+body>main>.intro p{max-width:720px;margin-top:8px;color:#b9b7b1;font-size:13px;line-height:1.7}
+body>main>#listingModeChooser{order:-90!important}
+body>main>.listing-workflow{order:-80!important}
+body>main>#testModeBar{order:-70!important}
+body>main>#aiAccessCodeField{order:-60!important}
+body>main>#bulkIntake{order:-50!important}
+body>main>.workspace{order:-40!important}
+body>main>#processingQueue{order:-30!important}
+body>main>#listingSchedule{order:-20!important}
+body>main>#offers{order:-10!important}
+body>main>#salesTracker{order:0!important}
+body>main>#expensesTracker{order:10!important}
+body>main>#listingModeChooser[hidden],body>main>#bulkIntake[hidden],body>main>#workspace[hidden]{display:none!important}
+body>main>.intro .eyebrow{color:#eea16c;font-size:9px;font-weight:800;letter-spacing:.18em}
+body>main>.intro .eyebrow span{color:#686b70}
+body>main>.intro .pill{margin-top:7px}
+#offers .page-guide,#salesTracker .page-guide,#expensesTracker .page-guide,#listingSchedule .page-guide{margin:0;padding:16px 20px;border:0;border-bottom:1px solid #34383e;border-radius:0;background:rgba(255,255,255,.018)}
+#offers>.panel-head,#expensesTracker>.panel-head,#listingSchedule>.panel-head{padding:21px 23px}
+#offers>.panel-head h2,#expensesTracker>.panel-head h2,#listingSchedule>.panel-head h2{font-size:20px;letter-spacing:-.035em}
+#offers>.panel-body,#expensesTracker>.panel-body,#listingSchedule>.panel-body{padding:22px 23px 25px}
+#offers .comp-stat,#salesTracker .comp-stat,#expensesTracker .comp-stat,#listingSchedule .comp-stat{background:linear-gradient(145deg,#25282c,#1c1e21);border:1px solid #3c4046;border-radius:11px}
+#offers .sales-list-details summary,#salesTracker .sales-list-details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 2px;color:#eeeae3}
+#offers .sales-list-details[open],#salesTracker .sales-list-details[open]{padding:0 14px 13px}
+#offers .batch-empty,#salesTracker .batch-empty,#listingSchedule .batch-empty{padding:25px 17px;background:#191b1e;border:1px dashed #484c52;border-radius:10px}
+#salesTracker .sales-anchor{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#salesTracker .sales-anchor h3{font-size:18px!important;letter-spacing:-.03em}
+#salesTracker #salesSyncStatus,#salesTracker #claimsSyncStatus{font-size:11px;line-height:1.6;color:#aeb0b4}
+#salesTracker #salesSummary{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#salesTracker #salesSummary .comp-stat{min-width:0;padding:14px}
+#salesTracker #salesSummary .comp-stat b{font-size:clamp(18px,2vw,24px)}
+#expensesTracker .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+#expensesTracker .field label{display:block;margin-bottom:7px;color:#c9c6c0;font-size:11px;font-weight:700}
+#expensesTracker .field input,#expensesTracker .field select{background:#141619!important;border-color:#41454b!important}
+#expensesTracker .actions{margin-top:16px}
+#listingSchedule #scheduleSummary{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#listingSchedule #scheduleStatus{font-size:11px;line-height:1.65}
+#processingQueue #batchRecoveryPanel{margin-bottom:18px!important}
+#processingQueue #batchRecoveryPanel .panel-head h3{font-size:11px!important;letter-spacing:.01em}
+#processingQueue #batchRecoveryPanel .batch-count{font-size:9px}
+#processingQueue .queue-intro{margin-bottom:20px!important}
+@media(max-width:900px){#salesTracker #salesSummary{grid-template-columns:repeat(3,minmax(0,1fr))}#listingSchedule #scheduleSummary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){body>main>.intro{padding-bottom:17px}#salesTracker #salesSummary{grid-template-columns:repeat(2,minmax(0,1fr))}#expensesTracker .fields{grid-template-columns:1fr}#offers>.panel-body,#expensesTracker>.panel-body,#listingSchedule>.panel-body{padding:17px}}
+
 </style>
 </head>
 <body>
@@ -1036,7 +1083,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   </div>
   <section class="panel batch-panel" id="listingSchedule">
     <div class="panel-head"><h2>Listing Schedule</h2><span class="batch-count" id="scheduleQueueCount">0 planned</span></div>
-    <div class="page-guide"><span class="guide-icon">🗓️</span><div><strong>When will my cards go live?</strong><p>This shows cards you have already approved and picked a time for. To change a card, go to your To-do list.</p></div></div>
+    <div class="page-guide"><span class="guide-icon">🗓️</span><div><strong>When will my cards go live?</strong><p>This shows cards you have already approved and picked a time for. To change a card, open Draft Queue.</p></div></div>
     <div class="panel-body">
       <p class="muted" style="margin:0 0 15px">Only cards you have approved and given a time will show up here.</p>
       <div class="comp-summary" id="scheduleSummary">
@@ -1045,7 +1092,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
         <div class="comp-stat"><b id="schedulePremium">0</b><span>Sunday priority</span></div>
         <div class="comp-stat"><b id="scheduleUnassigned">0</b><span>Awaiting publish</span></div>
       </div>
-      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">This is a read-only calendar of listings you have already approved and assigned a time to. Complete every card step in Processing Queue; nothing is prepared or approved here.</p>
+      <p class="muted" id="scheduleStatus" aria-live="polite" style="margin:0 0 12px">This is a read-only calendar of listings you have already approved and assigned a time to. Complete the review in Draft Queue; this calendar only shows approved publishing times.</p>
       <div class="batch-list" id="scheduleList"><div class="batch-empty">Add cards to your batch and they'll appear here automatically.</div></div>
     </div>
   </section>
@@ -1077,7 +1124,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     <div class="panel-head"><h2>eBay Listings</h2><span class="batch-count">eBay activity</span></div>
     <div class="page-guide"><span class="guide-icon">🏷️</span><div><strong>What is happening with my cards on eBay?</strong><p>See cards waiting to go live and cards people can buy right now. Open a section below to see the cards inside.</p></div></div>
     <div class="panel-body">
-      <p class="muted" style="margin:0 0 14px">These are cards you have sent to eBay or scheduled to go live. Cards that still need work are in your To-do list.</p>
+      <p class="muted" style="margin:0 0 14px">These are cards you have sent to eBay or scheduled to go live. Cards that still need work are in Draft Queue.</p>
       <div class="comp-summary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px">
         <div class="comp-stat"><b id="liveListingCount">0</b><span>Live on eBay</span></div>
         <div class="comp-stat"><b id="ebayDraftCount">0</b><span>Submitted · not live</span></div>

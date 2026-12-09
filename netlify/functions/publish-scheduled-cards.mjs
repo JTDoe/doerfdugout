@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { isSupportedCardCondition } from "./lib/ebay-listing.js";
 
 const MARKETPLACE = "EBAY_US";
 const CATEGORY_ID = "261328";
@@ -48,7 +49,7 @@ async function ebayFetch(url, auth, options = {}) {
 }
 async function publishOne(job, auth, offerStore, queueStore, key) {
   const card = job.card;
-  if (!card || !["Near Mint or Better","Excellent","Very Good","Good","Acceptable"].includes(card.condition)) throw new Error("Card condition is missing or unconfirmed.");
+  if (!card || !isSupportedCardCondition(card.condition)) throw new Error("Card condition is missing or unsupported.");
   if (!card.photoUrls?.front || !card.photoUrls?.back) throw new Error("Both front and back eBay photos are required.");
   const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
   const sku = "DD-" + (suffix || card.id);

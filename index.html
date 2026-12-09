@@ -681,7 +681,7 @@ main>#aiAccessCodeField{order:-7.5;width:100%;margin:0 0 2px}
 </header>
 <main>
   <div class="intro">
-    <div><div class="eyebrow">DoerfDugout · Your card listing helper</div><h1>Let’s get your cards ready</h1><p>Start with pictures. We’ll help identify each card, check the details and sold prices, and build a draft for you to review. You stay in control before anything goes live.</p></div>
+    <div><div class="eyebrow">DoerfDugout · Your card listing helper</div><h1>Let’s get your cards ready</h1><p>Start with pictures. We’ll guide you through checking the card details, building a draft, and choosing when to list. You review everything before it goes live.</p></div>
     <div class="pill" aria-label="eBay account connection">eBay connected</div>
   </div>
   <section class="panel batch-panel" id="listingSchedule">
@@ -984,8 +984,8 @@ function updateTestModeUI(){
   const toggleLabel=toggle?.closest("label")?.querySelector("strong");
   if(toggleLabel)toggleLabel.textContent=localTestMode?"Practice mode · ON":"Practice mode · OFF";
   if(description)description.textContent=localTestMode
-    ?"ON · Practice safely. Photos and drafts stay on this device. Automatic research and eBay actions are paused."
-    :"OFF · Automatic card research and eBay actions are enabled. These actions may use API credits or change your eBay account.";
+    ?"ON · Practice safely. Photos and drafts stay on this device. Turn Practice mode off when you’re ready for automatic card research and eBay actions."
+    :"OFF · Automatic card research and eBay actions are enabled. These actions may use API credits or update your eBay account.";
   const prepareButton=$("analyzeCard");
   if(prepareButton)prepareButton.textContent=localTestMode?"Preview my draft":"Identify my card";
   const bar=$("testModeBar");
@@ -996,7 +996,7 @@ function updateTestModeUI(){
     :"Ready · Your selected photos can be uploaded securely to eBay when you prepare the listing.";
   const help=$("aiImportStatus");
   if(help)help.textContent=localTestMode
-    ?"Practice mode: add a title and description to preview your draft. No AI or eBay actions will run."
+    ?"Practice mode is on. Add a title and description to preview a draft. Turn it off to use automatic card identification and sold-price research."
     :"We’ll identify the card and help fill in the listing details for you.";
 }
 const nativeFetch=window.fetch.bind(window);

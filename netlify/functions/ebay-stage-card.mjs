@@ -194,7 +194,7 @@ export default async (request) => {
           sku: currentOffer.sku || sku,
           marketplaceId: currentOffer.marketplaceId || MARKETPLACE,
           format: currentOffer.format || card.format,
-          availableQuantity: currentOffer.availableQuantity || 1,
+          ...((currentOffer.format || card.format) === "FIXED_PRICE" ? { availableQuantity: currentOffer.availableQuantity || 1 } : {}),
           categoryId: currentOffer.categoryId || CATEGORY_ID,
           listingDescription: currentOffer.listingDescription || inventoryDescription,
           listingDuration: currentOffer.listingDuration || (card.format === "AUCTION" ? card.duration : "GTC"),

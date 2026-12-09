@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { buildInventoryItem, buildOfferPayload, isSupportedCardCondition, resolveListingPolicies as resolveSharedListingPolicies } from "./lib/ebay-listing.js";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MARKETPLACE = "EBAY_US";
@@ -107,27 +108,7 @@ export default async (request) => {
     if (card.format === "AUCTION" && !["DAYS_1", "DAYS_3", "DAYS_5", "DAYS_7", "DAYS_10"].includes(card.duration)) {
       return json(400, { ok: false, error: "Choose a supported auction duration." });
     }
-    // eBay trading-card categories require the trading-card condition descriptor.
-    // Inventory condition stays USED_VERY_GOOD; the descriptor carries the actual grade.
-    const conditionDescriptorMap = {
-      "Near Mint or Better": "400010",
-      "Excellent": "400011",
-      "Very Good": "400012",
-      "Poor": "400013"
-    };
-    const tradingCardCondition = {
-      condition: "USED_VERY_GOOD",
-      conditionDescriptors: [{ name: "40001", values: [conditionDescriptorMap[card.condition]] }]
-    };
-    const weightMatch = card.weight.match(/(\d+(?:\.\d+)?)\s*(oz|ounce|ounces|lb|lbs|pound|pounds|g|gram|grams|kg|kilogram|kilograms)?/i);
-    const weightValue = weightMatch ? Number(weightMatch[1]) : 3;
-    const weightUnitRaw = (weightMatch?.[2] || "oz").toLowerCase();
-    const weightUnit = ["lb","lbs","pound","pounds"].includes(weightUnitRaw) ? "POUND"
-      : ["g","gram","grams"].includes(weightUnitRaw) ? "GRAM"
-      : ["kg","kilogram","kilograms"].includes(weightUnitRaw) ? "KILOGRAM"
-      : "OUNCE";
-    if (!Number.isFinite(weightValue) || weightValue <= 0) return json(400, { ok: false, error: "Enter a valid package weight, such as 3 oz." });
-    const packageWeightAndSize = { weight: { value: weightValue, unit: weightUnit } };
+    if (!isSupportedCardCondition(card.condition)) return json(400, { ok: false, error: "Confirm the card condition before publishing." });
     const imageUrls = [card.photoUrls.front, card.photoUrls.back].filter(Boolean);
     if (!ebayImageUrl(card.photoUrls.front) || !ebayImageUrl(card.photoUrls.back)) {
       return json(400, { ok: false, error: "Upload both the front and back photos to eBay first. Only eBay-hosted image URLs can be used." });
@@ -159,7 +140,7 @@ export default async (request) => {
     }
 
     const auth = { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US", "Content-Language": "en-US" };
-    const listingPolicies = await resolveListingPolicies(auth);
+    const listingPolicies = await resolveSharedListingPolicies(auth);
     const offerStore = getStore("doerfdugout-ebay-offers");
     const priorOffer = await offerStore.get(sku, { type: "json" });
     // Query eBay by SKU to find every existing offer before any retry.
@@ -180,13 +161,7 @@ export default async (request) => {
       if (!found) return json(409, { ok: false, stage: "multiple_offers", sku, error: "Multiple offers exist for this SKU. Manual review is required; no new offer was created." });
       if (priorOffer?.offerId && found.offerId !== priorOffer.offerId) return json(409, { ok: false, stage: "offer_mismatch", sku, error: "A different offer was found for this SKU. Manual review is required." });
       const createdAt = priorOffer?.createdAt || new Date().toISOString();
-      const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
-      const inventoryItem = {
-        availability: { shipToLocationAvailability: { quantity: 1 } },
-        packageWeightAndSize,
-        ...tradingCardCondition,
-        product: { title: card.title, description: inventoryDescription, imageUrls, aspects: makeAspects(card) }
-      };
+      const { description: inventoryDescription, inventoryItem } = buildInventoryItem(card);
       const itemResponse = await fetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), {
         method: "PUT",
         headers: { ...auth, "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
@@ -257,18 +232,7 @@ export default async (request) => {
         error: "No offer was returned for this SKU, although a prior Offer ID is recorded. No new offer was created; investigate before retrying."
       });
     }
-    const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
-    const inventoryItem = {
-      availability: { shipToLocationAvailability: { quantity: 1 } },
-      packageWeightAndSize,
-      ...tradingCardCondition,
-      product: {
-        title: card.title,
-        description: inventoryDescription,
-        imageUrls,
-        aspects: makeAspects(card)
-      }
-    };
+    const { description: inventoryDescription, inventoryItem } = buildInventoryItem(card);
 
     const itemResponse = await fetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), {
       method: "PUT",
@@ -280,20 +244,7 @@ export default async (request) => {
       return json(502, { ok: false, stage: "inventory_item", status: itemResponse.status, errors: itemData.errors || itemData, sku });
     }
 
-    const pricingSummary = card.format === "AUCTION"
-      ? { auctionStartPrice: { value: card.price.toFixed(2), currency: "USD" } }
-      : { price: { value: card.price.toFixed(2), currency: "USD" } };
-    const offer = {
-      sku,
-      marketplaceId: MARKETPLACE,
-      format: card.format,
-      categoryId: CATEGORY_ID,
-      listingDescription: inventoryDescription,
-      listingDuration: card.format === "AUCTION" ? card.duration : "GTC",
-      pricingSummary,
-      merchantLocationKey: MERCHANT_LOCATION_KEY,
-      listingPolicies
-    };
+    const offer = buildOfferPayload(card, sku, inventoryDescription, listingPolicies);
     const offerResponse = await fetch("https://api.ebay.com/sell/inventory/v1/offer", {
       method: "POST",
       headers: { ...auth, "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },

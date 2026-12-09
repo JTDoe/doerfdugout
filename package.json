@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "netlify dev", "build": "echo \"Static app ready\"" },
+  "scripts": { "dev": "netlify dev", "build": "echo \"Static app ready\"", "test": "node --test netlify/functions/lib/*.test.mjs" },
   "dependencies": { "@netlify/blobs": "^10.5.0" },
   "devDependencies": { "netlify-cli": "^23.0.0" }
 }

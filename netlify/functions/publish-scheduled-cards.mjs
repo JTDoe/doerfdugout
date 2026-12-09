@@ -33,7 +33,7 @@ async function getEbayAuth() {
   });
   const token = await readJson(response);
   if (!response.ok || !token.access_token) throw new Error(token.error || "eBay authorization refresh failed.");
-  return { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US" };
+  return { Authorization: "Bearer " + token.access_token, Accept: "application/json", "Accept-Language": "en-US", "Content-Language": "en-US" };
 }
 async function ebayFetch(url, auth, options = {}) {
   const response = await fetch(url, { ...options, headers: { ...auth, ...(options.headers || {}) } });

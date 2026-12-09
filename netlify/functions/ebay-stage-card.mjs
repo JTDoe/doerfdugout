@@ -27,46 +27,6 @@ function ebayImageUrl(value) {
   } catch { return false; }
 }
 
-async function resolveListingPolicies(auth) {
-  const definitions = [
-    ["fulfillmentPolicyId", "https://api.ebay.com/sell/account/v1/fulfillment_policy?marketplace_id=" + MARKETPLACE, "fulfillmentPolicies", LISTING_POLICIES.fulfillmentPolicyId],
-    ["paymentPolicyId", "https://api.ebay.com/sell/account/v1/payment_policy?marketplace_id=" + MARKETPLACE, "paymentPolicies", LISTING_POLICIES.paymentPolicyId],
-    ["returnPolicyId", "https://api.ebay.com/sell/account/v1/return_policy?marketplace_id=" + MARKETPLACE, "returnPolicies", LISTING_POLICIES.returnPolicyId]
-  ];
-  const resolved = {};
-  for (const [field, url, collection, preferredId] of definitions) {
-    const response = await fetch(url, { headers: auth });
-    const data = await readJson(response);
-    if (!response.ok) {
-      throw new Error("Could not retrieve your eBay " + field.replace("PolicyId", "") + " policies (" + response.status + "): " + (data.errors?.[0]?.message || data.error || "request failed"));
-    }
-    const policies = Array.isArray(data[collection]) ? data[collection] : [];
-    const match = policies.find(policy => String(policy[field] || "") === String(preferredId));
-    const selected = match || policies.find(policy => policy.default === true || policy.isDefault === true) || (policies.length === 1 ? policies[0] : null);
-    if (!selected?.[field]) {
-      throw new Error("No unambiguous active eBay " + field.replace("PolicyId", "") + " policy was found. Check Business Policies in Seller Hub; no listing was published.");
-    }
-    resolved[field] = String(selected[field]);
-  }
-  return resolved;
-}
-
-function makeAspects(card) {
-  const aspects = {
-    "Sport": ["Baseball"],
-    "Player/Athlete": [card.name],
-    "Season": [card.year],
-    "Set": [card.set],
-    "Team": [card.team],
-    "Type": ["Sports Trading Card"],
-    "Year Manufactured": [card.year]
-  };
-  if (card.number) aspects["Card Number"] = [card.number];
-  if (card.parallel) aspects["Parallel/Variety"] = [card.parallel];
-  if (/\b(RC|rookie)\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
-  return Object.fromEntries(Object.entries(aspects).filter(([, values]) => values.every(Boolean)));
-}
-
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
 

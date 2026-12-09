@@ -605,11 +605,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <body>
 <header>
   <div class="brand"><div class="mark">DD</div><div>DoerfDugout<small>Seller workspace</small></div></div>
-  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Listings</a><a href="#processingQueue">Processing queue</a><a href="#offers">eBay activity</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
+  <div class="header-right"><nav class="top-nav" aria-label="Workspace navigation"><a href="#workspace">Add cards</a><a href="#processingQueue">Cards to finish</a><a href="#offers">Your listings</a><a href="#salesTracker">Sales</a><a href="#expensesTracker">Expenses</a><a href="#listingSchedule">Schedule</a></nav><span class="connection">● eBay connected</span><div class="avatar" title="Seller account">JD</div></div>
 </header>
 <main>
   <div class="intro">
-    <div><div class="eyebrow">DoerfDugout · Listing workflow</div><h1>Build your listings</h1><p>Start with your card photos. Work down the page as DoerfDugout identifies, prices, and prepares each listing.</p></div>
+    <div><div class="eyebrow">DoerfDugout · Listing workflow</div><h1>Let’s list some cards</h1><p>Add photos and we’ll help identify your cards, check recent sales, and get them ready for eBay.</p></div>
     <div class="pill" aria-label="eBay account connection">eBay connected</div>
   </div>
   <section class="panel batch-panel" id="listingSchedule">
@@ -751,53 +751,53 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     </div>
   </section>
     <section class="panel" id="listingModeChooser" style="margin-bottom:18px">
-      <div class="panel-head"><h2>What would you like to do?</h2><span class="muted">Choose a listing workflow</span></div>
+      <div class="panel-head"><h2>How many cards are you adding?</h2><span class="muted">Choose one card or a whole stack</span></div>
       <div class="panel-body">
         <div class="grid-two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
           <button class="primary" id="chooseSingleListing" type="button" onclick="setListingMode('single')" style="min-height:88px;text-align:left;padding:18px">
-            <strong style="display:block;font-size:16px">Single card</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Add photos, edit details and prepare one listing</span>
+            <strong style="display:block;font-size:16px">One card</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Add pictures of the front and back</span>
           </button>
           <button class="secondary" id="chooseBulkListing" type="button" onclick="setListingMode('bulk')" style="min-height:88px;text-align:left;padding:18px">
-            <strong style="display:block;font-size:16px">Bulk list</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Upload multiple cards and process them together</span>
+            <strong style="display:block;font-size:16px">A stack of cards</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:6px">Add pictures of several cards at once</span>
           </button>
         </div>
       </div>
     </section>
     <div class="test-mode-bar" id="testModeBar">
-      <label><input id="localTestMode" type="checkbox" checked> <strong>Testing mode</strong></label>
-      <span id="testModeDescription">ON · API calls, photo uploads and eBay publishing are blocked. You can edit and queue saved cards safely.</span>
+      <label><input id="localTestMode" type="checkbox" checked> <strong>Safe test mode</strong></label>
+      <span id="testModeDescription">ON · Nothing is sent to eBay. Turn this off only when you are ready to create real listings.</span>
     </div>
     <div class="simple-access" id="aiAccessCodeField">
-      <label for="appAccessCode">AI access code</label>
-      <input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter once to identify and research cards">
-      <span>Needed only when using AI identification and sold-price research.</span>
+      <label for="appAccessCode">Card research access code</label>
+      <input id="appAccessCode" type="password" autocomplete="off" placeholder="Enter to identify cards and check recent sales">
+      <span>Only needed for card identification and recent sold-price research.</span>
     </div>
     <details class="panel" id="bulkIntake" style="margin-bottom:16px" hidden>
       <summary style="cursor:pointer;list-style:none;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:12px">
-        <span><strong style="font-size:14px">Bulk photo intake</strong><small style="display:block;color:#91a2ba;font-size:11px;margin-top:4px">Upload photos in the order you took them; mark where each new card begins</small></span>
+        <span><strong style="font-size:14px">Add photos of your cards</strong><small style="display:block;color:#91a2ba;font-size:11px;margin-top:4px">Choose several photos. We’ll help group them into cards.</small></span>
         <span class="batch-count" id="bulkIntakeCount">0 photos</span>
       </summary>
       <div class="panel-body" style="border-top:1px solid #26354b">
-        <div class="field"><label for="bulkPhotoFiles">Select multiple card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
+        <div class="field"><label for="bulkPhotoFiles">Choose your card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
 
-        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Process batch — identify &amp; research</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">One combined AI pass groups photos, identifies each card, and decides which cards warrant sold research. Up to 40 photos per run. Common base cards may skip Trawl; promising cards get one basic or one detailed search. Low-confidence cards are flagged. Review the recommended publishing groups and confirm once; approved cards publish automatically at their assigned times.</p>
+        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Identify cards &amp; check sold prices</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">We’ll group the photos into cards, identify them, and look up recent sold prices where useful. We’ll flag anything we’re unsure about so you can check it. You’ll review the results and confirm the publishing schedule. Confirmed cards are prepared as eBay drafts and go live at their scheduled times.</p>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
     </details>
     <div class="listing-workflow" aria-label="Listing workflow">
       <div class="workflow-step active"><span>01</span><b>Add photos</b></div><div class="workflow-line"></div>
-      <div class="workflow-step"><span>02</span><b>Identify card</b></div><div class="workflow-line"></div>
-      <div class="workflow-step"><span>03</span><b>Review listing</b></div><div class="workflow-line"></div>
-      <div class="workflow-step"><span>04</span><b>Publish listing</b></div>
+      <div class="workflow-step"><span>02</span><b>Find your card</b></div><div class="workflow-line"></div>
+      <div class="workflow-step"><span>03</span><b>Check details &amp; price</b></div><div class="workflow-line"></div>
+      <div class="workflow-step"><span>04</span><b>Send to eBay</b></div>
     </div>
   <div class="workspace" id="workspace" hidden>
     <section class="panel">
-      <div class="panel-head"><h2>Add card photos</h2><span class="muted">Front and back</span></div>
+      <div class="panel-head"><h2>Add pictures of your card</h2><span class="muted">Front and back</span></div>
       <div class="panel-body">
         <div class="upload-grid">
-          <div class="drop" id="frontDrop"><input class="photo-input" id="frontFile" type="file" accept="image/*"><img id="frontPreview" alt="Front of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Front of card</strong><span>Take a photo or choose from library</span></div></div>
-          <div class="drop" id="backDrop"><input class="photo-input" id="backFile" type="file" accept="image/*"><img id="backPreview" alt="Back of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Back of card</strong><span>Take a photo or choose from library</span></div></div>
+          <div class="drop" id="frontDrop"><input class="photo-input" id="frontFile" type="file" accept="image/*"><img id="frontPreview" alt="Front of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Front of card</strong><span>Take a picture or choose a photo</span></div></div>
+          <div class="drop" id="backDrop"><input class="photo-input" id="backFile" type="file" accept="image/*"><img id="backPreview" alt="Back of card preview"><div class="upload-copy"><div class="plus">＋</div><strong>Back of card</strong><span>Take a picture or choose a photo</span></div></div>
         </div>
         
         <div class="photo-file-status"><span id="frontFileName">No front photo selected</span><span id="backFileName">No back photo selected</span></div>
@@ -808,12 +808,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   
           </div>
         </details>
-        <div class="upload-note">Your photos are saved in this browser first. When Testing mode is OFF, Prepare listing uploads them securely to eBay before creating a listing.</div>
+        <div class="upload-note">Your photos stay in this browser until you prepare the listing. With Safe test mode off, the app can upload them to eBay.</div>
          <div class="ai-import-actions"><button class="secondary" id="uploadEbayPhotos" type="button" hidden>Upload photos to eBay</button></div>
-         <div class="muted" id="photoUploadStatus" aria-live="polite">Choose a front photo, then add the back if you have it. In Testing mode, photos stay on this device and are not uploaded to eBay.</div>
+         <div class="muted" id="photoUploadStatus" aria-live="polite">Start with the front. Add the back too if you have it. Safe test mode keeps your photos off eBay.</div>
         <div class="single-identify">
-          <button class="primary" id="analyzeCard" type="button">Prepare listing</button>
-          <span class="muted" id="aiImportStatus" aria-live="polite">One click uploads your photos to eBay, identifies the card, and fills in the listing details.</span>
+          <button class="primary" id="analyzeCard" type="button">Identify card &amp; prepare listing</button>
+          <span class="muted" id="aiImportStatus" aria-live="polite">We’ll identify the card and fill in the listing details for you.</span>
         </div>
         <details class="workflow-tools" id="researchTools">
           <summary><span><strong>Sold-price research</strong><small>Look up recent matching sales</small></span><span class="tools-state">Optional</span></summary>
@@ -921,7 +921,7 @@ function updateTestModeUI(){
   const help=$("aiImportStatus");
   if(help)help.textContent=localTestMode
     ?"Test Mode: enter a title and description to preview the local listing. No AI or eBay calls will run."
-    :"One click uploads your photos to eBay, identifies the card, and fills in the listing details.";
+    :"We’ll identify the card and fill in the listing details for you.";
 }
 const nativeFetch=window.fetch.bind(window);
 window.fetch=async(input,init={})=>{

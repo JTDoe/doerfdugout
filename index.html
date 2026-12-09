@@ -660,7 +660,7 @@ main[data-view="schedule"]>#listingSchedule{display:block}
         <summary><span>Publishing settings &amp; safety</span><span class="batch-count" id="publishSafetyState">Publishing disabled</span></summary>
         <section class="panel" id="ebayPublishSafety" style="margin-top:10px">
           <div class="panel-body">
-            <p class="muted" style="margin:0 0 10px">Run account checks before the first live test. Publishing stays disabled until you pass preflight and explicitly enable it. You can disable it here at any time; queued cards remain saved.</p>
+            <p class="muted" style="margin:0 0 10px">These settings are only for automatic scheduled publishing. When you choose Send to eBay or Retry publish, that click is your approval and the app runs the required checks automatically.</p>
             <div class="batch-actions" style="margin:0">
               <button class="secondary" id="runEbayPreflight" type="button">Run eBay preflight</button>
               <button class="primary" id="enableEbayPublishing" type="button" disabled>Enable publishing</button>
@@ -1941,7 +1941,7 @@ async function stageBatchCardOnEbay(item) {
     const response = await fetch("/.netlify/functions/ebay-stage-card", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ card: item })
+      body: JSON.stringify({ card: item, manualApproval: true })
     });
     let data = {};
     try { data = await response.json(); } catch {}

@@ -106,18 +106,23 @@ export default async (request) => {
     if (card.format === "AUCTION" && !["DAYS_1", "DAYS_3", "DAYS_5", "DAYS_7", "DAYS_10"].includes(card.duration)) {
       return json(400, { ok: false, error: "Choose a supported auction duration." });
     }
-    const conditionMap = {
-      "Near Mint or Better": "USED_EXCELLENT",
-      "Excellent": "USED_EXCELLENT",
-      "Very Good": "USED_VERY_GOOD",
-      "Good": "USED_GOOD",
-      "Acceptable": "USED_ACCEPTABLE"
+    // eBay trading-card categories require the trading-card condition descriptor.
+    // Inventory condition stays USED_VERY_GOOD; the descriptor carries the actual grade.
+    const conditionDescriptorMap = {
+      "Near Mint or Better": "400010",
+      "Excellent": "400011",
+      "Very Good": "400012",
+      "Poor": "400013"
+    };
+    const tradingCardCondition = {
+      condition: "USED_VERY_GOOD",
+      conditionDescriptors: [{ name: "40001", values: [conditionDescriptorMap[card.condition]] }]
     };
     const imageUrls = [card.photoUrls.front, card.photoUrls.back].filter(Boolean);
     if (!ebayImageUrl(card.photoUrls.front) || !ebayImageUrl(card.photoUrls.back)) {
       return json(400, { ok: false, error: "Upload both the front and back photos to eBay first. Only eBay-hosted image URLs can be used." });
     }
-    if (!["Near Mint or Better","Excellent","Very Good","Good","Acceptable"].includes(card.condition)) {
+    if (!Object.hasOwn(conditionDescriptorMap, card.condition)) {
       return json(400, { ok: false, error: "Confirm the card condition before publishing." });
     }
     const controlStore = getStore("doerfdugout-publish-control");
@@ -168,7 +173,7 @@ export default async (request) => {
       const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
       const inventoryItem = {
         availability: { shipToLocationAvailability: { quantity: 1 } },
-        condition: conditionMap[card.condition],
+        ...tradingCardCondition,
         product: { title: card.title, description: inventoryDescription, imageUrls, aspects: makeAspects(card) }
       };
       const itemResponse = await fetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), {

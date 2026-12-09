@@ -249,7 +249,7 @@ export default async (request) => {
     const inventoryDescription = card.description + "\\n\\nPlease review all photos for the exact card and its condition.";
     const inventoryItem = {
       availability: { shipToLocationAvailability: { quantity: 1 } },
-      condition: conditionMap[card.condition],
+      ...tradingCardCondition,
       product: {
         title: card.title,
         description: inventoryDescription,

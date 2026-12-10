@@ -1116,6 +1116,17 @@ body>main>.intro .pill{margin-top:7px}
       <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Your card drafts</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
       <div id="bulkTimingActions" class="panel" hidden style="margin:0 0 12px;border-color:#45658c"><div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px"><strong id="bulkTimingCount" style="font-size:12px">0 cards selected</strong><div class="batch-controls"><button class="primary" id="bulkTimingImmediate" type="button">Immediate</button><button class="secondary" id="bulkTimingQueue" type="button">Add to queue</button><button class="secondary" id="bulkTimingSunday" type="button">Sunday listing</button><button class="tiny-button" id="clearBulkTimingSelection" type="button">Clear</button></div></div></div>
       <div class="batch-empty" id="batchEmpty">Your queue is empty. Add card photos to create your first draft.</div>
+      <section id="readyToPostSection" hidden style="margin-top:16px">
+        <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Ready to Post</h3><span class="batch-count" id="readyToPostCount">0 cards</span></div>
+        <p class="muted" style="margin:0 0 10px">The app has completed its checks. Post these cards to send them to eBay and schedule them using your listing rules.</p>
+        <div class="batch-list" id="readyToPostList"></div>
+        <div class="batch-actions" style="margin-top:12px"><button class="primary" id="postReadyListings" type="button">Post Ready Listings</button></div>
+      </section>
+      <section id="needsReviewSection" hidden style="margin-top:20px">
+        <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Needs Review</h3><span class="batch-count" id="needsReviewCount">0 cards</span></div>
+        <p class="muted" style="margin:0 0 10px">Only cards the app could not confidently finish appear here.</p>
+        <div class="batch-list" id="needsReviewList"></div>
+      </section>
       <div class="batch-list" id="batchList" hidden></div>
 
     </div>
@@ -2197,15 +2208,14 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    }catch(error){item.marketSignal={level:item.researchTier,error:String(error.message||"Sold search unavailable")};item.status="Needs review";item.reviewReasons.push("Sold comps lookup failed");failed++;}
    persistBatch();
   }
-  const autoQueue=created.filter(entry=>{
+  const readyCards=created.filter(entry=>{
    const item=entry.item;
    const hasBothPhotos=!!entry.front&&!!entry.back;
-   const reasons=(item.reviewReasons||[]).filter(reason=>!/^Fewer than 3 exact priced sold comps/i.test(String(reason||"")));
-   const ready=hasBothPhotos&&reasons.length===0&&item.status!=="Needs review"&&isAutoQueueUnderFive(item);
+   const ready=hasBothPhotos&&(item.reviewReasons||[]).length===0&&item.status!=="Needs review"&&String(item.confidence||"").toLowerCase()!=="low";
    if(ready){
-    item.format="AUCTION";item.price="1.49";item.duration="7";item.listingReviewed=true;
-    item.bulkDestination="queue";item.autoQueued=true;item.status="Queued";
-    item.priceBasis="Automatic standard: confident base/under-$5 card, $1.49 start, 7-day auction";
+    const lowValue=isAutoQueueUnderFive(item);
+    if(lowValue){item.format="AUCTION";item.price="1.49";item.duration="7";item.priceBasis="Automatic standard: confident base/under-$5 card, $1.49 start, 7-day auction";}
+    item.listingReviewed=true;item.bulkDestination="queue";item.autoQueued=lowValue;item.status="Queued";
    }else{
     item.listingReviewed=false;item.bulkDestination="review";
     if(item.status!=="Needs review")item.status="Needs review";
@@ -2216,17 +2226,13 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   bulkIntake=[];await saveBulkIntake();renderBulkIntake();
   activeBulkOrderId=bulkOrderId;
   $("bulkIntake").open=true;
-  $("reviewBulkScheduleButton").hidden=!created.some(entry=>!entry.item.autoQueued);
-  if(autoQueue.length){
-   status.textContent=autoQueue.length+" qualifying card(s) automatically added to the $1.49 / 7-day auction queue. Preparing their held eBay drafts…";
-   await confirmBulkSchedule();
-  }
+  $("reviewBulkScheduleButton").hidden=true;
   const reviewCount=created.filter(entry=>entry.item.status==="Needs review").length;
   const basicCount=created.filter(entry=>entry.item.marketSignal?.level==="basic").length;
   const detailedCount=created.filter(entry=>entry.item.marketSignal?.level==="detailed").length;
   const skipCount=created.filter(entry=>entry.item.researchTier==="skip").length;
-  status.textContent="We found "+created.length+" cards from "+originalIntake.length+" photos. "+reviewCount+" need a quick check; "+(created.length-reviewCount)+" are ready for the next step. Nothing was published to eBay.";
-  $("statusLine").textContent="Bulk batch created. Review the recommended publishing groups and confirm once; approved cards will then publish automatically on schedule.";
+  status.textContent="Done. "+readyCards.length+" cards are Ready to Post and "+reviewCount+" need your attention. Nothing has been sent to eBay yet.";
+  $("statusLine").textContent="Batch processed. Post Ready Listings sends all ready cards to eBay using your saved schedule. Cards needing judgment stay separate.";
  }catch(error){
   bulkIntake=originalIntake;renderBulkIntake();
   status.textContent="Bulk processing did not finish: "+(error?.message||"unexpected error")+". Your original intake photos were kept. If processing stopped after cards were added, check the batch before retrying.";
@@ -2598,6 +2604,19 @@ $("reviewBulkScheduleButton")?.addEventListener("click",()=>{document.querySelec
 $("openBulkScheduleReviewOffers")?.addEventListener("click",renderBulkScheduleReview);
 $("closeBulkScheduleReview")?.addEventListener("click",()=>{$("bulkScheduleReview").hidden=true;});
 $("confirmBulkSchedule")?.addEventListener("click",confirmBulkSchedule);
+$("postReadyListings")?.addEventListener("click",async()=>{
+ const ready=batch.filter(item=>!item.offerId&&!item.publishJobId&&item.listingReviewed&&item.status!=="Needs review");
+ if(!ready.length){$("draftActionNotice").hidden=false;$("draftActionNotice").textContent="There are no ready cards to post yet.";return;}
+ const orderId="DD-READY-"+Date.now()+"-"+Math.floor(Math.random()*10000);
+ ready.forEach(item=>{item.bulkOrderId=orderId;item.bulkDestination="queue";item.bulkScheduleConfirmed=false;});
+ activeBulkOrderId=orderId;
+ $("draftActionNotice").hidden=false;
+ $("draftActionNotice").textContent="Preparing "+ready.length+" ready card(s) for eBay. Nothing will go live before its scheduled time.";
+ $("confirmBulkSchedule").textContent="Post Ready Listings";
+ await confirmBulkSchedule();
+ $("confirmBulkSchedule").textContent="Confirm bulk schedule";
+ renderBatch();
+});
 $("clearBulkTimingSelection")?.addEventListener("click",()=>{selectedTimingCards.clear();renderBatch();});
 async function scheduleSelectedCards(destination){
   const chosen=[...selectedTimingCards].map(id=>batch.find(item=>item.id===id)).filter(item=>item&&item.listingReviewed&&item.status!=="Needs review"&&!item.publishJobId&&!item.offerId);
@@ -2864,10 +2883,18 @@ function renderBatch(){
   if(!allScheduledCount){const empty=document.createElement("div");empty.className="batch-empty";empty.textContent="No automatically scheduled cards yet."; $("autoScheduledList").append(empty);}
   scheduledItems.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||""))).forEach(item=>{const row=document.createElement("div");row.className="batch-row";const info=document.createElement("div");const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||item.name||"Untitled card";const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=(item.scheduleType==="sunday"?"Sunday auction":item.scheduleType==="now"?"Publish next window":"Regular queue")+" · "+new Date(item.scheduledAt).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});info.append(name,meta);const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="Publishing failed"?"FAILED":item.status==="Retrying"?"RETRYING":"SCHEDULED";row.append(info,status);$("autoScheduledList").append(row);});
   remoteScheduled.forEach(item=>{const row=document.createElement("div");row.className="batch-row";const info=document.createElement("div");const name=document.createElement("div");name.className="batch-name";name.textContent=item.title||"Scheduled card";const meta=document.createElement("div");meta.className="batch-meta";meta.textContent=new Date(item.scheduledAt).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});info.append(name,meta);const status=document.createElement("span");status.className="batch-status";status.textContent=item.status==="failed"?"FAILED":item.status==="retry"?"RETRYING":"SCHEDULED";row.append(info,status);$("autoScheduledList").append(row);});
-  const hasPendingBulk=batch.some(item=>item.bulkOrderId&&!item.bulkScheduleConfirmed&&!item.publishJobId);$("reviewBulkScheduleButton").hidden=!hasPendingBulk;$("openBulkScheduleReviewOffers").hidden=!hasPendingBulk;
+  $("reviewBulkScheduleButton").hidden=true;$("openBulkScheduleReviewOffers").hidden=true;
+  $("postReadyListings").disabled=readyDrafts.length===0;
+  const readyDrafts=drafts.filter(item=>item.status!=="Needs review"&&item.listingReviewed);
+  const reviewDrafts=drafts.filter(item=>!readyDrafts.includes(item));
   $("batchEmpty").hidden=drafts.length>0;
-  $("batchList").hidden=drafts.length===0;
-  $("batchList").innerHTML="";
+  $("batchList").hidden=true;
+  $("readyToPostSection").hidden=readyDrafts.length===0;
+  $("needsReviewSection").hidden=reviewDrafts.length===0;
+  $("readyToPostCount").textContent=readyDrafts.length+(readyDrafts.length===1?" card":" cards");
+  $("needsReviewCount").textContent=reviewDrafts.length+(reviewDrafts.length===1?" card":" cards");
+  $("readyToPostList").replaceChildren();
+  $("needsReviewList").replaceChildren();
   drafts.forEach(item=>{
     if(!["Queued","In progress","Needs review","Ready for eBay"].includes(item.status)) item.status="Queued";
     const row=document.createElement("div");row.className="batch-row "+(item.status==="Needs review"?"draft-row-attention":"draft-row-ready");row.id="draft-"+CSS.escape(item.id);row.dataset.cardId=item.id;
@@ -2926,7 +2953,9 @@ function renderBatch(){
     }
     const send=document.createElement("button");send.className=item.status==="Needs review"?"tiny-button action-fix":"tiny-button action-publish";send.type="button";send.textContent=item.status==="Needs review"||!item.listingReviewed?"Review listing":"Choose timing";send.addEventListener("click",()=>item.status==="Needs review"||!item.listingReviewed?openDraftForEditing(item.id):showTimingChooser(item.id));
     const remove=document.createElement("button");remove.className="tiny-button";remove.type="button";remove.textContent="Remove";remove.title="Remove this local draft";remove.addEventListener("click",async()=>{const idx=batch.findIndex(card=>card.id===item.id);if(idx<0)return;const removed=batch.splice(idx,1)[0];persistBatch();try{await deleteCardPhotos(removed.id);}catch{}renderBatch();});
-    controls.append(send,remove);row.append(info,controls);$("batchList").append(row);loadQueueThumbnail();
+    controls.append(send,remove);row.append(info,controls);
+    (item.status==="Needs review"||!item.listingReviewed?$("needsReviewList"):$("readyToPostList")).append(row);
+    loadQueueThumbnail();
   });
   refreshBulkTimingActions();
   function renderEbayRows(items,target,emptyText,isLive){

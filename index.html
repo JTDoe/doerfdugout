@@ -1315,7 +1315,7 @@ body>main>.intro .pill{margin-top:7px}
             <div class="field"><label for="number">Card number</label><input id="number" placeholder="Card number"></div>
             <div class="field"><label for="team">Team</label><input id="team" placeholder="Team"></div>
             <div class="field"><label for="parallel">Parallel / variation</label><input id="parallel" placeholder="Leave blank if none"></div>
-            <div class="field full"><label for="condition">Card condition</label><select id="condition"><option value="">Choose the card condition</option><option value="Near Mint or Better">Near Mint or Better</option><option value="Excellent">Excellent</option><option value="Very Good">Very Good</option><option value="Poor">Poor</option></select><small class="muted">Choose the condition that best matches the card. eBay requires this.</small></div>
+            <div class="field full"><label>Card condition</label><input id="condition" type="hidden" value="Near Mint or Better"><small class="muted">Default: Near Mint or Better. AI only sends a card for review when it detects a possible visible defect.</small></div>
           </div>
           </div>
         </details>
@@ -2152,14 +2152,13 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    if(!String(card.set||"").trim())reviewReasons.push("Set is missing or unconfirmed");
    if(!String(card.number||"").trim())reviewReasons.push("Card number is missing or unconfirmed");
    if(!String(card.team||"").trim())reviewReasons.push("Team is missing or unconfirmed");
-    reviewReasons.push("Choose the card condition.");
    if((researchTier==="basic"||researchTier==="detailed")&&!String(card.compsQuery||"").trim())reviewReasons.push("No reliable sold-search query");
    const needsReview=reviewReasons.length>0;
    const id="DD-"+Date.now()+"-"+Math.floor(Math.random()*100000)+"-"+groupIndex;
    const name=String(card.cardName||"").trim();
    const title=String(card.title||"").trim()||name||"Baseball card — needs identification";
    const item={
-    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"",description:buyerSafeDescription(card.description,{year:card.year,set:card.set,name,number:card.number,team:card.team,parallel:card.parallel}),aiDiscussionNotes:[...uncertainties],
+    id,name:name||"Unidentified baseball card",title,year:String(card.year||""),set:String(card.set||""),number:String(card.number||""),team:String(card.team||""),parallel:String(card.parallel||""),condition:"Near Mint or Better",description:buyerSafeDescription(card.description,{year:card.year,set:card.set,name,number:card.number,team:card.team,parallel:card.parallel}),aiDiscussionNotes:[...uncertainties],
     format:"Auction",price:"1.49",duration:"7",weight:"3",compsQuery:String(card.compsQuery||"").trim(),confidence:String(card.confidence||group.confidence||"low"),
     conditionNotes:String(card.conditionNotes||""),photoMode,photoUrls:{front:null,back:null,details:[]},status:needsReview?"Needs review":"Queued",
     researchTier,researchReason:String(group.researchReason||""),reviewReasons,bulkAiProcessed:true,bulkOrderId
@@ -3074,8 +3073,8 @@ function isAutoQueueUnderFive(item){
 function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain){
   const reasons=[];
   const add=(message)=>{if(!reasons.includes(message))reasons.push(message);};
-  // Never assume a card condition. The user must choose one before publishing.
-  if(!["Near Mint or Better","Excellent","Very Good","Poor"].includes(String(details.condition||"")))add("Choose the card condition.");
+  // Use the agreed default condition; only AI-detected possible defects require condition review.
+  details.condition=String(details.condition||"Near Mint or Better");
   const conditionNotes=String(item.conditionNotes||details.conditionNotes||"");
   const defectPattern=/\b(crease[sd]?|crack(?:ed)?|dent(?:ed)?|bend(?:ed)?|fold(?:ed)?|tear(?:s|ing)?|stain(?:ed)?|water damage|surface scratch(?:es)?|deep scratch(?:es)?|corner damage|edge damage|paper loss|ink mark|writing on (?:the )?card|missing (?:paper|piece)|major print line)\b/i;
   const negatedDefect=/\b(no|not|without|cannot see|unable to confirm|not visible)\b.{0,35}\b(crease|crack|dent|bend|fold|tear|stain|scratch|damage|paper loss|ink mark)\b/i.test(conditionNotes);
@@ -3114,7 +3113,7 @@ function resetNewCardForm(){
     else if(id==="startingPrice")field.value="1.49";
     else if(id==="duration")field.value="DAYS_7";
     else if(id==="weight")field.value="3 oz";
-    else if(id==="condition")field.value="Needs review";
+    else if(id==="condition")field.value="Near Mint or Better";
     else field.value="";
   });
   ["front","back"].forEach(side=>{
@@ -3152,7 +3151,7 @@ saveButton.addEventListener("click",async event=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}
-  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value,description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("format").value==="AUCTION"?($("duration").value||"DAYS_7"):"",weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoMode,photoUrls:{...uploadedPhotoUrls}};
+  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value||"Near Mint or Better",description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("format").value==="AUCTION"?($("duration").value||"DAYS_7"):"",weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoMode,photoUrls:{...uploadedPhotoUrls}};
   if(editingCardId){
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}

@@ -2605,17 +2605,25 @@ $("openBulkScheduleReviewOffers")?.addEventListener("click",renderBulkScheduleRe
 $("closeBulkScheduleReview")?.addEventListener("click",()=>{$("bulkScheduleReview").hidden=true;});
 $("confirmBulkSchedule")?.addEventListener("click",confirmBulkSchedule);
 $("postReadyListings")?.addEventListener("click",async()=>{
+ const button=$("postReadyListings");
  const ready=batch.filter(item=>!item.offerId&&!item.publishJobId&&item.listingReviewed&&item.status!=="Needs review");
  if(!ready.length){$("draftActionNotice").hidden=false;$("draftActionNotice").textContent="There are no ready cards to post yet.";return;}
  const orderId="DD-READY-"+Date.now()+"-"+Math.floor(Math.random()*10000);
  ready.forEach(item=>{item.bulkOrderId=orderId;item.bulkDestination="queue";item.bulkScheduleConfirmed=false;});
- activeBulkOrderId=orderId;
+ activeBulkOrderId=orderId;button.disabled=true;
  $("draftActionNotice").hidden=false;
  $("draftActionNotice").textContent="Preparing "+ready.length+" ready card(s) for eBay. Nothing will go live before its scheduled time.";
  $("confirmBulkSchedule").textContent="Post Ready Listings";
- await confirmBulkSchedule();
- $("confirmBulkSchedule").textContent="Confirm bulk schedule";
- renderBatch();
+ try{
+  await confirmBulkSchedule();
+  const posted=ready.filter(item=>item.publishJobId).length;
+  $("draftActionNotice").textContent=posted===ready.length
+   ?posted+" listing(s) sent to eBay as unpublished drafts and added to your schedule. They will go live at their assigned times."
+   :$("bulkReviewStatus").textContent||"Some listings could not be posted. Check the status and retry.";
+ }finally{
+  $("confirmBulkSchedule").textContent="Confirm bulk schedule";
+  button.disabled=false;renderBatch();
+ }
 });
 $("clearBulkTimingSelection")?.addEventListener("click",()=>{selectedTimingCards.clear();renderBatch();});
 async function scheduleSelectedCards(destination){

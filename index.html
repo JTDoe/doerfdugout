@@ -1235,18 +1235,18 @@ body>main>.intro .pill{margin-top:7px}
     </div>
   </section>
     <section class="panel" id="listingModeChooser" style="margin-bottom:18px">
-      <div class="panel-head"><div><div class="section-kicker">NEW LISTING</div><h2>Choose your upload type</h2></div><span class="muted">Select a workflow</span></div>
+      <div class="panel-head"><div><div class="section-kicker">NEW LISTINGS</div><h2>Start with your card photos</h2></div><span class="muted">Batch upload is ready</span></div>
       <div class="panel-body">
-        <p class="beginner-lead">Start with a single card or upload a batch of card photos. You’ll review every identification and listing draft before anything is published.</p>
+        <p class="beginner-lead">Upload a batch and DoerfDugout will identify the cards, check sold prices, and prepare listings. Only cards that need a human decision will ask for your attention.</p>
         <div class="grid-two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
-          <button class="primary" id="chooseSingleListing" type="button" onclick="setListingMode('single')" style="min-height:88px;text-align:left;padding:18px">
+          <button class="secondary" id="chooseSingleListing type="button" onclick="setListingMode('single')" style="min-height:88px;text-align:left;padding:18px">
             <strong style="display:block;font-size:17px">Single Card</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:7px">Prepare one card with front and back photos, identification, comps, and a listing draft.</span>
           </button>
-          <button class="secondary" id="chooseBulkListing" type="button" onclick="setListingMode('bulk')" style="min-height:88px;text-align:left;padding:18px">
-            <strong style="display:block;font-size:17px">Bulk Upload</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:7px">Upload multiple card photos together. DoerfDugout groups them into individual cards for review.</span>
+          <button class="primary" id="chooseBulkListing type="button" onclick="setListingMode('bulk')" style="min-height:88px;text-align:left;padding:18px">
+            <strong style="display:block;font-size:17px">Upload a Batch</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:7px">Add front and back photos for multiple cards. We identify, research, and prepare the listings together.</span>
           </button>
         </div>
-        <div class="beginner-steps" aria-label="How listing works"><div><b>1</b><span><strong>Add pictures</strong><small>Show the front and back.</small></span></div><div><b>2</b><span><strong>Check the card</strong><small>Make sure we got it right.</small></span></div><div><b>3</b><span><strong>Review your draft</strong><small>Check the title and price.</small></span></div><div><b>4</b><span><strong>Choose when to list</strong><small>You approve before it goes live.</small></span></div></div>
+        <div class="beginner-steps" aria-label="How listing works"><div><b>1</b><span><strong>Upload photos</strong><small>Add a batch of card photos.</small></span></div><div><b>2</b><span><strong>Process cards</strong><small>We identify, comp, and build listings.</small></span></div><div><b>3</b><span><strong>Check the results</strong><small>Ready to Post or Needs Review.</small></span></div><div><b>4</b><span><strong>Post or review</strong><small>One action for each group.</small></span></div></div>
       </div>
     </section>
     <div class="test-mode-bar" id="testModeBar">
@@ -1267,7 +1267,7 @@ body>main>.intro .pill{margin-top:7px}
         <div class="field"><label for="bulkPhotoFiles">Choose your card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
 
-        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Identify cards &amp; check sold prices</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">We’ll group the photos into cards, identify them, and look up recent sold prices where useful. We’ll flag anything we’re unsure about so you can check it. You’ll review the results and confirm the publishing schedule. Confirmed cards are prepared as eBay drafts and go live at their scheduled times.</p>
+        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Identify, comp &amp; create listings</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">We’ll group the photos into cards, identify them, and look up recent sold prices where useful. We’ll flag anything we’re unsure about so you can check it. You’ll review the results and confirm the publishing schedule. Confirmed cards are prepared as eBay drafts and go live at their scheduled times.</p>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
     </details>
@@ -3388,7 +3388,7 @@ $("setupEbayNotifications")?.addEventListener("click", async () => {
 function setListingMode(mode){
   const chooser=$("listingModeChooser"),bulk=$("bulkIntake"),workspace=$("workspace"),access=$("aiAccessCodeField");
   if(!chooser||!bulk||!workspace)return;
-  const selected=mode==="single"||mode==="bulk"?mode:"choose";
+  const selected=mode==="single"||mode==="bulk"?mode:"bulk";
   // Keep both entry choices visible so the user can switch modes at any time.
   chooser.hidden=false;
   workspace.hidden=selected!=="single";
@@ -3406,8 +3406,8 @@ function setListingMode(mode){
   const main=document.querySelector("main");
   const links=[...document.querySelectorAll(".top-nav a")];
   const views=[
-    {id:"workspace",view:"listing",label:"Add Cards",title:"Add Cards",section:"LISTING WORKSPACE",desc:"Upload card photos to identify your cards, research recent sales, and prepare eBay listing drafts."},
-    {id:"processingQueue",view:"processing",label:"Draft Queue",title:"Draft Queue",section:"LISTING WORKSPACE",desc:"Review identified cards, complete missing details, and approve drafts before they are scheduled."},
+    {id:"workspace",view:"listing",label:"Add Cards",title:"Add Cards",section:"LISTING WORKSPACE",desc:"Upload a batch of card photos. DoerfDugout identifies, researches, and prepares your listings."},
+    {id:"processingQueue",view:"processing",label:"Draft Queue",title:"Draft Queue",section:"LISTING WORKSPACE",desc:"See which cards are Ready to Post and which genuinely need your attention."},
     {id:"offers",view:"offers",label:"eBay Listings",title:"eBay Listings",section:"EBAY ACCOUNT",desc:"Track submitted drafts, scheduled listings, and cards currently live on eBay."},
     {id:"salesTracker",view:"sales",label:"Sales",title:"Sales",section:"EBAY ACCOUNT",desc:"Review completed orders, payments, shipping progress, and eligible shipping claims."},
     {id:"expensesTracker",view:"expenses",label:"Expenses",title:"Expenses",section:"BUSINESS",desc:"Record inventory purchases, shipping supplies, platform fees, and other business costs."},
@@ -3428,7 +3428,7 @@ function setListingMode(mode){
     if(updateHash)history.replaceState(null,"","#"+page.id);
     if(page.view==="listing"){
       if(editingCardId&&batch.some(item=>item.id===editingCardId)){setListingMode("single");loadBatchCard(editingCardId);}
-      else setListingMode("choose");
+      else setListingMode("bulk");
     }
     if(page.view==="sales" && claimsAccessInput?.value.trim()) refreshClaims();
     if(page.view==="schedule"){refreshScheduledPublishJobs();renderSchedule();}

@@ -2159,8 +2159,8 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    if(!front||!back)reviewReasons.push("Front or back photo assignment needs confirmation");
    if(researchTier==="review")reviewReasons.push(group.researchReason||"Research category needs manual review");
    const conditionNotes=String(card.conditionNotes||"");
-   const defectPattern=/\\b(crease[sd]?|crack(?:ed)?|dent(?:ed)?|bend(?:ed)?|fold(?:ed)?|tear(?:s|ing)?|stain(?:ed)?|water damage|surface scratch(?:es)?|deep scratch(?:es)?|corner damage|edge damage|paper loss|ink mark|writing on (?:the )?card|missing (?:paper|piece)|major print line)\\b/i;
-   const negatedDefect=/\\b(no|not|without|cannot see|unable to confirm|not visible)\\b.{0,35}\\b(crease|crack|dent|bend|fold|tear|stain|scratch|damage|paper loss|ink mark)\\b/i.test(conditionNotes);
+   const defectPattern=/\b(crease[sd]?|crack(?:ed)?|dent(?:ed)?|bend(?:ed)?|fold(?:ed)?|tear(?:s|ing)?|stain(?:ed)?|water damage|surface scratch(?:es)?|deep scratch(?:es)?|corner damage|edge damage|paper loss|ink mark|writing on (?:the )?card|missing (?:paper|piece)|major print line)\b/i;
+   const negatedDefect=/\b(no|not|without|cannot see|unable to confirm|not visible)\b.{0,35}\b(crease|crack|dent|bend|fold|tear|stain|scratch|damage|paper loss|ink mark)\b/i.test(conditionNotes);
    if(card.obviousDefect===true||card.conditionIssue===true||(defectPattern.test(conditionNotes)&&!negatedDefect))reviewReasons.push("AI noticed a possible visible defect: "+(conditionNotes.trim()||"Inspect the card photos before listing."));
    if(!String(card.cardName||"").trim())reviewReasons.push("Card identity is missing");
    if(!String(card.year||"").trim())reviewReasons.push("Year is missing or unconfirmed");

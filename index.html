@@ -1800,7 +1800,7 @@ $("findComps").addEventListener("click",async()=>{
   const editingItem=editingCardId?batch.find(card=>card.id===editingCardId):null;
   const parallelNeedsConfirmation=(editingItem?.reviewReasons||[]).some(reason=>/parallel.*(not confirmed|uncertain)|(?:not confirmed|uncertain).*parallel/i.test(String(reason||"")));
   if(!identity.name||!identity.year||!identity.set||!identity.number){$("compsStatus").textContent="Confirm the player, year, set, and card number before researching.";return;}
-  if(parallelNeedsConfirmation&&!identity.parallel&&!$("confirmCardReview").checked){$("compsStatus").textContent="If this is the base version, leave Parallel / variation blank and check the confirmation box on the right. If it is a parallel, enter its confirmed name. No Trawl credits have been used.";return;}
+  if(parallelNeedsConfirmation&&!identity.parallel&&!$("confirmCardReview").checked){$("compsStatus").textContent="Before sold-price research, confirm whether this is the base card or a parallel. In the “This card is not ready yet” panel below Card details, check the confirmation box after reviewing the photos. If it is a parallel, enter its name instead. No search or credits have been used.";const panel=$("cardReviewPanel");if(panel){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"center"});$("confirmCardReview").focus({preventScroll:true});}return;}
   const query=[identity.year,identity.set,identity.name,identity.number,identity.parallel].filter(Boolean).join(" ").trim();
   if(query.length<4){$("compsStatus").textContent="Identify the card or enter a more specific search first.";return;}
   const cacheKey=currentCompsCacheKey(query);
@@ -2152,6 +2152,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    if(!String(card.set||"").trim())reviewReasons.push("Set is missing or unconfirmed");
    if(!String(card.number||"").trim())reviewReasons.push("Card number is missing or unconfirmed");
    if(!String(card.team||"").trim())reviewReasons.push("Team is missing or unconfirmed");
+    reviewReasons.push("Choose the card condition.");
    if((researchTier==="basic"||researchTier==="detailed")&&!String(card.compsQuery||"").trim())reviewReasons.push("No reliable sold-search query");
    const needsReview=reviewReasons.length>0;
    const id="DD-"+Date.now()+"-"+Math.floor(Math.random()*100000)+"-"+groupIndex;

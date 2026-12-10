@@ -2158,6 +2158,10 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    if(group.confidence==="low"||card.confidence==="low")reviewReasons.push("Low AI identification/grouping confidence");
    if(!front||!back)reviewReasons.push("Front or back photo assignment needs confirmation");
    if(researchTier==="review")reviewReasons.push(group.researchReason||"Research category needs manual review");
+   const conditionNotes=String(card.conditionNotes||"");
+   const defectPattern=/\\b(crease[sd]?|crack(?:ed)?|dent(?:ed)?|bend(?:ed)?|fold(?:ed)?|tear(?:s|ing)?|stain(?:ed)?|water damage|surface scratch(?:es)?|deep scratch(?:es)?|corner damage|edge damage|paper loss|ink mark|writing on (?:the )?card|missing (?:paper|piece)|major print line)\\b/i;
+   const negatedDefect=/\\b(no|not|without|cannot see|unable to confirm|not visible)\\b.{0,35}\\b(crease|crack|dent|bend|fold|tear|stain|scratch|damage|paper loss|ink mark)\\b/i.test(conditionNotes);
+   if(card.obviousDefect===true||card.conditionIssue===true||(defectPattern.test(conditionNotes)&&!negatedDefect))reviewReasons.push("AI noticed a possible visible defect: "+(conditionNotes.trim()||"Inspect the card photos before listing."));
    if(!String(card.cardName||"").trim())reviewReasons.push("Card identity is missing");
    if(!String(card.year||"").trim())reviewReasons.push("Year is missing or unconfirmed");
    if(!String(card.set||"").trim())reviewReasons.push("Set is missing or unconfirmed");
@@ -2211,7 +2215,8 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   const readyCards=created.filter(entry=>{
    const item=entry.item;
    const hasBothPhotos=!!entry.front&&!!entry.back;
-   const ready=hasBothPhotos&&(item.reviewReasons||[]).length===0&&item.status!=="Needs review"&&String(item.confidence||"").toLowerCase()!=="low";
+   const confidence=String(item.confidence||"").trim().toLowerCase();
+   const ready=hasBothPhotos&&(item.reviewReasons||[]).length===0&&item.status!=="Needs review"&&["high","very high"].includes(confidence);
    if(ready){
     const lowValue=isAutoQueueUnderFive(item);
     if(lowValue){item.format="AUCTION";item.price="1.49";item.duration="7";item.priceBasis="Automatic standard: confident base/under-$5 card, $1.49 start, 7-day auction";}
@@ -2872,9 +2877,9 @@ function renderBatch(){
   const live=allEbay.filter(item=>String(item.ebayStatus||item.status||"").toUpperCase()==="PUBLISHED");
   const ebayDrafts=allEbay.filter(item=>String(item.ebayStatus||item.status||"").toUpperCase()!=="PUBLISHED");
   const drafts=batch.filter(item=>!item.offerId&&!item.publishJobId);
-  const needsReview=drafts.filter(item=>item.status==="Needs review");
+  const needsReview=drafts.filter(item=>item.status==="Needs review"||!item.listingReviewed);
   $("batchCount").textContent=drafts.length+(drafts.length===1?" card":" cards");
-  const readyToPublish=drafts.filter(item=>item.status!=="Needs review");
+  const readyToPublish=drafts.filter(item=>item.status!=="Needs review"&&item.listingReviewed);
   $("localDraftCount").textContent=String(readyToPublish.length);
   $("localDraftLabel").textContent=drafts.length+(drafts.length===1?" card":" cards");
   $("ebayDraftCount").textContent=String(ebayDrafts.length);

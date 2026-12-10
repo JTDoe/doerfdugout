@@ -1123,7 +1123,7 @@ body>main>.intro .pill{margin-top:7px}
         <div class="batch-actions" style="margin-top:12px"><button class="primary" id="postReadyListings" type="button">Post Ready Listings</button></div>
       </section>
       <section id="needsReviewSection" hidden style="margin-top:20px">
-        <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Needs Review</h3><span class="batch-count" id="needsReviewCount">0 cards</span></div>
+        <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Needs Review</h3><div class="batch-controls"><span class="batch-count" id="needsReviewCount">0 cards</span><button class="secondary" id="reviewNextCard" type="button">Review Next Card</button></div></div>
         <p class="muted" style="margin:0 0 10px">Only cards the app could not confidently finish appear here.</p>
         <div class="batch-list" id="needsReviewList"></div>
       </section>
@@ -2609,6 +2609,10 @@ $("reviewBulkScheduleButton")?.addEventListener("click",()=>{document.querySelec
 $("openBulkScheduleReviewOffers")?.addEventListener("click",renderBulkScheduleReview);
 $("closeBulkScheduleReview")?.addEventListener("click",()=>{$("bulkScheduleReview").hidden=true;});
 $("confirmBulkSchedule")?.addEventListener("click",confirmBulkSchedule);
+$("reviewNextCard")?.addEventListener("click",()=>{
+ const next=batch.find(item=>!item.offerId&&!item.publishJobId&&(item.status==="Needs review"||!item.listingReviewed));
+ if(next)openDraftForEditing(next.id);
+});
 $("postReadyListings")?.addEventListener("click",async()=>{
  const button=$("postReadyListings");
  const ready=batch.filter(item=>!item.offerId&&!item.publishJobId&&item.listingReviewed&&item.status!=="Needs review");
@@ -2906,6 +2910,7 @@ function renderBatch(){
   $("needsReviewSection").hidden=reviewDrafts.length===0;
   $("readyToPostCount").textContent=readyDrafts.length+(readyDrafts.length===1?" card":" cards");
   $("needsReviewCount").textContent=reviewDrafts.length+(reviewDrafts.length===1?" card":" cards");
+  $("reviewNextCard").disabled=reviewDrafts.length===0;
   $("readyToPostList").replaceChildren();
   $("needsReviewList").replaceChildren();
   drafts.forEach(item=>{

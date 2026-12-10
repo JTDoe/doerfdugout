@@ -1118,7 +1118,7 @@ body>main>.intro .pill{margin-top:7px}
       <div class="batch-empty" id="batchEmpty">Your queue is empty. Add card photos to create your first draft.</div>
       <section id="readyToPostSection" hidden style="margin-top:16px">
         <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Ready to Post</h3><span class="batch-count" id="readyToPostCount">0 cards</span></div>
-        <p class="muted" style="margin:0 0 10px">The app has completed its checks. Post these cards to send them to eBay and schedule them using your listing rules.</p>
+        <p class="muted" style="margin:0 0 10px">The app has completed its checks. Send these cards to eBay as drafts and add them to your schedule. Automatic publishing must be enabled in eBay settings before they can go live.</p>
         <div class="batch-list" id="readyToPostList"></div>
         <div class="batch-actions" style="margin-top:12px"><button class="primary" id="postReadyListings" type="button">Post Ready Listings</button></div>
       </section>
@@ -2599,8 +2599,8 @@ async function confirmBulkSchedule(){
     const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"Could not save the automatic publishing schedule.");
     const heldJobs=new Map((data.jobs||[]).map(job=>[job.id,job]));
     jobs.forEach(job=>{const item=batch.find(card=>card.id===job.card.id);if(!item)return;const held=heldJobs.get(item.id);item.publishJobId=item.id;item.bulkScheduleConfirmed=true;item.scheduledAt=job.scheduledAt;item.scheduledDate=job.scheduledDate;item.scheduleType=job.scheduleType;item.status="Scheduled";item.format=job.card.format;item.photoUrls=job.card.photoUrls;if(held?.offerId)item.offerId=held.offerId;if(held?.offerStatus)item.ebayStatus=held.offerStatus;});
-    persistBatch();renderBatch();$("bulkScheduleReview").hidden=true;status.textContent=data.queued+" eBay drafts created and verified as unpublished. They are held on the calendar and will go live only at their assigned times.";
-    $("statusLine").textContent=data.queued+" cards are scheduled with unpublished eBay drafts safely held. No listings are live yet.";
+    persistBatch();renderBatch();$("bulkScheduleReview").hidden=true;status.textContent=data.queued+" eBay drafts created and verified as unpublished. They are on your schedule; automatic publishing must be enabled before they can go live.";
+    $("statusLine").textContent=data.queued+" cards are saved as unpublished eBay drafts and added to the schedule. No listings are live yet.";
     activeBulkOrderId=null;
   }catch(error){status.textContent="Schedule not confirmed: "+(error.message||"Unexpected error")+". No cards were added to the server queue unless the server confirmed the request."; }
   finally{button.disabled=false;button.textContent="Confirm bulk schedule";}
@@ -2623,7 +2623,7 @@ $("postReadyListings")?.addEventListener("click",async()=>{
   await confirmBulkSchedule();
   const posted=ready.filter(item=>item.publishJobId).length;
   $("draftActionNotice").textContent=posted===ready.length
-   ?posted+" listing(s) sent to eBay as unpublished drafts and added to your schedule. They will go live at their assigned times."
+   ?posted+" listing(s) sent to eBay as unpublished drafts and added to your schedule. Enable automatic publishing in eBay settings before they can go live."
    :$("bulkReviewStatus").textContent||"Some listings could not be posted. Check the status and retry.";
  }finally{
   $("confirmBulkSchedule").textContent="Confirm bulk schedule";

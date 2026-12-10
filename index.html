@@ -2048,9 +2048,9 @@ function renderBulkIntake(){
  groups.forEach((group,groupIndex)=>{
   const row=document.createElement("div");row.className="batch-row";row.style.display="block";row.style.marginBottom="12px";
   const top=document.createElement("div");top.style.display="flex";top.style.alignItems="center";top.style.justifyContent="space-between";top.style.gap="10px";
-  const title=document.createElement("strong");title.className="batch-name";const reviewFlag=group.items.some(item=>item.aiUncertain)?" · NEEDS REVIEW":"";title.textContent=group.name+" · "+group.items.length+" photos"+reviewFlag;
+  const title=document.createElement("strong");title.className="batch-name";const reviewFlag=group.items.some(item=>item.aiUncertain)?" · NEEDS REVIEW":"";title.textContent="Photo group "+(groupIndex+1)+" · "+group.items.length+" photos"+reviewFlag;
   const controls=document.createElement("div");controls.className="batch-controls";
-  const load=document.createElement("button");load.type="button";load.className="primary";load.textContent="Load card";load.addEventListener("click",()=>loadBulkGroup(group.name));
+  const load=document.createElement("button");load.type="button";load.className="primary";load.textContent="Use these photos";load.addEventListener("click",()=>loadBulkGroup(group.name));
   const remove=document.createElement("button");remove.type="button";remove.className="tiny-button";remove.textContent="Remove";remove.addEventListener("click",async()=>{bulkIntake=bulkIntake.filter(item=>!group.items.includes(item));if(bulkIntake.length)bulkIntake[0].startsGroup=true;await persistBulkSequence();});
   controls.append(load,remove);top.append(title,controls);row.append(top);
   const thumbs=document.createElement("div");thumbs.style.display="grid";thumbs.style.gridTemplateColumns="repeat(auto-fill,minmax(118px,1fr))";thumbs.style.gap="10px";thumbs.style.marginTop="10px";
@@ -2084,7 +2084,7 @@ $("bulkPhotoFiles")?.addEventListener("change",async event=>{
  const existing=new Set(bulkIntake.map(item=>item.name+"|"+item.file.size+"|"+item.file.lastModified));let added=0;
  for(const file of files){const key=file.name+"|"+file.size+"|"+file.lastModified;if(existing.has(key))continue;const capturedAt=file.type==="image/jpeg"?await readJpegCaptureTime(file):null;bulkIntake.push({id:"bulk-"+Date.now()+"-"+Math.random().toString(36).slice(2),name:file.name,group:"",side:"detail",startsGroup:bulkIntake.length===0,file,capturedAt});existing.add(key);added++;}
  if(bulkIntake.length&& !bulkIntake.some(item=>item.startsGroup))bulkIntake[0].startsGroup=true;
- try{await persistBulkSequence();const timed=bulkIntake.filter(item=>item.capturedAt).length;$("bulkIntakeStatus").textContent=added+" photo(s) added in selection order. "+timed+" of "+bulkIntake.length+" photo(s) contain a readable original JPEG capture time. Use “Suggest groups by photo time” to look for gaps between cards; review and adjust every boundary.";}catch(error){$("bulkIntakeStatus").textContent="Photos were selected but could not be saved in browser storage. Keep this tab open and retry.";}
+ try{await persistBulkSequence();const timed=bulkIntake.filter(item=>item.capturedAt).length;$("bulkIntakeStatus").textContent=bulkIntake.length+" photos uploaded. These are photo groups only — the number of cards has not been identified yet. Choose “Identify cards & check sold prices” when ready. "+timed+" photos contain a readable original capture time.";}catch(error){$("bulkIntakeStatus").textContent="Photos were selected but could not be saved in browser storage. Keep this tab open and retry.";}
  event.target.value="";
 });
 function fileToGroupingDataUrl(file){
@@ -2225,7 +2225,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
   const basicCount=created.filter(entry=>entry.item.marketSignal?.level==="basic").length;
   const detailedCount=created.filter(entry=>entry.item.marketSignal?.level==="detailed").length;
   const skipCount=created.filter(entry=>entry.item.researchTier==="skip").length;
-  status.textContent="Done: "+created.length+" card(s) added to your batch from one AI request. Trawl: "+searched+" search(es) ("+basicCount+" basic, "+detailedCount+" detailed); "+skipCount+" common-base candidate(s) skipped; "+reviewCount+" card(s) flagged for review. "+failed+" research/storage issue(s). Nothing was published to eBay.";
+  status.textContent="We found "+created.length+" cards from "+originalIntake.length+" photos. "+reviewCount+" need a quick check; "+(created.length-reviewCount)+" are ready for the next step. Nothing was published to eBay.";
   $("statusLine").textContent="Bulk batch created. Review the recommended publishing groups and confirm once; approved cards will then publish automatically on schedule.";
  }catch(error){
   bulkIntake=originalIntake;renderBulkIntake();
@@ -2594,7 +2594,7 @@ async function confirmBulkSchedule(){
   }catch(error){status.textContent="Schedule not confirmed: "+(error.message||"Unexpected error")+". No cards were added to the server queue unless the server confirmed the request."; }
   finally{button.disabled=false;button.textContent="Confirm bulk schedule";}
 }
-$("reviewBulkScheduleButton")?.addEventListener("click",()=>{document.querySelector('.top-nav a[href="#offers"]')?.click();renderBulkScheduleReview();});
+$("reviewBulkScheduleButton")?.addEventListener("click",()=>{document.querySelector('.top-nav [data-nav="processing"]')?.click();renderBulkScheduleReview();$("bulkScheduleReview")?.scrollIntoView({behavior:"smooth",block:"start"});});
 $("openBulkScheduleReviewOffers")?.addEventListener("click",renderBulkScheduleReview);
 $("closeBulkScheduleReview")?.addEventListener("click",()=>{$("bulkScheduleReview").hidden=true;});
 $("confirmBulkSchedule")?.addEventListener("click",confirmBulkSchedule);

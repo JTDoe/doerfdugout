@@ -1110,10 +1110,10 @@ body>main>.intro .pill{margin-top:7px}
       <div id="draftActionNotice" class="statusline" role="status" aria-live="polite" hidden style="margin:0 0 14px"></div>
       <p class="muted queue-intro" style="margin:0 0 18px">Your cards are split into Ready to Post and Needs Review. Post the ready group together, or open a flagged card to correct it.</p>
       <div class="comp-summary" id="listingQueueSummary" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px">
-        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready for scheduling</span></div>
+        <div class="comp-stat"><b id="localDraftCount">0</b><span>Ready to Post</span></div>
         <div class="comp-stat"><b id="reviewCardCount">0</b><span>Needs review</span></div>
       </div>
-      <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Your card drafts</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
+      <div class="panel-head queue-list-heading" style="padding:4px 0 10px;border:0"><h3 style="font-size:14px;margin:0">Listing status</h3><span class="batch-count" id="localDraftLabel">0 cards</span></div>
       <div id="bulkTimingActions" class="panel" hidden style="margin:0 0 12px;border-color:#45658c"><div class="panel-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px"><strong id="bulkTimingCount" style="font-size:12px">0 cards selected</strong><div class="batch-controls"><button class="primary" id="bulkTimingImmediate" type="button">Immediate</button><button class="secondary" id="bulkTimingQueue" type="button">Add to queue</button><button class="secondary" id="bulkTimingSunday" type="button">Sunday listing</button><button class="tiny-button" id="clearBulkTimingSelection" type="button">Clear</button></div></div></div>
       <div class="batch-empty" id="batchEmpty">Your queue is empty. Add card photos to create your first draft.</div>
       <section id="readyToPostSection" hidden style="margin-top:16px">
@@ -2152,7 +2152,7 @@ $("bulkSuggestGroups")?.addEventListener("click",async()=>{
    const frontFile=front||members[0]?.file||null;
    const backFile=back||members.find(entry=>entry.file!==frontFile)?.file||null;
    const detailFiles=members.filter(entry=>entry.file!==frontFile&&entry.file!==backFile).map(entry=>entry.file);
-   const uncertainties=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
+   const uncertainties=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean).filter(reason=>!/^(?:Common base candidate|Base card candidate)$/i.test(String(reason||"").trim())):[];
    const researchTier=["skip","basic","detailed","review"].includes(group.researchTier)?group.researchTier:"review";
    const reviewReasons=[...uncertainties];
    if(group.confidence==="low"||card.confidence==="low")reviewReasons.push("Low AI identification/grouping confidence");
@@ -2958,7 +2958,7 @@ function renderBatch(){
     meta.textContent=(item.format==="FIXED_PRICE"?"Buy It Now":"Auction")+" · $"+item.price+(item.marketSignal?.summary?.median!=null?" · Sold median $"+Number(item.marketSignal.summary.median).toFixed(2):"")+(item.status==="Needs review"&&item.reviewReasons?.length?" · Needs: "+item.reviewReasons.join("; "):"");
     details.append(open,meta);info.append(thumb,details);
     const controls=document.createElement("div");controls.className="batch-controls";
-    if(item.listingReviewed&&item.status!=="Needs review"&&!item.publishJobId&&!item.offerId){const pick=document.createElement("input");pick.type="checkbox";pick.checked=selectedTimingCards.has(item.id);pick.setAttribute("aria-label","Select "+(item.title||item.name)+" for bulk timing");pick.addEventListener("change",()=>{if(pick.checked)selectedTimingCards.add(item.id);else selectedTimingCards.delete(item.id);refreshBulkTimingActions();});controls.append(pick);}
+    if(item.listingReviewed&&!item.bulkAiProcessed&&item.status!=="Needs review"&&!item.publishJobId&&!item.offerId){const pick=document.createElement("input");pick.type="checkbox";pick.checked=selectedTimingCards.has(item.id);pick.setAttribute("aria-label","Select "+(item.title||item.name)+" for bulk timing");pick.addEventListener("change",()=>{if(pick.checked)selectedTimingCards.add(item.id);else selectedTimingCards.delete(item.id);refreshBulkTimingActions();});controls.append(pick);}
     if(item.status==="Needs review"){
       const review=document.createElement("span");review.className="batch-state-label state-attention";review.innerHTML='<span class="state-dot"></span><span>Action required</span>';review.title=(item.reviewReasons||[]).join("; ");controls.append(review);
     }else{

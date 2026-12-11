@@ -102,7 +102,9 @@ export default async (request) => {
 
     if (!offer) {
       stage = "load_listing_policies";
-      const shippingMethod = body.card?.shippingMethod === "PARCEL" ? "PARCEL" : body.card?.shippingMethod === "ENVELOPE" ? "ENVELOPE" : "";\n      if (!shippingMethod) throw new Error("Choose a shipping method before saving the draft.");\n      const listingPolicies = await resolveListingPolicies(auth, shippingMethod);
+      const shippingMethod = body.card?.shippingMethod === "PARCEL" ? "PARCEL" : body.card?.shippingMethod === "ENVELOPE" ? "ENVELOPE" : "";
+      if (!shippingMethod) throw new Error("Choose a shipping method before saving the draft.");
+      const listingPolicies = await resolveListingPolicies(auth, shippingMethod);
       const { description, inventoryItem } = buildInventoryItem(card);
       stage = "save_inventory_item";
       const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {

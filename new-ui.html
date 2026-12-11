@@ -36,6 +36,21 @@ main{max-width:1000px;margin:38px auto;padding:0 20px}.intro{text-align:center;m
 </main>
 <script>
 const $=id=>document.getElementById(id);let files=[],groups=[];
+async function startCleanSlate(){
+ const marker="dd_clean_slate_v1";
+ if(localStorage.getItem(marker)==="done")return;
+ ["doerfdugout_batch_v1","doerfdugout_batch_backups_v1","doerfdugout_batch_recovery_v1","dd_card_drafts"].forEach(k=>localStorage.removeItem(k));
+ for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith("doerfdugout_sold_comps_v1:"))localStorage.removeItem(k);}
+ await new Promise((resolve,reject)=>{
+  if(!indexedDB){resolve();return;}
+  const req=indexedDB.open("doerfdugout_photos",2);
+  req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("cardPhotos"))db.createObjectStore("cardPhotos");if(!db.objectStoreNames.contains("bulkIntake"))db.createObjectStore("bulkIntake");};
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result;try{const names=["cardPhotos","bulkIntake"].filter(n=>db.objectStoreNames.contains(n));if(!names.length){db.close();resolve();return;}const tx=db.transaction(names,"readwrite");names.forEach(n=>tx.objectStore(n).clear());tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};}catch(e){db.close();reject(e);}};
+ });
+ localStorage.setItem(marker,"done");
+}
+startCleanSlate().then(()=>{show("message","Fresh start ready. Add the photos from your stack.","good")}).catch(()=>show("message","I couldn’t finish clearing the old card workspace. Please reload and try again before adding photos.","error"));
 const stored=localStorage.getItem("dd_workspace_access_code");if(stored)$("accessCode").value=stored;
 $("remember").onclick=()=>{localStorage.setItem("dd_workspace_access_code",$("accessCode").value.trim());show("message","Workspace code saved on this device.","good")};
 function show(id,msg,type=""){const el=$(id);el.textContent=msg;el.className="message "+type;el.style.display="block"}

@@ -3,7 +3,7 @@ import { buildInventoryItem, buildOfferPayload, isSupportedCardCondition, resolv
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MARKETPLACE = "EBAY_US";
-const IMAGE_HOST = /(^|\\.)ebayimg\\.com$/i;
+const IMAGE_HOST = /(^|\.)ebayimg\.com$/i;
 function json(status, body) { return new Response(JSON.stringify(body), { status, headers }); }
 function clean(value, max = 5000) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 async function readJson(response) {

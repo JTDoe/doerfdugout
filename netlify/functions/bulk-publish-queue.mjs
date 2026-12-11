@@ -100,7 +100,7 @@ export default async (request) => {
       const jobs = [];
       for (const entry of blobs) {
         const record = await store.get(entry.key, { type: "json" });
-        if (record) jobs.push({ id: record.id, title: record.card?.title || record.card?.name || "Untitled card", format: record.card?.format || "", status: record.status, scheduledAt: record.scheduledAt, scheduledDate: record.scheduledDate, listingId: record.listingId || null, offerId: record.offerId || null, sku: record.sku || null, offerStatus: record.offerStatus || null, publishedAt: record.publishedAt || null, attempts: Number(record.attempts || 0), lastAttemptAt: record.lastAttemptAt || null, lastError: record.lastError || "" });
+        if (record) jobs.push({ id: record.id, title: record.card?.title || record.card?.name || "Untitled card", format: record.card?.format || "", card: record.card || null, requiresExistingOffer: record.requiresExistingOffer === true, scheduleType: record.scheduleType || "queue", status: record.status, scheduledAt: record.scheduledAt, scheduledDate: record.scheduledDate, listingId: record.listingId || null, offerId: record.offerId || null, sku: record.sku || null, offerStatus: record.offerStatus || null, publishedAt: record.publishedAt || null, attempts: Number(record.attempts || 0), lastAttemptAt: record.lastAttemptAt || null, lastError: record.lastError || "" });
       }
       jobs.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||"")));
       return json(200, { ok: true, jobs });

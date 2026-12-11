@@ -19,7 +19,7 @@ export async function readEbayJson(response) {
   catch { return { raw: raw.slice(0, 500) }; }
 }
 
-export async function resolveListingPolicies(auth) {
+export async function resolveListingPolicies(auth, shippingMethod = "ENVELOPE") {
   const definitions = [
     ["fulfillmentPolicyId", "fulfillment_policy", "fulfillmentPolicies"],
     ["paymentPolicyId", "payment_policy", "paymentPolicies"],
@@ -31,8 +31,10 @@ export async function resolveListingPolicies(auth) {
     const data = await readEbayJson(response);
     if (!response.ok) throw new Error("Could not retrieve eBay " + endpoint.replace("_policy", "") + " policies (" + response.status + "): " + (data.errors?.[0]?.message || data.error || "request failed"));
     const policies = Array.isArray(data[collection]) ? data[collection] : [];
-    const selected = policies.find(policy => policy.default === true || policy.isDefault === true) || (policies.length === 1 ? policies[0] : null);
-    if (!selected?.[field]) throw new Error("No unambiguous active eBay " + endpoint.replace("_policy", "") + " policy was found. No listing was created.");
+    const selected = field === "fulfillmentPolicyId"
+      ? policies.find(policy => { const text = [policy.name, policy.description, policy.shippingServiceType, ...(policy.shippingOptions || []).flatMap(option => [option.optionType, option.costType, ...(option.shippingServices || []).map(service => service.shippingServiceCode)])].filter(Boolean).join(" ").toLowerCase(); return shippingMethod === "ENVELOPE" ? /standard.?envelope|ebay standard envelope|envelope/.test(text) : /parcel|ground advantage|priority mail|usps ground|first.?class package/.test(text); })
+      : policies.find(policy => policy.default === true || policy.isDefault === true) || (policies.length === 1 ? policies[0] : null);
+    if (!selected?.[field]) throw new Error(field === "fulfillmentPolicyId" ? "No active eBay " + (shippingMethod === "ENVELOPE" ? "Standard Envelope" : "parcel") + " shipping policy could be matched. Check the policy name or description in eBay. No listing was created." : "No unambiguous active eBay " + endpoint.replace("_policy", "") + " policy was found. No listing was created.");
     resolved[field] = String(selected[field]);
   }
   return resolved;

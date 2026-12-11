@@ -36,12 +36,14 @@ async function ebayFetch(url, auth, options = {}) {
 }
 
 export default async (request) => {
+  let stage = "request_validation";
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
   try {
     if (!process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "Workspace access is not configured." });
     const body = await request.json();
     if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
 
+    stage = "validate_card";
     const input = body.card || {};
     const card = {
       id: clean(input.id, 100), name: clean(input.name, 120), year: clean(input.year, 10),
@@ -68,9 +70,12 @@ export default async (request) => {
 
     const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
     const sku = "DD-" + (suffix || Date.now().toString());
+    stage = "check_existing_offer";
     const offerStore = getStore("doerfdugout-ebay-offers");
     const recorded = await offerStore.get(sku, { type: "json" });
+    stage = "refresh_ebay_authorization";
     const auth = await getEbayAuth();
+    stage = "search_existing_offer";
     const search = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth);
     if (!search.response.ok) return json(502, { ok: false, stage: "search_existing", error: search.data.errors?.[0]?.message || "eBay could not check for an existing draft. Nothing new was created." });
     const matches = Array.isArray(search.data.offers) ? search.data.offers : [];
@@ -93,14 +98,17 @@ export default async (request) => {
     }
 
     if (!offer) {
+      stage = "load_listing_policies";
       const listingPolicies = await resolveListingPolicies(auth);
       const { description, inventoryItem } = buildInventoryItem(card);
+      stage = "save_inventory_item";
       const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
         body: JSON.stringify(inventoryItem)
       });
       if (!item.response.ok && item.response.status !== 204) return json(502, { ok: false, stage: "inventory_item", error: item.data.errors?.[0]?.message || "eBay could not save the card details." });
+      stage = "create_offer";
       const payload = buildOfferPayload(card, sku, description, listingPolicies);
       const created = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer", auth, {
         method: "POST",
@@ -111,6 +119,7 @@ export default async (request) => {
       offer = { offerId: created.data.offerId };
     }
 
+    stage = "verify_unpublished_offer";
     const verified = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offer.offerId), auth, {
       headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
     });
@@ -132,6 +141,6 @@ export default async (request) => {
       message: "Your eBay draft was saved and verified as unpublished. It is not live."
     });
   } catch (error) {
-    return json(400, { ok: false, error: String(error?.message || "Could not save the eBay draft.").slice(0, 400) });
+    return json(400, { ok: false, stage, error: String(error?.message || "Could not save the eBay draft.").slice(0, 400) });
   }
 };

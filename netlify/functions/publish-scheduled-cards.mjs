@@ -128,50 +128,99 @@ async function publishOne(job, auth, offerStore, queueStore, photoStore, key) {
   await offerStore.setJSON(sku, { offerId: offer.offerId, createdAt: recorded?.createdAt || publishedAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: "PUBLISHED", listingId, publishedAt });
 }
 
+async function updateHeartbeat(controlStore, fields) {
+  const current = await controlStore.get("settings", { type: "json" }) || { enabled: false };
+  await controlStore.setJSON("settings", { ...current, ...fields });
+}
+
 export default async () => {
   const controlStore = getStore("doerfdugout-publish-control");
-  const control = await controlStore.get("settings", { type: "json" });
-  if (control?.enabled !== true) return;
-  const queueStore = getStore("doerfdugout-publish-queue");
-  const offerStore = getStore("doerfdugout-ebay-offers");
-  const photoStore = getStore("doerfdugout-card-photos");
-  const { blobs = [] } = await queueStore.list({ prefix: "job-" });
-  const now = Date.now();
-  const due = [];
-  for (const entry of blobs) {
-    const loaded = await queueStore.getWithMetadata(entry.key, { type: "json" });
-    const job = loaded?.data;
-    if (!job || !["scheduled", "retry", "publishing"].includes(job.status) || new Date(job.scheduledAt).getTime() > now) continue;
-    if (job.status === "publishing" && (!job.lockedAt || now - new Date(job.lockedAt).getTime() < 10 * 60 * 1000)) continue;
-    if (job.nextAttemptAt && new Date(job.nextAttemptAt).getTime() > now) continue;
-    // Claim the job atomically so overlapping invocations cannot publish it twice.
-    try {
-      await queueStore.setJSON(entry.key, { ...job, status: "publishing", lockedAt: new Date().toISOString() }, { onlyIfMatch: loaded.etag });
-      due.push({ key: entry.key, job: { ...job, status: "publishing", lockedAt: new Date().toISOString() } });
-    } catch {}
-    if (due.length >= 3) break;
-  }
-  if (!due.length) return;
-  let auth;
-  try { auth = await getEbayAuth(); }
-  catch (error) {
-    for (const item of due) await queueStore.setJSON(item.key, { ...item.job, status: "retry", attempts: Number(item.job.attempts || 0) + 1, lastError: error.message, nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000).toISOString() });
-    return;
-  }
-  for (const { key, job } of due) {
-    try {
-      await publishOne(job, auth, offerStore, queueStore, photoStore, key);
-    } catch (error) {
-      const attempts = Number(job.attempts || 0) + 1;
-      const permanent = attempts >= 8;
-      const delayMinutes = Math.min(60, Math.pow(2, Math.min(attempts, 6)));
-      await queueStore.setJSON(key, {
-        ...job, status: permanent ? "failed" : "retry", attempts,
-        lastError: String(error.message || "Publishing failed").slice(0, 400),
-        nextAttemptAt: permanent ? null : new Date(Date.now() + delayMinutes * 60 * 1000).toISOString(),
-        lastAttemptAt: new Date().toISOString()
+  const startedAt = new Date().toISOString();
+  try {
+    const control = await controlStore.get("settings", { type: "json" });
+    if (control?.enabled !== true) {
+      await updateHeartbeat(controlStore, {
+        lastSchedulerRunAt: startedAt,
+        lastSchedulerStatus: "paused",
+        lastSchedulerMessage: "Scheduler checked; automatic publishing is paused.",
+        lastSchedulerDueCount: 0
       });
+      return;
     }
+    await updateHeartbeat(controlStore, {
+      lastSchedulerRunAt: startedAt,
+      lastSchedulerStatus: "running",
+      lastSchedulerMessage: "Scheduler is checking for due listings."
+    });
+    const queueStore = getStore("doerfdugout-publish-queue");
+    const offerStore = getStore("doerfdugout-ebay-offers");
+    const photoStore = getStore("doerfdugout-card-photos");
+    const { blobs = [] } = await queueStore.list({ prefix: "job-" });
+    const now = Date.now();
+    const due = [];
+    for (const entry of blobs) {
+      const loaded = await queueStore.getWithMetadata(entry.key, { type: "json" });
+      const job = loaded?.data;
+      if (!job || !["scheduled", "retry", "publishing"].includes(job.status) || new Date(job.scheduledAt).getTime() > now) continue;
+      if (job.status === "publishing" && (!job.lockedAt || now - new Date(job.lockedAt).getTime() < 10 * 60 * 1000)) continue;
+      if (job.nextAttemptAt && new Date(job.nextAttemptAt).getTime() > now) continue;
+      try {
+        const lockedAt = new Date().toISOString();
+        await queueStore.setJSON(entry.key, { ...job, status: "publishing", lockedAt }, { onlyIfMatch: loaded.etag });
+        due.push({ key: entry.key, job: { ...job, status: "publishing", lockedAt } });
+      } catch {}
+      if (due.length >= 3) break;
+    }
+    if (!due.length) {
+      await updateHeartbeat(controlStore, {
+        lastSchedulerStatus: "completed",
+        lastSchedulerMessage: "Scheduler checked; no listings are due.",
+        lastSchedulerDueCount: 0
+      });
+      return;
+    }
+    let auth;
+    try { auth = await getEbayAuth(); }
+    catch (error) {
+      for (const item of due) await queueStore.setJSON(item.key, { ...item.job, status: "retry", attempts: Number(item.job.attempts || 0) + 1, lastError: error.message, nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000).toISOString() });
+      await updateHeartbeat(controlStore, {
+        lastSchedulerStatus: "error",
+        lastSchedulerMessage: "Due listings were held for retry because eBay authorization could not be refreshed.",
+        lastSchedulerDueCount: due.length
+      });
+      return;
+    }
+    let publishedCount = 0, failedCount = 0;
+    for (const { key, job } of due) {
+      try {
+        await publishOne(job, auth, offerStore, queueStore, photoStore, key);
+        publishedCount++;
+      } catch (error) {
+        failedCount++;
+        const attempts = Number(job.attempts || 0) + 1;
+        const permanent = attempts >= 8;
+        const delayMinutes = Math.min(60, Math.pow(2, Math.min(attempts, 6)));
+        await queueStore.setJSON(key, {
+          ...job, status: permanent ? "failed" : "retry", attempts,
+          lastError: String(error.message || "Publishing failed").slice(0, 400),
+          nextAttemptAt: permanent ? null : new Date(Date.now() + delayMinutes * 60 * 1000).toISOString(),
+          lastAttemptAt: new Date().toISOString()
+        });
+      }
+    }
+    await updateHeartbeat(controlStore, {
+      lastSchedulerStatus: failedCount ? "completed_with_errors" : "completed",
+      lastSchedulerMessage: failedCount
+        ? "Scheduler checked " + due.length + " due listing(s); " + failedCount + " need attention or retry."
+        : "Scheduler checked " + due.length + " due listing(s); " + publishedCount + " processed successfully.",
+      lastSchedulerDueCount: due.length
+    });
+  } catch (error) {
+    await updateHeartbeat(controlStore, {
+      lastSchedulerStatus: "error",
+      lastSchedulerMessage: String(error.message || "Scheduler encountered an error.").slice(0, 240)
+    });
+    throw error;
   }
 };
 

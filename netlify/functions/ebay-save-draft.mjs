@@ -79,6 +79,19 @@ export default async (request) => {
     if (recorded?.offerId && !offer) return json(409, { ok: false, error: "A previous eBay draft is recorded but could not be found. No replacement was created." });
     if (recorded?.offerId && offer && offer.offerId !== recorded.offerId) return json(409, { ok: false, error: "The eBay offer does not match the saved record. Manual review is required." });
 
+    if (offer) {
+      const verifiedExisting = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offer.offerId), auth, {
+        headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+      });
+      if (!verifiedExisting.response.ok) return json(502, { ok: false, stage: "verify_existing_offer", offerId: offer.offerId, error: "An eBay offer already exists, but its status could not be verified. Check eBay before retrying." });
+      if (verifiedExisting.data.status === "PUBLISHED") {
+        await offerStore.setJSON(sku, { ...(recorded || {}), offerId: offer.offerId, cardId: card.id, title: recorded?.title || card.title, format: verifiedExisting.data.format || recorded?.format || card.format, price: card.price, status: "PUBLISHED", listingId: verifiedExisting.data.listingId || recorded?.listingId || null });
+        return json(409, { ok: false, published: true, offerId: offer.offerId, error: "This eBay offer is already published. It was not changed." });
+      }
+      if (verifiedExisting.data.status !== "UNPUBLISHED") return json(409, { ok: false, offerId: offer.offerId, status: verifiedExisting.data.status || "UNKNOWN", error: "An existing eBay offer has an unexpected status. Manual review is required." });
+      if (!recorded?.offerId) return json(409, { ok: false, existing: true, offerId: offer.offerId, status: "UNPUBLISHED", error: "An unpublished eBay offer already exists for this card. No changes were made. Check your eBay drafts before trying again." });
+    }
+
     if (!offer) {
       const listingPolicies = await resolveListingPolicies(auth);
       const { description, inventoryItem } = buildInventoryItem(card);

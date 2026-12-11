@@ -104,6 +104,27 @@ export default async (request) => {
       jobs.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||"")));
       return json(200, { ok: true, jobs });
     }
+    if (body.action === "update") {
+      if (!Array.isArray(body.jobs) || body.jobs.length !== 1) return json(400, { ok: false, error: "Update one scheduled card at a time." });
+      const job = safeJob(body.jobs[0]);
+      const key = "job-" + job.id;
+      const existing = await store.get(key, { type: "json" });
+      if (!existing || !["scheduled", "retry"].includes(existing.status)) return json(409, { ok: false, error: "This listing has already started publishing or is no longer editable." });
+      const { blobs = [] } = await store.list({ prefix: "job-" });
+      const counts = new Map();
+      for (const entry of blobs) {
+        if (entry.key === key) continue;
+        const record = await store.get(entry.key, { type: "json" });
+        if (record && !["cancelled", "published", "failed"].includes(record.status)) {
+          const date = record.scheduledDate || String(record.scheduledAt || "").slice(0, 10);
+          if (date) counts.set(date, (counts.get(date) || 0) + 1);
+        }
+      }
+      const dailyLimit = Math.max(1, Math.min(10, Number(body.dailyLimit) || 8));
+      if ((counts.get(job.scheduledDate) || 0) >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + "." });
+      await store.setJSON(key, { ...job, status: "scheduled", attempts: existing.attempts || 0, createdAt: existing.createdAt, updatedAt: new Date().toISOString() });
+      return json(200, { ok: true, updated: true, scheduledAt: job.scheduledAt, message: "Your schedule was updated. No eBay listing has been created yet." });
+    }
     if (body.action === "cancel") {
       const ids = Array.isArray(body.ids) ? body.ids.slice(0, 40) : [];
       let cancelled = 0;

@@ -2602,7 +2602,28 @@ async function confirmBulkSchedule(){
     persistBatch();renderBatch();$("bulkScheduleReview").hidden=true;status.textContent=data.queued+" eBay drafts created and verified as unpublished. They are on your schedule; automatic publishing must be enabled before they can go live.";
     $("statusLine").textContent=data.queued+" cards are saved as unpublished eBay drafts and added to the schedule. No listings are live yet.";
     activeBulkOrderId=null;
-  }catch(error){status.textContent="Schedule not confirmed: "+(error.message||"Unexpected error")+". No cards were added to the server queue unless the server confirmed the request."; }
+  }catch(error){
+    let recovered=0;
+    try{
+      const accessCode=$("appAccessCode").value.trim();
+      const check=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"list",accessCode})});
+      const checked=await check.json();
+      if(check.ok&&checked.ok){
+        const saved=new Map((checked.jobs||[]).map(job=>[job.id,job]));
+        eligible.forEach(item=>{
+          const existing=saved.get(item.id);if(!existing)return;
+          item.publishJobId=item.id;item.bulkScheduleConfirmed=true;item.scheduledAt=existing.scheduledAt;item.scheduledDate=existing.scheduledDate;
+          item.status=existing.status==="published"?"Published":existing.status==="failed"?"Publishing failed":existing.status==="retry"?"Retrying":existing.status==="cancelled"?"Cancelled":"Scheduled";
+          if(existing.offerId)item.offerId=existing.offerId;if(existing.listingId)item.listingId=existing.listingId;
+          recovered++;
+        });
+        if(recovered){persistBatch();renderBatch();}
+      }
+    }catch(recoveryError){/* Keep the original failure visible; saved server records can be recovered on the next attempt. */}
+    status.textContent=recovered
+      ?"The batch was interrupted, but "+recovered+" completed card(s) were safely saved and recovered. No duplicate drafts were created. Click Post Ready Listings again to continue the remaining cards."
+      :"The batch was interrupted: "+(error.message||"Unexpected error")+". Your local cards and photos are still in the queue. You can retry safely; completed server-side cards will be recognized.";
+  }
   finally{button.disabled=false;button.textContent="Confirm bulk schedule";}
 }
 $("reviewBulkScheduleButton")?.addEventListener("click",()=>{document.querySelector('.top-nav [data-nav="processing"]')?.click();renderBulkScheduleReview();$("bulkScheduleReview")?.scrollIntoView({behavior:"smooth",block:"start"});});

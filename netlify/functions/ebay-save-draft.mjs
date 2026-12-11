@@ -77,7 +77,10 @@ export default async (request) => {
     const auth = await getEbayAuth();
     stage = "search_existing_offer";
     const search = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth);
-    if (!search.response.ok) { const detail = search.data.errors?.[0]?.message || search.data.error_description || search.data.error || search.data.raw || "No response details supplied."; return json(502, { ok: false, stage: "search_existing", ebayHttpStatus: search.response.status, error: "eBay offer lookup failed (HTTP " + search.response.status + "): " + String(detail).slice(0, 300) + ". No new offer was created." }); }
+    const searchError = search.data.errors?.[0] || {};
+    const noExistingOffer = search.response.status === 404 && Number(searchError.errorId) === 25713;
+    if (!search.response.ok && !noExistingOffer) { const detail = searchError.message || search.data.error_description || search.data.error || search.data.raw || "No response details supplied."; return json(502, { ok: false, stage: "search_existing", ebayHttpStatus: search.response.status, ebayErrorId: searchError.errorId || null, error: "eBay offer lookup failed (HTTP " + search.response.status + "): " + String(detail).slice(0, 300) + ". No new offer was created." }); }
+    if (noExistingOffer && recorded?.offerId) return json(409, { ok: false, stage: "search_existing", ebayHttpStatus: 404, error: "A previous eBay draft is recorded but eBay could not find its offer. No replacement was created; manual review is required." });
     const matches = Array.isArray(search.data.offers) ? search.data.offers : [];
     let offer = matches.find(item => recorded?.offerId && item.offerId === recorded.offerId) || (matches.length === 1 ? matches[0] : null);
     if (matches.length > 1 && !offer) return json(409, { ok: false, error: "More than one eBay offer exists for this card. Please review it in eBay before trying again." });

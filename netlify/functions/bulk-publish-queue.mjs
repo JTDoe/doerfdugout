@@ -1,5 +1,5 @@
 import { getStore } from "@netlify/blobs";
-import { buildInventoryItem, buildOfferPayload, isSupportedCardCondition, resolveListingPolicies } from "./lib/ebay-listing.js";
+import { isSupportedCardCondition } from "./lib/ebay-listing.js";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const MARKETPLACE = "EBAY_US";
@@ -85,53 +85,6 @@ function safeJob(job) {
   };
 }
 
-// Create and verify an eBay offer without publishing it. This function intentionally
-// contains no call to the eBay /publish endpoint.
-async function createHeldOffer(job, auth, offerStore) {
-  const card = job.card;
-  const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
-  const sku = "DD-" + (suffix || card.id);
-  const recorded = await offerStore.get(sku, { type: "json" });
-  const search = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth);
-  if (!search.response.ok) throw new Error(card.title + ": eBay could not check existing offers. No new offer was created.");
-  const matches = Array.isArray(search.data.offers) ? search.data.offers : [];
-  let offer = matches.find(item => recorded?.offerId && item.offerId === recorded.offerId) || (matches.length === 1 ? matches[0] : null);
-  if (matches.length > 1 && !offer) throw new Error(card.title + ": multiple eBay offers exist for this card. Manual review is required.");
-  if (recorded?.offerId && !offer) throw new Error(card.title + ": a previously recorded offer was not returned by eBay. No replacement was created.");
-  if (recorded?.offerId && offer && offer.offerId !== recorded.offerId) throw new Error(card.title + ": the eBay offer ID does not match the saved record.");
-  if (offer?.status === "PUBLISHED") throw new Error(card.title + ": this offer is already live on eBay. It cannot be added as a held draft.");
-  if (!offer) {
-    const listingPolicies = await resolveListingPolicies(auth);
-    const { description, inventoryItem } = buildInventoryItem(card);
-    const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
-      body: JSON.stringify(inventoryItem)
-    });
-    if (!item.response.ok && item.response.status !== 204) throw new Error(item.data.errors?.[0]?.message || (card.title + ": eBay could not save the inventory item."));
-    const payload = buildOfferPayload(card, sku, description, listingPolicies);
-    const created = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer", auth, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
-      body: JSON.stringify(payload)
-    });
-    if (!created.response.ok || !created.data.offerId) throw new Error(created.data.errors?.[0]?.message || (card.title + ": eBay could not create the held offer."));
-    offer = { offerId: created.data.offerId, status: "UNPUBLISHED" };
-  }
-  const verified = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offer.offerId), auth, {
-    headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
-  });
-  if (!verified.response.ok) throw new Error(card.title + ": eBay created/found the offer but verification failed. Do not recreate it.");
-  if (verified.data.status === "PUBLISHED") throw new Error(card.title + ": eBay reports this offer is already published.");
-  if (verified.data.status !== "UNPUBLISHED") throw new Error(card.title + ": eBay returned unexpected offer status " + String(verified.data.status || "unknown") + ".");
-  const record = {
-    offerId: offer.offerId, createdAt: recorded?.createdAt || new Date().toISOString(),
-    cardId: card.id, title: card.title, format: card.format, price: card.price,
-    status: "UNPUBLISHED", sku
-  };
-  await offerStore.setJSON(sku, record);
-  return { offerId: offer.offerId, sku, status: "UNPUBLISHED" };
-}
 
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
@@ -188,22 +141,15 @@ export default async (request) => {
       counts.set(job.scheduledDate, count + 1);
     }
 
-    // Create and checkpoint each card independently. If the batch is interrupted,
-    // completed cards remain visible to the next "Post Ready Listings" attempt.
-    // Offers remain UNPUBLISHED until the separate scheduled-publishing worker runs.
-    const auth = await getEbayAuth();
-    const offerStore = getStore("doerfdugout-ebay-offers");
+    // Save the schedule in DoerfDugout only. Do not create an eBay inventory item
+    // or offer until the scheduled publisher claims this job at its due time.
     for (const job of jobs) {
-      const held = await createHeldOffer(job, auth, offerStore);
-      job.offerId = held.offerId;
-      job.sku = held.sku;
-      job.offerStatus = held.status;
       await store.setJSON("job-" + job.id, job, { onlyIfNew: true });
     }
     return json(201, {
       ok: true, queued: jobs.length,
-      jobs: jobs.map(job => ({ id: job.id, status: job.status, scheduledAt: job.scheduledAt, offerId: job.offerId, sku: job.sku, offerStatus: job.offerStatus })),
-      message: "eBay offers were created and verified as UNPUBLISHED. They will remain held until their scheduled publishing time."
+      jobs: jobs.map(job => ({ id: job.id, status: job.status, scheduledAt: job.scheduledAt })),
+      message: "Cards are saved in your DoerfDugout schedule. Nothing has been created in eBay yet."
     });
   } catch (error) {
     return json(400, { ok: false, error: error.message || "Could not create held offers and save the publishing schedule." });

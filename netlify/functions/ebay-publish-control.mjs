@@ -68,8 +68,9 @@ export default async (request) => {
     const auth = await getAuth();
     let policyCheck;
     try {
-      const policies = await resolveListingPolicies(auth);
-      policyCheck = { name: "Business policies", ok: true, detail: "Active payment, fulfillment, and return policies resolved from your eBay account.", policies };
+      const envelopePolicies = await resolveListingPolicies(auth, "ENVELOPE");
+      const parcelPolicies = await resolveListingPolicies(auth, "PARCEL");
+      policyCheck = { name: "Business policies", ok: true, detail: "Active payment, Standard Envelope, Ground Advantage, and return policies resolved from your eBay account.", policies: { envelope: envelopePolicies, parcel: parcelPolicies } };
     } catch (error) {
       policyCheck = { name: "Business policies", ok: false, detail: error.message };
     }

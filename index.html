@@ -1571,6 +1571,7 @@ async function uploadPhotoToEbay(file, side) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      accessCode: $("appAccessCode").value.trim(),
       fileName: (file.name || side + "-card-photo").replace(/\.[^.]+$/, ".jpg"),
       contentType: "image/jpeg",
       imageBase64
@@ -2567,7 +2568,7 @@ function renderBulkScheduleReview(){
 }
 async function uploadBulkPhotoToEbay(file,cardId,side){
   const dataUrl=await fileToGroupingDataUrl(file);const imageBase64=dataUrl.split(",")[1]||"";
-  const response=await fetch("/.netlify/functions/ebay-image-upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:cardId+"-"+side+".jpg",contentType:"image/jpeg",imageBase64})});
+  const response=await fetch("/.netlify/functions/ebay-image-upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode:$("appAccessCode").value.trim(),fileName:cardId+"-"+side+".jpg",contentType:"image/jpeg",imageBase64})});
   const data=await response.json();if(!response.ok||!data.ok||!data.imageUrl)throw new Error(data.error||"eBay photo upload failed.");return data.imageUrl;
 }
 function findAvailableQueueDate(startKey,counts,format,destination){

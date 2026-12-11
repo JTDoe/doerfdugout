@@ -46,8 +46,10 @@ const DRAFT_DB="DoerfDugoutRebuild",DRAFT_STORE="drafts";
 async function publishingControl(action){const code=$("accessCode").value.trim();if(!code)throw new Error("Enter your workspace access code above first.");const response=await fetch("/.netlify/functions/ebay-publish-control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode:code,action})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"Publishing setup request failed.");return data;}
 async function refreshPublishingStatus(){try{const data=await publishingControl("status");const state=data.enabled?"Automatic publishing is enabled. Scheduled cards will publish when due.":"Automatic publishing is paused. Scheduled cards are saved but will not publish.";const run=data.lastSchedulerRunAt?" Last scheduler check: "+new Date(data.lastSchedulerRunAt).toLocaleString()+" ("+(data.lastSchedulerStatus||"unknown") + "). "+(data.lastSchedulerMessage||""):" Scheduler has not reported a run yet; allow a minute after deployment."; $("publishingStatus").textContent=state+run;}catch(error){$("publishingStatus").textContent=error.message||"Could not check publishing status.";}}
 async function changeScheduledTime(job,mode){if(!job.card){alert("Card details are unavailable. Refresh the schedule and try again.");return false;}if(mode==="instant"&&!window.confirm("Publish this card as soon as the next scheduled publishing check runs?"))return false;try{let at;if(mode==="queue")at=await getNextQueueDate($("accessCode").value.trim());else if(mode==="sunday"){at=new Date();const days=(7-at.getDay())%7||7;at.setDate(at.getDate()+days);at=centralDateTime(at);}else at=new Date();const scheduledDate=at.getFullYear()+"-"+String(at.getMonth()+1).padStart(2,"0")+"-"+String(at.getDate()).padStart(2,"0");const response=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode:$("accessCode").value.trim(),action:"update",dailyLimit:8,jobs:[{card:job.card,requiresExistingOffer:job.requiresExistingOffer===true,scheduleType:mode,scheduledAt:at.toISOString(),scheduledDate}]})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"Could not change this listing schedule.");job.scheduledAt=data.scheduledAt||at.toISOString();job.scheduledDate=scheduledDate;job.scheduleType=mode;const local=(await readDraftRecords()).find(x=>x.id===job.id);if(local){local.scheduledAt=job.scheduledAt;local.scheduleType=mode;local.scheduleStatus="scheduled";await saveDraftRecords([local]);}return true;}catch(error){alert(error.message||"Could not change this listing schedule.");return false;}}
+const scheduledPhotoUrls=[];
 async function refreshSchedule(){
  const root=$("scheduleList"),button=$("refreshSchedule"),stamp=$("scheduleUpdated");
+ releasePhotoUrls(scheduledPhotoUrls);
  if(button)button.disabled=true;
  try{
   const accessCode=$("accessCode").value.trim();
@@ -57,12 +59,20 @@ async function refreshSchedule(){
   if(!response.ok||!data.ok)throw new Error(data.error||"Could not load the listing schedule.");
   root.replaceChildren();
   const jobs=data.jobs||[];
+  const localRecords=await readDraftRecords();
   if(!jobs.length){const p=document.createElement("p");p.className="hint";p.textContent="Nothing is scheduled yet.";root.append(p);}
   const labels={scheduled:"Scheduled",publishing:"Publishing now",retry:"Retry scheduled",published:"Live on eBay",failed:"Needs attention",cancelled:"Cancelled"};
   jobs.forEach(job=>{
-   const card=document.createElement("div");card.className="card";card.style.marginTop="10px";
-   const title=document.createElement("strong");title.textContent=job.title||"Untitled card";card.append(title);
-   const status=document.createElement("p");status.className="hint";status.textContent=(labels[job.status]||job.status||"Unknown")+" · "+(job.scheduledAt?new Date(job.scheduledAt).toLocaleString():"No scheduled time");card.append(status);
+   const card=document.createElement("div");card.className="card scheduled-card";card.style.marginTop="10px";
+   const localRecord=localRecords.find(record=>record.id===job.id);
+   const heading=document.createElement("div");heading.className="saved-card-heading";
+   const identity=document.createElement("div");identity.className="saved-card-identity";
+   const front=localRecord?.photos?.find(photo=>photo.role==="front")||localRecord?.photos?.[0];
+   if(front){const thumb=document.createElement("img");thumb.className="saved-card-thumb";thumb.alt="";thumb.loading="lazy";if(front.dataUrl)thumb.src=front.dataUrl;else if(front.blob){try{thumb.src=URL.createObjectURL(front.blob);scheduledPhotoUrls.push(thumb.src);}catch{thumb.hidden=true;}}else thumb.hidden=true;thumb.onerror=()=>{thumb.hidden=true;};identity.append(thumb);}
+   const summary=document.createElement("div");summary.className="saved-card-summary";
+   const title=document.createElement("strong");title.textContent=job.title||"Untitled card";summary.append(title);
+   const status=document.createElement("p");status.className="hint";status.textContent=(labels[job.status]||job.status||"Unknown")+" · "+(job.scheduledAt?new Date(job.scheduledAt).toLocaleString():"No scheduled time");summary.append(status);
+   identity.append(summary);heading.append(identity);card.append(heading);
    if(job.status==="published"){
     const details=document.createElement("p");details.className="hint";details.textContent="Published "+(job.publishedAt?new Date(job.publishedAt).toLocaleString():"")+(job.listingId?" · eBay item "+job.listingId:"");card.append(details);
     if(job.listingId){const link=document.createElement("a");link.href="https://www.ebay.com/itm/"+encodeURIComponent(job.listingId);link.target="_blank";link.rel="noopener noreferrer";link.textContent="View live eBay listing";card.append(link);}

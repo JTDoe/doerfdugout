@@ -188,8 +188,9 @@ export default async (request) => {
       counts.set(job.scheduledDate, count + 1);
     }
 
-    // Draft creation happens only after schedule validation. If one card fails,
-    // any earlier eBay drafts remain unpublished and are safely reused on retry.
+    // Create and checkpoint each card independently. If the batch is interrupted,
+    // completed cards remain visible to the next "Post Ready Listings" attempt.
+    // Offers remain UNPUBLISHED until the separate scheduled-publishing worker runs.
     const auth = await getEbayAuth();
     const offerStore = getStore("doerfdugout-ebay-offers");
     for (const job of jobs) {
@@ -197,8 +198,8 @@ export default async (request) => {
       job.offerId = held.offerId;
       job.sku = held.sku;
       job.offerStatus = held.status;
+      await store.setJSON("job-" + job.id, job, { onlyIfNew: true });
     }
-    for (const job of jobs) await store.setJSON("job-" + job.id, job, { onlyIfNew: true });
     return json(201, {
       ok: true, queued: jobs.length,
       jobs: jobs.map(job => ({ id: job.id, status: job.status, scheduledAt: job.scheduledAt, offerId: job.offerId, sku: job.sku, offerStatus: job.offerStatus })),

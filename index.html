@@ -1060,6 +1060,28 @@ body>main>.intro .pill{margin-top:7px}
 @media(max-width:900px){#salesTracker #salesSummary{grid-template-columns:repeat(3,minmax(0,1fr))}#listingSchedule #scheduleSummary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){body>main>.intro{padding-bottom:17px}#salesTracker #salesSummary{grid-template-columns:repeat(2,minmax(0,1fr))}#expensesTracker .fields{grid-template-columns:1fr}#offers>.panel-body,#expensesTracker>.panel-body,#listingSchedule>.panel-body{padding:17px}}
 
+
+/* Focused batch intake: one primary action, secondary controls tucked away. */
+main[data-view="listing"] .beginner-steps,
+main[data-view="listing"]>.listing-workflow{display:none!important}
+#listingModeChooser .panel-head .muted{display:none}
+#listingModeChooser .panel-head h2{font-size:21px;letter-spacing:-.025em}
+#listingModeChooser .beginner-lead{max-width:720px;font-size:14px;line-height:1.55;color:#c5c2bb}
+#bulkIntake{border-color:#49433d;background:#1b1d20}
+#bulkIntake>summary{padding:19px 21px!important}
+#bulkIntake .panel-body{padding:20px}
+#bulkPhotoFiles{min-height:48px;padding:10px;background:#131518;border:1px solid #494d53;border-radius:10px}
+#bulkIntake .batch-primary-action{margin:16px 0 8px}
+#bulkSuggestGroups{min-height:48px;min-width:220px;padding:12px 24px;font-size:14px;font-weight:800}
+#bulkIntake .intake-helper{max-width:760px;line-height:1.55;color:#b9b6ae}
+#bulkIntake .intake-tools{margin-top:14px;border-top:1px solid #34383e;padding-top:12px}
+#bulkIntake .intake-tools>summary{color:#aaa9a4;font-size:12px}
+#bulkIntake .batch-list{margin-top:18px}
+#bulkIntake .batch-row{background:#202226;border-color:#3a3e44}
+#testModeBar{padding:9px 12px;border-color:#45413c;background:#191a1c}
+#testModeDescription{font-size:11px}
+#aiAccessCodeField{padding:10px 12px}
+@media(max-width:700px){#bulkSuggestGroups{width:100%}#bulkIntake .panel-body{padding:14px}}
 </style>
 </head>
 <body>
@@ -3486,25 +3508,3 @@ function setListingMode(mode){
 
 
 </body></html>
-
-/* Focused batch intake: one primary action, secondary controls tucked away. */
-main[data-view="listing"] .beginner-steps,
-main[data-view="listing"]>.listing-workflow{display:none!important}
-#listingModeChooser .panel-head .muted{display:none}
-#listingModeChooser .panel-head h2{font-size:21px;letter-spacing:-.025em}
-#listingModeChooser .beginner-lead{max-width:720px;font-size:14px;line-height:1.55;color:#c5c2bb}
-#bulkIntake{border-color:#49433d;background:#1b1d20}
-#bulkIntake>summary{padding:19px 21px!important}
-#bulkIntake .panel-body{padding:20px}
-#bulkPhotoFiles{min-height:48px;padding:10px;background:#131518;border:1px solid #494d53;border-radius:10px}
-#bulkIntake .batch-primary-action{margin:16px 0 8px}
-#bulkSuggestGroups{min-height:48px;min-width:220px;padding:12px 24px;font-size:14px;font-weight:800}
-#bulkIntake .intake-helper{max-width:760px;line-height:1.55;color:#b9b6ae}
-#bulkIntake .intake-tools{margin-top:14px;border-top:1px solid #34383e;padding-top:12px}
-#bulkIntake .intake-tools>summary{color:#aaa9a4;font-size:12px}
-#bulkIntake .batch-list{margin-top:18px}
-#bulkIntake .batch-row{background:#202226;border-color:#3a3e44}
-#testModeBar{padding:9px 12px;border-color:#45413c;background:#191a1c}
-#testModeDescription{font-size:11px}
-#aiAccessCodeField{padding:10px 12px}
-@media(max-width:700px){#bulkSuggestGroups{width:100%}#bulkIntake .panel-body{padding:14px}}

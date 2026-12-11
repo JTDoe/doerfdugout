@@ -18,7 +18,7 @@ export default async(request)=>{
    const bytes=Buffer.from(encoded,"base64");
    if(!bytes.length||bytes.length>3*1024*1024)return json(413,{ok:false,error:"Each compressed photo must be no larger than 3 MB."});
    const key="card-"+id+"-"+side;
-   await store.set(key,encoded,{metadata:{contentType:type,cardId:id,side}});
+   await store.setJSON(key,{imageBase64:encoded,contentType:type,cardId:id,side});
    refs[side]=key;
   }
   return json(201,{ok:true,photoRefs:refs});

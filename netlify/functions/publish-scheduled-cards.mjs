@@ -40,10 +40,29 @@ async function ebayFetch(url, auth, options = {}) {
   const data = await readJson(response);
   return { response, data };
 }
-async function publishOne(job, auth, offerStore, queueStore, key) {
+async function uploadScheduledPhoto(photoStore, ref, auth) {
+  const saved = await photoStore.get(ref, { type: "json" });
+  if (!saved?.imageBase64 || !saved?.contentType) throw new Error("A saved card photo is missing. The listing was not published.");
+  const bytes = Buffer.from(saved.imageBase64, "base64");
+  const form = new FormData();
+  form.append("image", new Blob([bytes], { type: saved.contentType }), ref + ".jpg");
+  const response = await fetch("https://apim.ebay.com/commerce/media/v1_beta/image/create_image_from_file", {
+    method: "POST", headers: { Authorization: auth.Authorization, Accept: "application/json" }, body: form
+  });
+  const data = await readJson(response);
+  if (!response.ok || !data.imageUrl) throw new Error(data.errors?.[0]?.message || "eBay could not upload a saved card photo.");
+  return data.imageUrl;
+}
+async function publishOne(job, auth, offerStore, queueStore, photoStore, key) {
   const card = job.card;
   if (!card || !isSupportedCardCondition(card.condition)) throw new Error("Card condition is missing or unsupported.");
-  if (!card.photoUrls?.front || !card.photoUrls?.back) throw new Error("Both front and back eBay photos are required.");
+  if (!card.photoRefs?.front || !card.photoRefs?.back) throw new Error("Both saved card photos are required.");
+  if (!card.photoUrls?.front || !card.photoUrls?.back) {
+    const front = await uploadScheduledPhoto(photoStore, card.photoRefs.front, auth);
+    const back = await uploadScheduledPhoto(photoStore, card.photoRefs.back, auth);
+    card.photoUrls = { front, back };
+    await queueStore.setJSON(key, { ...job, card, status: "publishing", lastAttemptAt: new Date().toISOString() });
+  }
   const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
   const sku = "DD-" + (suffix || card.id);
   const recorded = await offerStore.get(sku, { type: "json" });
@@ -112,6 +131,7 @@ export default async () => {
   if (control?.enabled !== true) return;
   const queueStore = getStore("doerfdugout-publish-queue");
   const offerStore = getStore("doerfdugout-ebay-offers");
+  const photoStore = getStore("doerfdugout-card-photos");
   const { blobs = [] } = await queueStore.list({ prefix: "job-" });
   const now = Date.now();
   const due = [];
@@ -137,7 +157,7 @@ export default async () => {
   }
   for (const { key, job } of due) {
     try {
-      await publishOne(job, auth, offerStore, queueStore, key);
+      await publishOne(job, auth, offerStore, queueStore, photoStore, key);
     } catch (error) {
       const attempts = Number(job.attempts || 0) + 1;
       const permanent = attempts >= 8;

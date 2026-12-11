@@ -69,7 +69,12 @@ async function publishOne(job, auth, offerStore, queueStore, photoStore, key) {
   const search = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth);
   // eBay returns 204 No Content when the SKU has no existing offers. That is a
   // valid empty result for a new card, not a publishing failure.
-  if (!search.response.ok && search.response.status !== 204) {
+  // A 404 from the SKU offer search can mean this SKU has no offer yet.
+  // Treat it as an empty result only when DoerfDugout has no previously
+  // recorded offer ID to protect. If an ID was recorded, the checks below
+  // deliberately stop and require manual review rather than creating a duplicate.
+  const noRecordedOffer = !recorded?.offerId && !job.offerId;
+  if (!search.response.ok && search.response.status !== 204 && !(search.response.status === 404 && noRecordedOffer)) {
     const detail = search.data.errors?.[0]?.message || search.data.error || search.data.message || "No additional detail returned by eBay.";
     throw new Error("eBay offer lookup failed (HTTP " + search.response.status + "): " + String(detail).slice(0, 240));
   }

@@ -68,8 +68,8 @@ function safeJob(job) {
   if (!["AUCTION", "FIXED_PRICE"].includes(format) || !Number.isFinite(price) || price <= 0) throw new Error("A card has an invalid listing format or price.");
   if (format === "AUCTION" && clean(card.duration || "DAYS_7", 20) !== "DAYS_7") throw new Error("DoerfDugout bulk auctions must use the approved 7-day duration.");
   if (!Number.isFinite(scheduledAt.getTime())) throw new Error("A card has an invalid scheduled publishing time.");
-  const photoUrls = card.photoUrls || {};
-  if (!validImage(photoUrls.front) || !validImage(photoUrls.back)) throw new Error("Both front and back photos must be uploaded to eBay before confirming the schedule.");
+  const photoRefs = card.photoRefs || {};
+  if (!/^card-[A-Za-z0-9_-]+-front$/.test(String(photoRefs.front || "")) || !/^card-[A-Za-z0-9_-]+-back$/.test(String(photoRefs.back || ""))) throw new Error("Both card photos must be saved securely before confirming the schedule.");
   return {
     id, card: {
       id, name: clean(card.name, 120), year: clean(card.year, 10), set: clean(card.set, 120),
@@ -77,7 +77,7 @@ function safeJob(job) {
       title: clean(card.title, 80), description: clean(card.description, 4000),
       condition: clean(card.condition, 40), format, price, duration: format === "AUCTION" ? "DAYS_7" : "", weight: clean(card.weight, 30) || "3 oz",
       shippingMethod: card.shippingMethod === "PARCEL" ? "PARCEL" : card.shippingMethod === "ENVELOPE" ? "ENVELOPE" : "",
-      photoUrls: { front: photoUrls.front, back: photoUrls.back }
+      photoRefs: { front: photoRefs.front, back: photoRefs.back }
     },
     scheduleType: clean(job.scheduleType, 20) || "standard",
     scheduledAt: scheduledAt.toISOString(),
@@ -153,6 +153,6 @@ export default async (request) => {
       message: "Cards are saved in your DoerfDugout schedule. Nothing has been created in eBay yet."
     });
   } catch (error) {
-    return json(400, { ok: false, error: error.message || "Could not create held offers and save the publishing schedule." });
+    return json(400, { ok: false, error: error.message || "Could not save the publishing schedule." });
   }
 };

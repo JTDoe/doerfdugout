@@ -67,7 +67,12 @@ async function publishOne(job, auth, offerStore, queueStore, photoStore, key) {
   const sku = "DD-" + (suffix || card.id);
   const recorded = await offerStore.get(sku, { type: "json" });
   const search = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth);
-  if (!search.response.ok) throw new Error("eBay could not check existing offers for this card.");
+  // eBay returns 204 No Content when the SKU has no existing offers. That is a
+  // valid empty result for a new card, not a publishing failure.
+  if (!search.response.ok && search.response.status !== 204) {
+    const detail = search.data.errors?.[0]?.message || search.data.error || search.data.message || "No additional detail returned by eBay.";
+    throw new Error("eBay offer lookup failed (HTTP " + search.response.status + "): " + String(detail).slice(0, 240));
+  }
   const matches = Array.isArray(search.data.offers) ? search.data.offers : [];
   let offer = matches.find(item => recorded?.offerId && item.offerId === recorded.offerId) || (matches.length === 1 ? matches[0] : null);
   if (matches.length > 1 && !offer) throw new Error("Multiple eBay offers were found for this SKU. Manual review is required.");

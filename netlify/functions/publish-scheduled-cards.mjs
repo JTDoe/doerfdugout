@@ -1,5 +1,5 @@
 import { getStore } from "@netlify/blobs";
-import { isSupportedCardCondition } from "./lib/ebay-listing.js";
+import { buildInventoryItem, buildOfferPayload, isSupportedCardCondition, resolveListingPolicies } from "./lib/ebay-listing.js";
 
 const MARKETPLACE = "EBAY_US";
 
@@ -54,15 +54,35 @@ async function publishOne(job, auth, offerStore, queueStore, key) {
   if (matches.length > 1 && !offer) throw new Error("Multiple eBay offers were found for this SKU. Manual review is required.");
   if (recorded?.offerId && !offer) throw new Error("A prior offer ID is recorded but eBay did not return it by SKU. No replacement offer was created; manual review is required.");
   if (recorded?.offerId && offer && offer.offerId !== recorded.offerId) throw new Error("A different offer was found for this SKU. Manual review is required.");
-  // Scheduled jobs must already reference a verified, unpublished offer created
-  // when the user chose a calendar slot. Never create an offer at publish time.
-  if (!job.offerId || !offer || offer.offerId !== job.offerId) {
-    throw new Error("The scheduled eBay draft is missing or does not match its saved offer ID. No replacement offer was created; manual review is required.");
+  if (job.offerId && (!offer || offer.offerId !== job.offerId)) {
+    throw new Error("A saved eBay offer ID could not be matched to the card. Manual review is required.");
   }
-  const verified = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(job.offerId), auth, {
+  if (!offer) {
+    const shippingMethod = card.shippingMethod === "PARCEL" ? "PARCEL" : card.shippingMethod === "ENVELOPE" ? "ENVELOPE" : "";
+    if (!shippingMethod) throw new Error("Choose a shipping method before the scheduled listing can be published.");
+    const listingPolicies = await resolveListingPolicies(auth, shippingMethod);
+    const { description, inventoryItem } = buildInventoryItem(card);
+    const item = await ebayFetch("https://api.ebay.com/sell/inventory/v1/inventory_item/" + encodeURIComponent(sku), auth, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      body: JSON.stringify(inventoryItem)
+    });
+    if (!item.response.ok && item.response.status !== 204) throw new Error(item.data.errors?.[0]?.message || "eBay could not save the inventory item.");
+    const created = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer", auth, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE },
+      body: JSON.stringify(buildOfferPayload(card, sku, description, listingPolicies))
+    });
+    if (!created.response.ok || !created.data.offerId) throw new Error(created.data.errors?.[0]?.message || "eBay could not create the scheduled offer.");
+    offer = { offerId: created.data.offerId, status: "UNPUBLISHED" };
+    // Checkpoint the offer ID before publication. Retries must reuse this offer.
+    await offerStore.setJSON(sku, { offerId: offer.offerId, createdAt: new Date().toISOString(), cardId: card.id, title: card.title, format: card.format, price: card.price, status: "UNPUBLISHED", sku });
+    await queueStore.setJSON(key, { ...job, offerId: offer.offerId, sku, offerStatus: "UNPUBLISHED", status: "publishing", lastAttemptAt: new Date().toISOString() });
+  }
+  const verified = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offer.offerId), auth, {
     headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
   });
-  if (!verified.response.ok) throw new Error(verified.data.errors?.[0]?.message || "eBay could not verify the held draft.");
+  if (!verified.response.ok) throw new Error(verified.data.errors?.[0]?.message || "eBay could not verify the scheduled offer.");
   offer = verified.data;
   if (offer.status !== "UNPUBLISHED" && offer.status !== "PUBLISHED") {
     throw new Error("The scheduled eBay offer is in an unexpected state (" + String(offer.status || "unknown") + "). Manual review is required.");

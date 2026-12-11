@@ -21,7 +21,7 @@ main{max-width:1000px;margin:38px auto;padding:0 20px}.intro{text-align:center;m
 </style>
 </head>
 <body>
-<header class="top"><div class="brand">Doerf<span>Dugout</span></div><div class="status">Your card listing workspace</div></header>
+<header class="top"><div class="brand">Doerf<span>Dugout</span></div><div class="status"><strong style="color:var(--blue)">TEST BUILD</strong> · Your card listing workspace</div></header>
 <main>
 <section class="intro"><h1>Let’s get your cards listed.</h1><p>Add your card photos. We’ll do the hard part.</p></section>
 <section class="panel" id="intake">
@@ -52,10 +52,16 @@ if(record.ebayStatus!=="UNPUBLISHED"){const fields=document.createElement("div")
 async function imageBlobToBase64(blob){const dataUrl=await new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(blob);img.onload=()=>{const scale=Math.min(1,1800/Math.max(img.width,img.height));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);resolve(canvas.toDataURL("image/jpeg",.84));};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("A saved photo could not be opened."));};img.src=url;});return dataUrl.split(",")[1]||"";}
 async function saveEbayDraft(record,button,status){button.disabled=true;button.textContent="Preparing photos…";try{if(!$("accessCode").value.trim())throw new Error("Enter your workspace access code above first.");const front=record.photos.find(p=>p.role==="front"),back=record.photos.find(p=>p.role==="back");if(!front||!back||front===back)throw new Error("This card needs two different photos: one front and one back. Check the photo assignments before continuing.");const card={...record.card,id:record.id,name:record.card.name||record.card.cardName,condition:"Near Mint or Better",format:record.card.format,price:Number(record.card.price),duration:"DAYS_7",weight:"3 oz"};if(!card.format||!Number.isFinite(card.price)||card.price<=0)throw new Error("Choose Auction or Buy It Now and enter a price before saving this eBay draft.");if(!card.name||!card.year||!card.set||!card.number||!card.team||!card.title||!card.description)throw new Error("Some card details are missing. Please check the card before sending it to eBay.");button.textContent="Uploading front photo…";const upload=async(photo,side)=>{const imageBase64=await imageBlobToBase64(photo.blob);const response=await fetch("/.netlify/functions/ebay-image-upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode:$("accessCode").value.trim(),fileName:"doerfdugout-"+record.id+"-"+side+".jpg",contentType:"image/jpeg",imageBase64})});const data=await response.json();if(!response.ok||!data.ok||!data.imageUrl)throw new Error(data.error||"Could not upload the "+side+" photo to eBay.");return data.imageUrl;};const frontUrl=await upload(front,"front");button.textContent="Uploading back photo…";const backUrl=await upload(back,"back");button.textContent="Saving eBay draft…";const code=$("accessCode").value.trim();const response=await fetch("/.netlify/functions/ebay-save-draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode:code,card:{...card,photoUrls:{front:frontUrl,back:backUrl}}})});const data=await response.json();if(!response.ok||!data.ok||data.published!==false)throw new Error(data.error||"eBay did not confirm an unpublished draft.");record.ebayStatus="UNPUBLISHED";record.offerId=data.offerId;record.sku=data.sku;record.card=card;record.needsReview=false;await saveDraftRecords([record]);await renderSavedCards();}catch(error){button.disabled=false;button.textContent="Try again";status.textContent=error.message||"Could not save the eBay draft.";status.style.color="var(--red)";}}
 async function startCleanSlate(){
- const marker="dd_clean_slate_v1";
+ const marker="dd_clean_slate_v2";
  if(localStorage.getItem(marker)==="done")return;
  ["doerfdugout_batch_v1","doerfdugout_batch_backups_v1","doerfdugout_batch_recovery_v1","dd_card_drafts"].forEach(k=>localStorage.removeItem(k));
  for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith("doerfdugout_sold_comps_v1:"))localStorage.removeItem(k);}
+ await new Promise((resolve,reject)=>{
+  if(!indexedDB){resolve();return;}
+  const req=indexedDB.open("DoerfDugoutRebuild");
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result;try{if(db.objectStoreNames.contains("drafts")){const tx=db.transaction(["drafts"],"readwrite");tx.objectStore("drafts").clear();tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};}else{db.close();resolve();}}catch(e){db.close();reject(e);}};
+ });
  await new Promise((resolve,reject)=>{
   if(!indexedDB){resolve();return;}
   const req=indexedDB.open("doerfdugout_photos");

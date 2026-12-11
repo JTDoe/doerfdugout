@@ -19,22 +19,44 @@ export async function readEbayJson(response) {
   catch { return { raw: raw.slice(0, 500) }; }
 }
 
+// These are the user's existing eBay Business Policies, established on Dec. 6.
+const SAVED_POLICY_PREFERENCES = {
+  fulfillment: {
+    ENVELOPE: { id: "405963247023", name: "Standard Envelope" },
+    PARCEL: { id: "406193492023", name: "USPS Ground Advantage" }
+  },
+  payment: { id: "405963249023", name: "Managed Payments" },
+  returns: { id: "405963248023", name: "No Returns" }
+};
+
 export async function resolveListingPolicies(auth, shippingMethod = "ENVELOPE") {
+  const method = String(shippingMethod || "ENVELOPE").toUpperCase();
+  if (!["ENVELOPE", "PARCEL"].includes(method)) {
+    throw new Error("Choose Standard Envelope or USPS Ground Advantage before creating the eBay draft.");
+  }
   const definitions = [
-    ["fulfillmentPolicyId", "fulfillment_policy", "fulfillmentPolicies"],
-    ["paymentPolicyId", "payment_policy", "paymentPolicies"],
-    ["returnPolicyId", "return_policy", "returnPolicies"]
+    ["fulfillmentPolicyId", "fulfillment_policy", "fulfillmentPolicies", SAVED_POLICY_PREFERENCES.fulfillment[method]],
+    ["paymentPolicyId", "payment_policy", "paymentPolicies", SAVED_POLICY_PREFERENCES.payment],
+    ["returnPolicyId", "return_policy", "returnPolicies", SAVED_POLICY_PREFERENCES.returns]
   ];
   const resolved = {};
-  for (const [field, endpoint, collection] of definitions) {
+  for (const [field, endpoint, collection, preferred] of definitions) {
     const response = await fetch("https://api.ebay.com/sell/account/v1/" + endpoint + "?marketplace_id=" + MARKETPLACE, { headers: auth });
     const data = await readEbayJson(response);
-    if (!response.ok) throw new Error("Could not retrieve eBay " + endpoint.replace("_policy", "") + " policies (" + response.status + "): " + (data.errors?.[0]?.message || data.error || "request failed"));
+    if (!response.ok) {
+      throw new Error("Could not retrieve your eBay " + endpoint.replace("_policy", "") + " policies (" + response.status + "): " + (data.errors?.[0]?.message || data.error || "request failed"));
+    }
     const policies = Array.isArray(data[collection]) ? data[collection] : [];
-    const selected = field === "fulfillmentPolicyId"
-      ? policies.find(policy => { const text = [policy.name, policy.description, policy.shippingServiceType, ...(policy.shippingOptions || []).flatMap(option => [option.optionType, option.costType, ...(option.shippingServices || []).map(service => service.shippingServiceCode)])].filter(Boolean).join(" ").toLowerCase(); return shippingMethod === "ENVELOPE" ? /standard.?envelope|ebay standard envelope|envelope/.test(text) : /parcel|ground advantage|priority mail|usps ground|first.?class package/.test(text); })
-      : policies.find(policy => policy.default === true || policy.isDefault === true) || (policies.length === 1 ? policies[0] : null);
-    if (!selected?.[field]) throw new Error(field === "fulfillmentPolicyId" ? "No active eBay " + (shippingMethod === "ENVELOPE" ? "Standard Envelope" : "parcel") + " shipping policy could be matched. Check the policy name or description in eBay. No listing was created." : "No unambiguous active eBay " + endpoint.replace("_policy", "") + " policy was found. No listing was created.");
+    // Prefer the exact policy ID already configured by the user. The exact name is
+    // a safe fallback if eBay has regenerated an ID; never guess from a default.
+    const selected = policies.find(policy => String(policy[field] || "") === preferred.id)
+      || policies.find(policy => String(policy.name || "").trim().toLowerCase() === preferred.name.toLowerCase())
+      || (field === "fulfillmentPolicyId" ? null : policies.find(policy => policy.default === true || policy.isDefault === true))
+      || (policies.length === 1 ? policies[0] : null);
+    if (!selected?.[field]) {
+      const policyLabel = preferred.name;
+      throw new Error("Your saved eBay policy '" + policyLabel + "' could not be found among active " + endpoint.replace("_policy", "") + " policies. No offer was created. Reconnect eBay if its Business Policies authorization has expired.");
+    }
     resolved[field] = String(selected[field]);
   }
   return resolved;

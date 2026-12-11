@@ -63,6 +63,7 @@ function safeJob(job) {
   const price = Number(card.price);
   const scheduledAt = new Date(job?.scheduledAt);
   if (!id || !clean(card.name, 120) || !clean(card.title, 80) || !clean(card.description, 4000)) throw new Error("A card is missing its ID, player, title, or description.");
+  if (String(card.title || "").trim().length > 80) throw new Error("eBay titles can be no longer than 80 characters. Shorten the title before scheduling.");
   if (!clean(card.year, 10) || !clean(card.set, 120) || !clean(card.number, 40) || !clean(card.team, 100)) throw new Error("Complete year, set, team, and card number before confirming the schedule.");
   if (!isSupportedCardCondition(clean(card.condition,40))) throw new Error("Confirm a supported trading-card condition before scheduling.");
   if (!["AUCTION", "FIXED_PRICE"].includes(format) || !Number.isFinite(price) || price <= 0) throw new Error("A card has an invalid listing format or price.");
@@ -150,7 +151,7 @@ export default async (request) => {
     const records = [];
     for (const entry of all.blobs || []) {
       const record = await store.get(entry.key, { type: "json" });
-      if (record && record.status !== "cancelled") records.push(record);
+      if (record && !["cancelled", "published", "failed"].includes(record.status)) records.push(record);
     }
     const counts = new Map();
     for (const record of records) {

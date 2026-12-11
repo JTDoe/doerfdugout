@@ -1,15 +1,35 @@
 # DoerfDugout
 
-DoerfDugout is a baseball-card listing workspace for preparing and scheduling eBay listings.
+DoerfDugout is a baseball-card listing workspace for preparing eBay drafts.
 
-## Listing workflow
+## Rebuilt app test
 
-1. **Upload a batch:** Add up to 40 front, back, and detail photos.
-2. **Process the batch:** One combined AI pass groups photos and identifies cards. Sold-price research runs for cards routed to basic or detailed research; ordinary low-value base cards can skip paid research to protect the API budget.
-3. **Review the results:** Cards are separated into **Ready to Post** and **Needs Review**. The app uses a default condition of **Near Mint or Better**; only possible visible defects or other genuine uncertainty should require review.
-4. **Post or review:** **Post Ready Listings** creates and verifies unpublished eBay drafts and adds them to the publishing schedule. **Review Next Card** opens the next card that needs a human decision.
+The rebuilt interface is available at **`/test`**. The existing homepage remains unchanged while the new workflow is tested.
 
-The app does not publish cards during batch processing. Scheduled publication is disabled by default. An account-level eBay preflight must pass and automatic publishing must be explicitly enabled before scheduled cards can go live.
+Test the rebuilt app in this order:
+
+1. Open `/test` and enter the workspace access code.
+2. Add front and back photos for one card first. You can add more cards after the first pass.
+3. Choose **Identify my cards** and wait for the photo grouping and card details.
+4. Check the player, year, set, card number, team, parallel, title, description, and photo assignments.
+5. Choose **Save my cards**. The cards and photos are stored in this browser on this device.
+6. Use **Research sold prices** when needed. It searches the last 90 days, separates exact matches from related results, and saves the research with the card to avoid an automatic repeat lookup.
+7. When the details and two photo sides are correct, save an eBay draft. The app uploads the photos and verifies the offer is **UNPUBLISHED**.
+
+**Important:** the eBay integration uses the production eBay API to create real, unpublished drafts in the connected account. It does not publish them. Review the draft in eBay before publishing it yourself. AI identification and sold-price research use connected services and may consume API credits.
+
+The rebuilt test workspace has its own browser database. Its first clean-slate pass clears the prior DoerfDugout draft store on that browser, consistent with the rebuild request. It does not clear your eBay account.
+
+## Current scope of the rebuilt test
+
+- Upload and process up to 40 card photos per batch.
+- AI photo grouping and conservative card identification.
+- Local card/photo saving and editable card details.
+- Review confirmation before sending uncertain or manually edited cards to eBay.
+- 90-day sold-comps research with exact-match filtering and local caching.
+- eBay photo upload and creation/verification of unpublished drafts.
+
+The rebuilt test is not yet the replacement for the existing homepage. Scheduling, inventory/sales management, and the complete batch-publishing workflow still need to be integrated and tested before switching the main entry point.
 
 ## Local development and tests
 
@@ -19,13 +39,7 @@ npm test
 npm run dev
 ```
 
-The automated test suite currently covers the shared eBay listing payload, card-condition descriptors, package weights, and auction/fixed-price offer formatting.
-
-## Practice mode
-
-Practice mode is on by default in the browser. It blocks AI, sold-comps, eBay image-upload, and publishing requests so the interface can be explored without spending API credits or changing the eBay account.
-
-Turn Practice mode off only when you are ready to test connected services. A valid workspace access code is required for protected AI, research, and publishing actions.
+The existing automated test suite covers the shared eBay listing payload, card-condition descriptors, package weights, and auction/fixed-price offer formatting.
 
 ## Required Netlify environment variables
 
@@ -33,11 +47,6 @@ Turn Practice mode off only when you are ready to test connected services. A val
 - `DD_APP_ACCESS_CODE` — workspace access code.
 - `TRAWL_API_KEY` — 90-day sold-comps research.
 - `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` — eBay OAuth/API access.
-
-Optional usage limits:
-
-- `DD_MONTHLY_BULK_PROCESS_LIMIT` — maximum bulk AI runs per month (defaults to 20).
-- `DD_MONTHLY_AI_CALL_LIMIT` — maximum single-card AI analyses per month (defaults to 120).
 
 eBay authorization data and usage records are stored in Netlify Blobs. Never commit access codes, API keys, client secrets, access tokens, or refresh tokens.
 

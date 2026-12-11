@@ -19,8 +19,12 @@ export default async(request)=>{
    if(!bytes.length||bytes.length>3*1024*1024)return json(413,{ok:false,error:"Each compressed photo must be no larger than 3 MB."});
    const key="card-"+id+"-"+side;
    await store.setJSON(key,{imageBase64:encoded,contentType:type,cardId:id,side});
+   const saved=await store.get(key,{type:"json"});
+   if(!saved||saved.cardId!==id||saved.side!==side||saved.imageBase64!==encoded||saved.contentType!==type){
+    return json(500,{ok:false,error:"The "+side+" photo was uploaded but could not be verified in secure storage. The listing was not scheduled."});
+   }
    refs[side]=key;
   }
-  return json(201,{ok:true,photoRefs:refs});
+  return json(201,{ok:true,verified:true,photoRefs:refs,verifiedSides:["front","back"]});
  }catch(error){return json(500,{ok:false,error:error.message||"Could not save card photos securely."});}
 };

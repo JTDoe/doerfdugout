@@ -76,6 +76,7 @@ function safeJob(job) {
       number: clean(card.number, 40), team: clean(card.team, 100), parallel: clean(card.parallel, 100),
       title: clean(card.title, 80), description: clean(card.description, 4000),
       condition: clean(card.condition, 40), format, price, duration: format === "AUCTION" ? "DAYS_7" : "", weight: clean(card.weight, 30) || "3 oz",
+      shippingMethod: card.shippingMethod === "PARCEL" ? "PARCEL" : card.shippingMethod === "ENVELOPE" ? "ENVELOPE" : "",
       photoUrls: { front: photoUrls.front, back: photoUrls.back }
     },
     scheduleType: clean(job.scheduleType, 20) || "standard",

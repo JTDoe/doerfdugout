@@ -31,9 +31,10 @@ main{max-width:1000px;margin:38px auto;padding:0 20px}.intro{text-align:center;m
 <div class="access"><input id="accessCode" type="password" autocomplete="current-password" placeholder="Workspace access code"></div>
 <div class="progress" id="progress"><i id="bar"></i></div><div class="message" id="message" role="status"></div>
 <button class="primary wide" id="process" disabled>Identify my cards</button>
+<p class="hint" style="margin:10px 0 0;text-align:center;font-size:13px">Saving cards here does not publish them. eBay drafts stay unpublished until you choose to publish them in eBay.</p>
 </section>
-<section class="panel" id="savedPanel"><div class="step"><span class="num">3</span><h2>Your saved cards</h2></div><p class="hint">Cards saved here stay on this device until you are ready for the next step.</p><div id="savedCards"><p class="hint">No cards saved yet.</p></div></section>
 <section class="panel results" id="results"><div class="step"><span class="num">2</span><h2>Check your cards</h2></div><p class="hint">We’ve grouped the photos into cards. Check anything marked “Please check” before saving.</p><div id="cards"></div><div class="row"><button class="primary" id="save">Save my cards</button><button class="secondary" id="newBatch">Add another stack</button></div><div class="message" id="saved"></div></section>
+<section class="panel" id="savedPanel"><div class="step"><span class="num">3</span><h2>Your saved cards</h2></div><p class="hint">Cards saved here stay on this device until you are ready for the next step.</p><div id="savedCards"><p class="hint">No cards saved yet.</p></div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);let files=[],groups=[],intakeSaved=false;const intakePhotoUrls=[],reviewPhotoUrls=[],savedPhotoUrls=[];function releasePhotoUrls(list){list.forEach(url=>URL.revokeObjectURL(url));list.length=0;}

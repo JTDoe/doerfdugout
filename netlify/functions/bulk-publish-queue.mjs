@@ -128,15 +128,16 @@ export default async (request) => {
     if (body.action === "cancel") {
       const ids = Array.isArray(body.ids) ? body.ids.slice(0, 40) : [];
       let cancelled = 0;
+      let notCancelled = 0;
       for (const id of ids) {
         const key = "job-" + clean(id, 100);
         const record = await store.get(key, { type: "json" });
         if (record && ["scheduled", "retry"].includes(record.status)) {
           await store.setJSON(key, { ...record, status: "cancelled", cancelledAt: new Date().toISOString() });
           cancelled++;
-        }
+        } else if (record) notCancelled++;
       }
-      return json(200, { ok: true, cancelled });
+      return json(200, { ok: true, cancelled, notCancelled });
     }
     if (!Array.isArray(body.jobs) || !body.jobs.length || body.jobs.length > 40) return json(400, { ok: false, error: "Confirm between 1 and 40 cards at a time." });
 

@@ -54,9 +54,9 @@ export default async (request) => {
     if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
     const store = getStore("doerfdugout-publish-control");
     const current = await store.get("settings", { type: "json" }) || { enabled: false };
-    if (body.action === "status") return json(200, { ok: true, enabled: current.enabled === true, updatedAt: current.updatedAt || null });
+    if (body.action === "status") return json(200, { ok: true, enabled: current.enabled === true, updatedAt: current.updatedAt || null, lastSchedulerRunAt: current.lastSchedulerRunAt || null, lastSchedulerStatus: current.lastSchedulerStatus || null, lastSchedulerMessage: current.lastSchedulerMessage || null, lastSchedulerDueCount: Number.isFinite(Number(current.lastSchedulerDueCount)) ? Number(current.lastSchedulerDueCount) : null });
     if (body.action === "disable") {
-      await store.setJSON("settings", { enabled: false, updatedAt: new Date().toISOString(), changedBy: "workspace" });
+      await store.setJSON("settings", { ...current, enabled: false, updatedAt: new Date().toISOString(), changedBy: "workspace" });
       return json(200, { ok: true, enabled: false, message: "Automatic publishing is disabled. Existing scheduled jobs are retained." });
     }
     if (body.action === "enable") {
@@ -77,7 +77,7 @@ export default async (request) => {
     const locationCheck = await check(auth, "Merchant location", "https://api.ebay.com/sell/inventory/v1/location/" + encodeURIComponent(LOCATION));
     const checks = [policyCheck, locationCheck];
     const passed = checks.every(item => item.ok);
-    await store.setJSON("settings", { enabled: false, preflightPassed: passed, checks, preflightAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    await store.setJSON("settings", { ...current, enabled: false, preflightPassed: passed, checks, preflightAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
     return json(200, { ok: true, passed, enabled: false, checks, message: passed ? "Account-level checks passed. Publishing remains disabled until you explicitly enable it." : "One or more account-level checks failed. Publishing remains disabled." });
   } catch (error) {
     return json(502, { ok: false, enabled: false, error: String(error.message || "eBay preflight failed.").slice(0, 300) });

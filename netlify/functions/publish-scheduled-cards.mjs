@@ -76,6 +76,9 @@ async function publishOne(job, auth, offerStore, queueStore, photoStore, key) {
   if (job.offerId && (!offer || offer.offerId !== job.offerId)) {
     throw new Error("A saved eBay offer ID could not be matched to the card. Manual review is required.");
   }
+  if (!offer && job.requiresExistingOffer === true) {
+    throw new Error("The existing eBay draft could not be positively matched to this card. No replacement offer was created; check your eBay drafts before retrying.");
+  }
   if (!offer) {
     const shippingMethod = card.shippingMethod === "PARCEL" ? "PARCEL" : card.shippingMethod === "ENVELOPE" ? "ENVELOPE" : "";
     if (!shippingMethod) throw new Error("Choose a shipping method before the scheduled listing can be published.");

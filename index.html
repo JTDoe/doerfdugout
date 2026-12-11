@@ -1237,7 +1237,7 @@ body>main>.intro .pill{margin-top:7px}
     <section class="panel" id="listingModeChooser" style="margin-bottom:18px">
       <div class="panel-head"><div><div class="section-kicker">NEW LISTINGS</div><h2>Start with your card photos</h2></div><span class="muted">Batch upload is ready</span></div>
       <div class="panel-body">
-        <p class="beginner-lead">Upload a batch and DoerfDugout will identify the cards, check sold prices, and prepare listings. Only cards that need a human decision will ask for your attention.</p>
+        <p class="beginner-lead">Add your card photos. We’ll do the sorting, identification, and pricing work. You’ll only need to check cards we’re unsure about.</p>
         <div class="grid-two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
           <button class="secondary" id="chooseSingleListing type="button" onclick="setListingMode('single')" style="min-height:88px;text-align:left;padding:18px">
             <strong style="display:block;font-size:17px">Single Card</strong><span style="display:block;font-size:12px;font-weight:500;margin-top:7px">Prepare one card with front and back photos, identification, comps, and a listing draft.</span>
@@ -1260,14 +1260,14 @@ body>main>.intro .pill{margin-top:7px}
     </div>
     <details class="panel" id="bulkIntake" style="margin-bottom:16px" hidden>
       <summary style="cursor:pointer;list-style:none;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:12px">
-        <span><strong style="font-size:14px">Add photos of your cards</strong><small style="display:block;color:#91a2ba;font-size:11px;margin-top:4px">Choose several photos. We’ll help group them into cards.</small></span>
+        <span><strong style="font-size:16px">Add your card photos</strong><small style="display:block;color:#aaa9a4;font-size:12px;margin-top:4px">Select the front and back of each card. You can add multiple cards at once.</small></span>
         <span class="batch-count" id="bulkIntakeCount">0 photos</span>
       </summary>
       <div class="panel-body" style="border-top:1px solid #26354b">
         <div class="field"><label for="bulkPhotoFiles">Choose your card photos</label><input id="bulkPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></div>
         <p class="muted" id="bulkIntakeStatus" aria-live="polite" style="margin:10px 0">Photos are saved locally in this browser. Nothing is sent to AI or eBay until you load a card and choose those actions.</p>
 
-        <div class="batch-actions"><button class="primary" id="bulkSuggestGroups" type="button">Identify, comp &amp; create listings</button><button class="secondary" id="bulkPairByName" type="button">Reset to one photo sequence</button><button class="secondary" id="bulkClearIntake" type="button">Clear intake photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review &amp; confirm publishing schedule</button></div><p class="muted" style="font-size:11px;margin:8px 0">We’ll group the photos into cards, identify them, and look up recent sold prices where useful. We’ll flag anything we’re unsure about so you can check it. You’ll review the results and confirm the publishing schedule. Confirmed cards are prepared as eBay drafts and go live at their scheduled times.</p>
+        <div class="batch-actions batch-primary-action"><button class="primary" id="bulkSuggestGroups" type="button">Process my photos</button><button class="primary" id="reviewBulkScheduleButton" type="button" hidden>Review publishing schedule</button></div><p class="muted intake-helper" style="font-size:12px;margin:8px 0">We’ll match front and back photos, identify each card, and check recent sold prices. Nothing goes live without your approval.</p><details class="simple-advanced intake-tools"><summary>Photo options and troubleshooting</summary><div class="batch-actions" style="margin-top:10px"><button class="secondary" id="bulkPairByName" type="button">Reset photo order</button><button class="secondary" id="bulkClearIntake" type="button">Clear all photos</button></div></details>
         <div class="batch-list" id="bulkIntakeList"><div class="batch-empty">Select multiple photos to start a bulk intake batch.</div></div>
       </div>
     </details>
@@ -3486,3 +3486,25 @@ function setListingMode(mode){
 
 
 </body></html>
+
+/* Focused batch intake: one primary action, secondary controls tucked away. */
+main[data-view="listing"] .beginner-steps,
+main[data-view="listing"]>.listing-workflow{display:none!important}
+#listingModeChooser .panel-head .muted{display:none}
+#listingModeChooser .panel-head h2{font-size:21px;letter-spacing:-.025em}
+#listingModeChooser .beginner-lead{max-width:720px;font-size:14px;line-height:1.55;color:#c5c2bb}
+#bulkIntake{border-color:#49433d;background:#1b1d20}
+#bulkIntake>summary{padding:19px 21px!important}
+#bulkIntake .panel-body{padding:20px}
+#bulkPhotoFiles{min-height:48px;padding:10px;background:#131518;border:1px solid #494d53;border-radius:10px}
+#bulkIntake .batch-primary-action{margin:16px 0 8px}
+#bulkSuggestGroups{min-height:48px;min-width:220px;padding:12px 24px;font-size:14px;font-weight:800}
+#bulkIntake .intake-helper{max-width:760px;line-height:1.55;color:#b9b6ae}
+#bulkIntake .intake-tools{margin-top:14px;border-top:1px solid #34383e;padding-top:12px}
+#bulkIntake .intake-tools>summary{color:#aaa9a4;font-size:12px}
+#bulkIntake .batch-list{margin-top:18px}
+#bulkIntake .batch-row{background:#202226;border-color:#3a3e44}
+#testModeBar{padding:9px 12px;border-color:#45413c;background:#191a1c}
+#testModeDescription{font-size:11px}
+#aiAccessCodeField{padding:10px 12px}
+@media(max-width:700px){#bulkSuggestGroups{width:100%}#bulkIntake .panel-body{padding:14px}}

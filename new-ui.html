@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoerfDugout — List cards the easy way</title>
+<style>
+:root{--ink:#17212b;--muted:#667382;--line:#e5e9ee;--paper:#f5f7f9;--blue:#1769e0;--blue2:#0d55bd;--green:#16845b;--amber:#a65b00;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:13px 18px;font-weight:700}
+.top{height:68px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1120px)/2))}
+.brand{font-weight:900;font-size:21px;letter-spacing:-.7px}.brand span{color:var(--blue)}.status{font-size:13px;color:var(--muted)}
+main{max-width:1000px;margin:38px auto;padding:0 20px}.intro{text-align:center;margin-bottom:28px}.intro h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-1.5px;margin:0 0 10px}.intro p{color:var(--muted);margin:0;font-size:17px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 8px 30px #17212b08;margin-bottom:20px}
+.step{display:flex;align-items:center;gap:12px;margin-bottom:16px}.num{background:#eaf2ff;color:var(--blue);font-weight:900;width:34px;height:34px;border-radius:50%;display:grid;place-items:center}.step h2{font-size:20px;margin:0;letter-spacing:-.3px}.hint{color:var(--muted);margin:0 0 18px}
+.drop{border:2px dashed #b8c7d8;border-radius:16px;background:#f8fbff;padding:34px 20px;text-align:center;display:block;cursor:pointer}.drop:hover{border-color:var(--blue);background:#f2f7ff}.drop strong{display:block;font-size:20px;margin:8px 0 3px}.drop small{color:var(--muted)}.drop input{display:none}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px;margin-top:16px}.thumb{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;aspect-ratio:1;background:#f3f5f7}.thumb img{width:100%;height:100%;object-fit:cover}.thumb button{position:absolute;top:4px;right:4px;padding:2px 7px;background:#fff;border-radius:50%;color:var(--red)}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.primary{background:var(--blue);color:white}.primary:hover{background:var(--blue2)}.secondary{background:#edf1f5;color:var(--ink)}.primary:disabled{opacity:.45;cursor:not-allowed}.wide{width:100%;font-size:18px;padding:16px}.access{display:flex;gap:10px;align-items:center;margin-top:14px}.access input{flex:1;min-width:180px;border:1px solid var(--line);border-radius:10px;padding:12px}.progress{height:8px;border-radius:8px;background:#edf1f5;overflow:hidden;margin-top:14px;display:none}.progress i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}.message{margin-top:14px;padding:12px 14px;border-radius:10px;background:#f0f5fb;color:#334155;display:none}.message.error{background:#fff0ef;color:var(--red)}.message.good{background:#eaf8f1;color:#126544}
+.results{display:none}.card{border:1px solid var(--line);border-radius:15px;padding:18px;margin:14px 0}.cardhead{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}.cardhead strong{font-size:17px}.tag{font-size:12px;border-radius:30px;padding:4px 9px;background:#eaf8f1;color:#126544;font-weight:800}.tag.review{background:#fff3df;color:var(--amber)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:4px}.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--ink);background:#fff}.field textarea{min-height:70px;resize:vertical}.full{grid-column:1/-1}.photos{display:flex;gap:8px;margin:8px 0 14px}.photos img{width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+@media(max-width:600px){main{margin:24px auto}.panel{padding:18px}.fields{grid-template-columns:1fr}.full{grid-column:auto}.access{flex-direction:column}.access input,.access button{width:100%}.top{padding:0 16px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">Doerf<span>Dugout</span></div><div class="status">Your card listing workspace</div></header>
+<main>
+<section class="intro"><h1>Let’s get your cards listed.</h1><p>Add your card photos. We’ll do the hard part.</p></section>
+<section class="panel" id="intake">
+<div class="step"><span class="num">1</span><h2>Add your card photos</h2></div>
+<p class="hint">Choose photos from your computer or phone. Add the front and back of each card. You can add a whole stack at once.</p>
+<label class="drop" for="files"><div style="font-size:34px">＋</div><strong>Choose card photos</strong><small>JPG, PNG or WEBP · Up to 40 photos at a time</small><input id="files" type="file" accept="image/*" multiple></label>
+<div class="thumbs" id="thumbs"></div>
+<div class="access"><input id="accessCode" type="password" autocomplete="current-password" placeholder="Workspace access code"><button class="secondary" id="remember">Save code</button></div>
+<div class="progress" id="progress"><i id="bar"></i></div><div class="message" id="message" role="status"></div>
+<button class="primary wide" id="process" disabled>Identify my cards</button>
+</section>
+<section class="panel results" id="results"><div class="step"><span class="num">2</span><h2>Check your cards</h2></div><p class="hint">We’ve grouped the photos into cards. Check anything marked “Please check” before saving.</p><div id="cards"></div><div class="row"><button class="primary" id="save">Save my cards</button><button class="secondary" id="newBatch">Add another stack</button></div><div class="message" id="saved"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let files=[],groups=[];
+const stored=localStorage.getItem("dd_workspace_access_code");if(stored)$("accessCode").value=stored;
+$("remember").onclick=()=>{localStorage.setItem("dd_workspace_access_code",$("accessCode").value.trim());show("message","Workspace code saved on this device.","good")};
+function show(id,msg,type=""){const el=$(id);el.textContent=msg;el.className="message "+type;el.style.display="block"}
+function refresh(){ $("thumbs").innerHTML="";files.forEach((f,i)=>{const u=URL.createObjectURL(f),d=document.createElement("div");d.className="thumb";d.innerHTML='<img src="'+u+'" alt="Card photo '+(i+1)+'"><button type="button" aria-label="Remove photo">×</button>';d.querySelector("button").onclick=()=>{files.splice(i,1);refresh()};$("thumbs").append(d)});$("process").disabled=!files.length||files.length>40;$("process").textContent=files.length?"Identify "+files.length+" photos":"Identify my cards"}
+$("files").onchange=e=>{files=[...files,...e.target.files].slice(0,40);refresh();$("results").style.display="none";if(files.length===40)show("message","You’ve added 40 photos. Process this group, then add the next stack.")};
+function resize(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{let w=img.width,h=img.height,scale=Math.min(1,1400/Math.max(w,h));w=Math.round(w*scale);h=Math.round(h*scale);const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);URL.revokeObjectURL(url);resolve(c.toDataURL("image/jpeg",.78))};img.onerror=reject;img.src=url})}
+$("process").onclick=async()=>{const code=$("accessCode").value.trim();if(!code){show("message","Enter your workspace access code to identify the cards.","error");return}if(files.length>40)return;
+$("process").disabled=true;$("progress").style.display="block";$("bar").style.width="5%";show("message","Getting your photos ready…");
+try{const photos=[];for(let i=0;i<files.length;i++){photos.push(await resize(files[i]));$("bar").style.width=(5+Math.round((i+1)/files.length*45))+"%"}
+show("message","Looking at your cards and sorting the photos…");$("bar").style.width="55%";
+const r=await fetch("/.netlify/functions/bulk-process",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode:code,photos})});const data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||"Could not identify these photos.");groups=data.groups;$("bar").style.width="100%";render();$("results").style.display="block";$("results").scrollIntoView({behavior:"smooth"});show("message","Found "+groups.length+" card"+(groups.length===1?"":"s")+". Check the details below.","good");localStorage.setItem("dd_workspace_access_code",code)
+}catch(e){show("message",e.message,"error")}finally{$("process").disabled=!files.length;$("progress").style.display="none"}};
+function render(){const root=$("cards");root.innerHTML="";groups.forEach((g,i)=>{const c=g.card||{},el=document.createElement("article");el.className="card";const needs=g.confidence!=="high"||c.confidence!=="high"||(c.uncertainties||[]).length>0;el.innerHTML='<div class="cardhead"><strong>Card '+(i+1)+'</strong><span class="tag '+(needs?"review":"")+'">'+(needs?"Please check":"Looks good")+'</span></div><div class="photos"></div><div class="fields"></div>';g.photos.forEach(p=>{const f=files[p.index-1];if(f){const im=document.createElement("img");im.src=URL.createObjectURL(f);im.alt=p.role;el.querySelector(".photos").append(im)}});const fields=[["cardName","Player / card name"],["year","Year"],["set","Set / insert"],["number","Card number"],["team","Team"],["parallel","Parallel"],["title","eBay title"],["description","Description"]];fields.forEach(([key,label])=>{const wrap=document.createElement("div");wrap.className="field"+(["title","description"].includes(key)?" full":"");const lab=document.createElement("label");lab.textContent=label;const inp=key==="description"?document.createElement("textarea"):document.createElement("input");inp.value=c[key]||"";inp.dataset.key=key;inp.addEventListener("input",()=>c[key]=inp.value);wrap.append(lab,inp);el.querySelector(".fields").append(wrap)});if(needs){const note=document.createElement("p");note.style.color="var(--amber)";note.textContent=(c.uncertainties||[]).join(" · ")||g.reason||"Please check the card details.";el.append(note)}root.append(el)})}
+$("save").onclick=()=>{const existing=JSON.parse(localStorage.getItem("dd_card_drafts")||"[]");const saved=groups.map((g,i)=>({...g,localId:"dd-"+Date.now()+"-"+i,savedAt:new Date().toISOString(),photoData:g.photos.map(p=>({role:p.role,photoIndex:p.index}))}));localStorage.setItem("dd_card_drafts",JSON.stringify([...existing,...saved]));show("saved",saved.length+" cards saved on this device. You can come back to them later.","good")};
+$("newBatch").onclick=()=>{files=[];groups=[];$("files").value="";$("thumbs").innerHTML="";$("cards").innerHTML="";$("results").style.display="none";$("process").disabled=true;$("message").style.display="none";window.scrollTo({top:0,behavior:"smooth"})};
+</script>
+</body></html>

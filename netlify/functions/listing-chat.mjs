@@ -16,6 +16,13 @@ export default async (request) => {
       role: x.role === "assistant" ? "assistant" : "user",
       content: String(x.content || "").slice(0, 1000)
     })) : [];
+    const frontImage = body.frontImage || null;
+    const backImage = body.backImage || null;
+    const images = [frontImage, backImage].filter(Boolean);
+    const imagePrefixes = ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"];
+    if (images.some(value => typeof value !== "string" || !imagePrefixes.some(prefix => value.startsWith(prefix)) || value.length > 8 * 1024 * 1024)) {
+      return json(400, { ok: false, error: "Card photos for visual review must be valid JPG, PNG, or WEBP images smaller than 6 MB." });
+    }
     const usageStore = getStore("doerfdugout-usage");
     const monthKey = "ai-" + new Date().toISOString().slice(0, 7);
     const limit = Math.max(1, Number(process.env.DD_MONTHLY_AI_CALL_LIMIT || 120));
@@ -23,7 +30,7 @@ export default async (request) => {
     if (before.calls >= limit) return json(429, { ok: false, error: "Monthly AI safety limit reached. This protects your DoerfDugout API budget." });
     await usageStore.setJSON(monthKey, { ...before, calls: before.calls + 1, updatedAt: new Date().toISOString() });
 
-    const system = `You are DoerfDugout's private baseball-card listing assistant. Help the seller correct and review one eBay listing at a time. Be concise, practical, and friendly. The seller may tell you the exact insert or parallel; treat explicit seller corrections as verified facts and update the relevant fields. When the seller corrects an identification detail, automatically update that field and regenerate the title and buyer-facing description using only verified card facts, unless the seller says not to. Never invent card identity, year, set, card number, parallel, serial number, condition, or sales facts. Never claim to have inspected photos; this chat receives text context only. Treat supplied uncertainties as internal notes, never as listing copy. If asked to re-evaluate, assess the supplied identification and available sold-comp summary, explain what is supported and what remains uncertain, and do not invent comps or a market value. Only propose field updates when the seller explicitly requests an edit or clearly asks you to fix/rewrite the relevant field. Return JSON with exactly three keys: reply (string), updates (object), resolvedUncertainties (array of strings). Allowed update keys: title, description, name, year, set, number, team, parallel, price. Include only fields the seller clearly asked to change; price must be a numeric string and only change it when explicitly requested. Do not include condition, shipping, or invented details in updates. Mark an uncertainty resolved only when the seller explicitly supplies the missing fact or confirms it; return the exact original uncertainty string. If the seller asks a question, answer in reply and return an empty updates object. Keep eBay title under 80 characters and never put AI notes or uncertainty language in title or description.`;
+    const system = `You are DoerfDugout's private baseball-card listing assistant. Help the seller correct and review one eBay listing at a time. Be concise, practical, and friendly. The seller may tell you the exact insert or parallel; treat explicit seller corrections as verified facts and update the relevant fields. When the seller corrects an identification detail, automatically update that field and regenerate the title and buyer-facing description using only verified card facts, unless the seller says not to. Never invent card identity, year, set, card number, parallel, serial number, condition, or sales facts. When card photos are attached, inspect only visible evidence and clearly distinguish what is visible from what cannot be confirmed. Never claim to have inspected photos when none are attached. If the seller requests a visual re-evaluation but no photos are attached, tell them to reselect the front and/or back photo. Treat supplied uncertainties as internal notes, never as listing copy. If asked to re-evaluate, assess the supplied identification and available sold-comp summary, explain what is supported and what remains uncertain, and do not invent comps or a market value. Only propose field updates when the seller explicitly requests an edit or clearly asks you to fix/rewrite the relevant field. Return JSON with exactly three keys: reply (string), updates (object), resolvedUncertainties (array of strings). Allowed update keys: title, description, name, year, set, number, team, parallel, price. Include only fields the seller clearly asked to change; price must be a numeric string and only change it when explicitly requested. Do not include condition, shipping, or invented details in updates. Mark an uncertainty resolved only when the seller explicitly supplies the missing fact or confirms it; return the exact original uncertainty string. If the seller asks a question, answer in reply and return an empty updates object. Keep eBay title under 80 characters and never put AI notes or uncertainty language in title or description.`;
     const input = [
       { role: "system", content: system },
       { role: "user", content: "Current card draft: " + JSON.stringify({
@@ -36,6 +43,11 @@ export default async (request) => {
       }) }
     ];
     history.forEach(item => input.push(item));
+    if (images.length) {
+      const photoContent = [{ type: "input_text", text: "The seller explicitly requested a visual re-evaluation. Inspect these current card photos for visible card identity, insert, parallel, card number, serial numbering, and visible print/foil evidence. Do not infer a parallel from shine alone." }];
+      images.forEach(image_url => photoContent.push({ type: "input_image", image_url, detail: "high" }));
+      input.push({ role: "user", content: photoContent });
+    }
     input.push({ role: "user", content: message });
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",

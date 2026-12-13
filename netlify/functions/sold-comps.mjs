@@ -38,7 +38,7 @@ function classify(results, card) {
     const exclusion=disqualifiers.find(pattern=>pattern.test(title));
     if(exclusion){excluded.push({...item,excludeReason:"Graded, lot, autograph or memorabilia listing"});continue;}
     if(playerOk&&yearOk&&setOk&&numberOk&&parallelOk) exact.push(item);
-    else if(matched>=2 || (playerOk&&numberOk)) related.push({...item,matchNotes:[!playerOk?"Player not confirmed":"",!yearOk?"Year not confirmed":"",!setOk?"Set not confirmed":"",!numberOk?"Card number not confirmed":"",parallel&&!parallelOk?"Parallel not confirmed":(!parallel&&marker?"Possible parallel/variation: "+marker:"")].filter(Boolean)});
+    else if(playerOk || (matched>=2) || (numberOk&&setOk)) related.push({...item,matchNotes:[!playerOk?"Player not confirmed":"",!yearOk?"Year not confirmed":"",!setOk?"Set not confirmed":"",!numberOk?"Card number not confirmed":"",parallel&&!parallelOk?"Parallel not confirmed":(!parallel&&marker?"Possible parallel/variation: "+marker:"")].filter(Boolean)});
     else rejected.push(item);
   }
   return {exact,related,excluded,rejected};

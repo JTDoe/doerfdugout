@@ -132,7 +132,15 @@ async function publishOne(job, auth, offerStore, queueStore, photoStore, key) {
     method: "POST", headers: { "Content-Type": "application/json", "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }, body: "{}"
   });
   if (!published.response.ok) throw new Error(published.data.errors?.[0]?.message || "eBay did not confirm publication.");
-  const listingId = published.data.listingId || null;
+  let listingId = published.data.listingId || null;
+  // The publish response can omit listingId even when publication succeeds.
+  // Read the offer back from eBay and persist the canonical listing ID.
+  if (!listingId) {
+    const confirmed = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offer.offerId), auth, {
+      headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+    });
+    if (confirmed.response.ok) listingId = confirmed.data.listingId || null;
+  }
   const publishedAt = new Date().toISOString();
   await queueStore.setJSON(key, { ...job, status: "published", offerId: offer.offerId, sku, listingId, publishedAt, lastError: "" });
   await offerStore.setJSON(sku, { offerId: offer.offerId, createdAt: recorded?.createdAt || publishedAt, cardId: card.id, title: card.title, format: card.format, price: card.price, status: "PUBLISHED", listingId, publishedAt });
@@ -167,6 +175,30 @@ export default async () => {
     const photoStore = getStore("doerfdugout-card-photos");
     const { blobs = [] } = await queueStore.list({ prefix: "job-" });
     const now = Date.now();
+    // Repair older published records that were saved without listingId.
+    // This is read-only against eBay and does not create or republish listings.
+    const needsLinkRepair = [];
+    for (const entry of blobs) {
+      const record = await queueStore.get(entry.key, { type: "json" });
+      if (record?.status === "published" && !record.listingId && record.offerId) needsLinkRepair.push({ key: entry.key, record });
+    }
+    let auth;
+    if (needsLinkRepair.length) {
+      auth = await getEbayAuth();
+      for (const item of needsLinkRepair) {
+        try {
+          const result = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(item.record.offerId), auth, {
+            headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+          });
+          if (result.response.ok && result.data.status === "PUBLISHED" && result.data.listingId) {
+            const repaired = { ...item.record, listingId: result.data.listingId };
+            await queueStore.setJSON(item.key, repaired);
+            const sku = item.record.sku || ("DD-" + String(item.record.card?.id || "").replace(/[^A-Za-z0-9-]/g, "").slice(-32));
+            if (sku) await offerStore.setJSON(sku, { offerId: item.record.offerId, cardId: item.record.card?.id, title: item.record.title, status: "PUBLISHED", listingId: result.data.listingId, publishedAt: item.record.publishedAt });
+          }
+        } catch {}
+      }
+    }
     const due = [];
     for (const entry of blobs) {
       const loaded = await queueStore.getWithMetadata(entry.key, { type: "json" });
@@ -189,8 +221,7 @@ export default async () => {
       });
       return;
     }
-    let auth;
-    try { auth = await getEbayAuth(); }
+    try { auth = auth || await getEbayAuth(); }
     catch (error) {
       for (const item of due) await queueStore.setJSON(item.key, { ...item.job, status: "retry", attempts: Number(item.job.attempts || 0) + 1, lastError: error.message, nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000).toISOString() });
       await updateHeartbeat(controlStore, {

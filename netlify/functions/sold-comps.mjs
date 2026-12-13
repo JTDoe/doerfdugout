@@ -22,25 +22,50 @@ function variantMarker(title, setName) {
   if(/\bcolor match\b/i.test(title))return "color match parallel";
   return "";
 }
+function serialDenominator(value) {
+  const match=String(value||"").match(/(?:\\/\\s*|\\b\\d{1,4}\\s*\\/\\s*)(\\d{1,4})\\b/);
+  return match?match[1]:"";
+}
 function classify(results, card) {
-  const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim(), serialNumber=String(card.serialNumber||"").trim();
+  const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();
+  const targetRun=serialDenominator(card.serialNumber||card.description||card.title||"");
   const exact=[], related=[], excluded=[], rejected=[];
-  const disqualifiers=[/\b(?:psa|bgs|sgc|cgc|graded|slabbed)\b/i,/\b(?:lot of|card lot|bundle|complete set|team set)\b/i,/\b(?:autograph|autographed|on card auto|relic|patch card)\b/i];
+  const disqualifiers=[/\\b(?:psa|bgs|sgc|cgc|graded|slabbed)\\b/i,/\\b(?:lot of|card lot|bundle|complete set|team set)\\b/i,/\\b(?:autograph|autographed|on card auto|relic|patch card)\\b/i];
   for(const item of results){
     const title=item.title||"";
     const playerOk=player && hasPhrase(title,player);
+    if(!playerOk){rejected.push(item);continue;}
     const yearOk=year && hasPhrase(title,year);
     const setOk=setName && hasPhrase(title,setName);
     const numberOk=number && hasPhrase(title,number);
     const marker=variantMarker(title,setName);
-    const parallelOk=parallel ? hasPhrase(title,parallel) : !marker;
-    const matched=[playerOk,yearOk,setOk,numberOk].filter(Boolean).length;
+    const itemRun=serialDenominator(title);
     const exclusion=disqualifiers.find(pattern=>pattern.test(title));
     if(exclusion){excluded.push({...item,excludeReason:"Graded, lot, autograph or memorabilia listing"});continue;}
-    const serialDenominator=(serialNumber.match(/\/\s*(\d{1,4})/)||[])[1]||""; const serialOk=serialDenominator?new RegExp("\\/\\s*"+serialDenominator+"\\b").test(title):true; if(playerOk&&yearOk&&setOk&&numberOk&&parallelOk&&serialOk) exact.push(item);
-    else if(playerOk || (matched>=2) || (numberOk&&setOk)) related.push({...item,matchGroup:playerOk&&parallelOk?"Same player · same parallel":playerOk&&marker?"Same player · other parallel":playerOk?"Same player · other card":"Other close match",matchNotes:[!playerOk?"Player not confirmed":"",!yearOk?"Year not confirmed":"",!setOk?"Set not confirmed":"",!numberOk?"Card number not confirmed":"",parallel&&!parallelOk?"Parallel not confirmed":(!parallel&&marker?"Possible parallel/variation: "+marker:"")].filter(Boolean)});
-    else rejected.push(item);
+    const parallelOk=parallel ? (hasPhrase(title,parallel) || (norm(parallel)==="x fractor" && /\\bx\\s*fractor\\b/i.test(title))) : !marker;
+    const matched=[yearOk,setOk,numberOk].filter(Boolean).length;
+    const serialSame=!!targetRun&&itemRun===targetRun;
+    const serialDifferent=!!targetRun&&!!itemRun&&itemRun!==targetRun;
+    if(yearOk&&setOk&&numberOk&&parallelOk&&(!targetRun||serialSame)) {
+      exact.push({...item,matchGroup:"Exact card"});
+      continue;
+    }
+    // Rank relevant player sales by print-run proximity first, then product and parallel similarity.
+    let score=0, tier="", notes=[];
+    if(targetRun&&serialSame){score+=100;tier="Same player · same print run";notes.push("Same serial-number denominator /"+targetRun);}
+    else if(targetRun&&serialDifferent){score+=55;tier="Same player · other numbered parallel";notes.push("Numbered /"+itemRun+" (target is /"+targetRun+")");}
+    else if(itemRun){score+=45;tier="Same player · numbered card";notes.push("Numbered /"+itemRun);}
+    else {score+=5;tier="Same player · unnumbered card";notes.push("No serial numbering shown");}
+    if(setOk){score+=25;notes.push("Same product");}
+    else if(/\\bchrome\\b/i.test(title)&&/\\bchrome\\b/i.test(setName)){score+=15;notes.push("Other Chrome product");}
+    if(parallelOk&&parallel){score+=15;notes.push("Same parallel");}
+    else if(marker){score-=5;notes.push("Different/unspecified parallel: "+marker);}
+    if(yearOk){score+=5;notes.push("Same year");}
+    if(numberOk){score+=5;notes.push("Same card number");}
+    // Do not show unrelated base/insert examples when a numbered target has useful numbered comps.
+    related.push({...item,matchScore:score,matchGroup:tier,matchNotes:notes});
   }
+  related.sort((a,b)=>b.matchScore-a.matchScore);
   return {exact,related,excluded,rejected};
 }
 

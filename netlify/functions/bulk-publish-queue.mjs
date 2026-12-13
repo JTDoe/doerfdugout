@@ -153,7 +153,7 @@ export default async (request) => {
     }
     if (body.action === "update") {
       if (!Array.isArray(body.jobs) || body.jobs.length !== 1) return json(400, { ok: false, error: "Update one scheduled card at a time." });
-      const job = safeJob(body.jobs[0]);
+      let job = safeJob(body.jobs[0]);
       const key = "job-" + job.id;
       const existing = await store.get(key, { type: "json" });
       if (!existing || !["scheduled", "retry"].includes(existing.status)) return json(409, { ok: false, error: "This listing has already started publishing or is no longer editable." });

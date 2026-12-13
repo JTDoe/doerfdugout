@@ -23,7 +23,7 @@ function variantMarker(title, setName) {
   return "";
 }
 function classify(results, card) {
-  const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();
+  const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim(), serialNumber=String(card.serialNumber||"").trim();
   const exact=[], related=[], excluded=[], rejected=[];
   const disqualifiers=[/\b(?:psa|bgs|sgc|cgc|graded|slabbed)\b/i,/\b(?:lot of|card lot|bundle|complete set|team set)\b/i,/\b(?:autograph|autographed|on card auto|relic|patch card)\b/i];
   for(const item of results){
@@ -37,7 +37,7 @@ function classify(results, card) {
     const matched=[playerOk,yearOk,setOk,numberOk].filter(Boolean).length;
     const exclusion=disqualifiers.find(pattern=>pattern.test(title));
     if(exclusion){excluded.push({...item,excludeReason:"Graded, lot, autograph or memorabilia listing"});continue;}
-    if(playerOk&&yearOk&&setOk&&numberOk&&parallelOk) exact.push(item);
+    const serialOk=serialNumber?hasPhrase(title,serialNumber):true; if(playerOk&&yearOk&&setOk&&numberOk&&parallelOk&&serialOk) exact.push(item);
     else if(playerOk || (matched>=2) || (numberOk&&setOk)) related.push({...item,matchNotes:[!playerOk?"Player not confirmed":"",!yearOk?"Year not confirmed":"",!setOk?"Set not confirmed":"",!numberOk?"Card number not confirmed":"",parallel&&!parallelOk?"Parallel not confirmed":(!parallel&&marker?"Possible parallel/variation: "+marker:"")].filter(Boolean)});
     else rejected.push(item);
   }
@@ -83,7 +83,7 @@ export default async (request) => {
     const rawResults=Array.isArray(data.results)?data.results:[];
     const effectivePrice = x => x.details?.best_offer_accepted === true && Number(x.details?.sale_price) > 0 ? Number(x.details.sale_price) : Number(x.sale_price);
     const normalized=rawResults.map(x=>({title:x.title||"",price:effectivePrice(x)||null,listedPrice:Number(x.sale_price)||null,bestOfferAccepted:x.details?.best_offer_accepted===true,shipping:Number(x.shipping_price)||0,currency:data.currency||"USD",soldAt:x.date_sold||null,condition:x.condition_raw||x.condition||"",format:x.buying_format||"",link:x.item_link||"",itemId:x.item_id||"",image:x.image_url||""}));
-    const card={player:String(body.player||""),year:String(body.year||""),set:String(body.set||""),number:String(body.number||""),parallel:String(body.parallel||"")};
+    const card={player:String(body.player||""),year:String(body.year||""),set:String(body.set||""),number:String(body.number||""),parallel:String(body.parallel||""),serialNumber:String(body.serialNumber||"")};
     const classified=classify(normalized,card);
     const sorted=classified.exact.filter(x=>Number.isFinite(Number(x.price))&&Number(x.price)>0).sort((a,b)=>Number(a.price)-Number(b.price));
     const vals=sorted.map(x=>Number(x.price));

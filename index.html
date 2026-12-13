@@ -1643,7 +1643,7 @@ function renderAiChatIntro(notes=[],message){
   const content=document.createElement("div");
   const clean=(notes||[]).map(value=>String(value||"").trim()).filter(Boolean);
   content.textContent=clean.length
-    ?(message||"I flagged a few details to check before this card is ready. These are private notes for us, not listing copy.")+"\\n\\n"+clean.map(note=>"• "+note).join("\\n")+"\\n\\nTell me what you can confirm, or ask me to review the identification."
+    ?(message||"I flagged a few details to check before this card is ready. These are private notes for us, not listing copy.")+"\n\n"+clean.map(note=>"• "+note).join("\n")+"\n\nTell me what you can confirm, or ask me to review the identification."
     :(message||"Ask me to correct the card identification, refine the title or description, or review the available card and sales information.");
   bubble.append(label,content);log.appendChild(bubble);
 }
@@ -1653,6 +1653,17 @@ $("chatForm").addEventListener("submit", async event => {
   if(!message)return;
   const accessCode=await requestAccessCode("use the AI listing assistant");
   if(!accessCode)return;
+  const visualReviewRequested=/\b(re-?evaluate|re-?analy[sz]e|reassess|double[- ]check|look at (?:the )?(?:card|photos|this|it)|check (?:the )?(?:photo|photos|parallel|insert)|verify (?:the )?(?:parallel|insert|card)|inspect (?:the )?(?:card|photo|photos))\b/i.test(message);
+  let frontImage=null,backImage=null;
+  if(visualReviewRequested){
+    try{
+      const stored=editingCardId?await loadCardPhotos(editingCardId):{};
+      const frontFile=selectedPhotos.front||normalizeSavedPhoto(stored.front,"front");
+      const backFile=selectedPhotos.back||normalizeSavedPhoto(stored.back,"back");
+      if(frontFile)frontImage=await fileToDataUrl(frontFile);
+      if(backFile)backImage=await fileToDataUrl(backFile);
+    }catch(error){console.warn("Could not prepare saved card photos for visual review",error);}
+  }
   const bubble=document.createElement("div");bubble.className="bubble user";
   const label=document.createElement("small");label.textContent="You";
   const textNode=document.createElement("div");textNode.textContent=message;
@@ -1671,7 +1682,7 @@ $("chatForm").addEventListener("submit", async event => {
     };
     const response=await fetch("/.netlify/functions/listing-chat",{
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({accessCode,message,card,history:listingChatHistory})
+      body:JSON.stringify({accessCode,message,card,history:listingChatHistory,frontImage,backImage,visualReviewRequested})
     });
     const data=await response.json();
     if(!response.ok||!data.ok)throw new Error(data.error||"AI listing assistant failed.");

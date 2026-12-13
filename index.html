@@ -2411,11 +2411,12 @@ async function loadBatchCard(id){
   editingCardId=id;
   listingChatHistory=[];
   const discussionNotes=getAiDiscussionNotes(item);
-  currentAiDiscussionNotes=[...discussionNotes];
-  // Migrate older review notes into the private assistant thread so they never surface as listing copy.
-  if(discussionNotes.length){
-    item.aiDiscussionNotes=[...discussionNotes];
-    item.reviewReasons=(item.reviewReasons||[]).filter(reason=>!discussionNotes.includes(reason));
+  const legacyAiNote=/uncertain|unconfirmed|not confirmed|low confidence|low ai identification|possible parallel|parallel.*unknown|not identified|candidate/i;
+  currentAiDiscussionNotes=[...new Set([...(item.aiDiscussionNotes||[]),...(item.reviewReasons||[]).filter(reason=>legacyAiNote.test(String(reason||"")))])];
+  // Keep older AI-identification warnings in the private assistant thread, without treating ordinary condition notes as unresolved identity issues.
+  if(currentAiDiscussionNotes.length){
+    item.aiDiscussionNotes=[...currentAiDiscussionNotes];
+    item.reviewReasons=(item.reviewReasons||[]).filter(reason=>!currentAiDiscussionNotes.includes(reason));
     persistBatch();
   }
   renderAiChatIntro(discussionNotes,"We're working on this card. Any flagged details are private notes for this conversation and never belong in the eBay listing.");

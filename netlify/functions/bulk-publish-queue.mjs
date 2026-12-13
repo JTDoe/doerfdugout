@@ -125,7 +125,10 @@ async function applySundayPriority(store, job, records, dailyLimit, allowOverflo
       if ((dailyCounts.get(date)||0) < dailyLimit) { found = true; break; }
     }
     if (!found) throw new Error("Could not find room to move regular queue listings out of Sunday.");
-    await store.setJSON("job-" + record.id, shiftScheduledRecord(record, date));
+    const moved = shiftScheduledRecord(record, date);
+    await store.setJSON("job-" + record.id, moved);
+    const recordIndex = records.findIndex(item => item.id === record.id);
+    if (recordIndex >= 0) records[recordIndex] = moved;
     dailyCounts.set(date, (dailyCounts.get(date)||0)+1);
   }
   return job;

@@ -89,6 +89,48 @@ function safeJob(job) {
 }
 
 
+
+function addDateDays(value, days) {
+  const date = new Date(String(value) + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+function shiftScheduledRecord(record, newDate) {
+  const oldDate = record.scheduledDate || String(record.scheduledAt || "").slice(0, 10);
+  const dayDelta = Math.round((Date.parse(newDate + "T12:00:00Z") - Date.parse(oldDate + "T12:00:00Z")) / 86400000);
+  return { ...record, scheduledDate: newDate, scheduledAt: new Date(new Date(record.scheduledAt).getTime() + dayDelta * 86400000).toISOString(), updatedAt: new Date().toISOString() };
+}
+async function applySundayPriority(store, job, records, dailyLimit, allowOverflow) {
+  let target = job.scheduledDate;
+  const active = records.filter(record => ["scheduled", "retry"].includes(record.status));
+  const sundayCount = date => active.filter(record => record.scheduleType === "sunday" && (record.scheduledDate || String(record.scheduledAt || "").slice(0,10)) === date && record.id !== job.id).length;
+  if (sundayCount(target) >= dailyLimit && !allowOverflow) {
+    for (let i = 0; i < 52; i++) {
+      target = addDateDays(target, 7);
+      if (sundayCount(target) < dailyLimit) break;
+    }
+  }
+  if (sundayCount(target) >= dailyLimit && !allowOverflow) throw new Error("Sunday Priority is full for the next 52 weeks. Choose Add anyway to exceed the limit.");
+  job = shiftScheduledRecord(job, target);
+  const regularOnSunday = active.filter(record => record.scheduleType !== "sunday" && (record.scheduledDate || String(record.scheduledAt || "").slice(0,10)) === target).sort((a,b)=>String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
+  const dailyCounts = new Map();
+  for (const record of active) {
+    if (regularOnSunday.some(item => item.id === record.id)) continue;
+    const date = record.scheduledDate || String(record.scheduledAt || "").slice(0,10);
+    if (date) dailyCounts.set(date, (dailyCounts.get(date)||0)+1);
+  }
+  for (const record of regularOnSunday) {
+    let date = addDateDays(target, 1), found = false;
+    for (let i = 0; i < 60; i++, date = addDateDays(date, 1)) {
+      if ((dailyCounts.get(date)||0) < dailyLimit) { found = true; break; }
+    }
+    if (!found) throw new Error("Could not find room to move regular queue listings out of Sunday.");
+    await store.setJSON("job-" + record.id, shiftScheduledRecord(record, date));
+    dailyCounts.set(date, (dailyCounts.get(date)||0)+1);
+  }
+  return job;
+}
+
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
   try {
@@ -113,19 +155,20 @@ export default async (request) => {
       const existing = await store.get(key, { type: "json" });
       if (!existing || !["scheduled", "retry"].includes(existing.status)) return json(409, { ok: false, error: "This listing has already started publishing or is no longer editable." });
       const { blobs = [] } = await store.list({ prefix: "job-" });
-      const counts = new Map();
+      const records = [];
       for (const entry of blobs) {
         if (entry.key === key) continue;
         const record = await store.get(entry.key, { type: "json" });
-        if (record && !["cancelled", "published", "failed"].includes(record.status)) {
-          const date = record.scheduledDate || String(record.scheduledAt || "").slice(0, 10);
-          if (date) counts.set(date, (counts.get(date) || 0) + 1);
-        }
+        if (record && ["scheduled", "retry"].includes(record.status)) records.push(record);
       }
       const dailyLimit = Math.max(1, Math.min(10, Number(body.dailyLimit) || 8));
-      if ((counts.get(job.scheduledDate) || 0) >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + "." });
+      if (job.scheduleType === "sunday") job = await applySundayPriority(store, job, records, dailyLimit, body.allowSundayOverflow === true);
+      else {
+        const count = records.filter(record => (record.scheduledDate || String(record.scheduledAt || "").slice(0,10)) === job.scheduledDate).length;
+        if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + "." });
+      }
       await store.setJSON(key, { ...job, status: "scheduled", attempts: existing.attempts || 0, createdAt: existing.createdAt, updatedAt: new Date().toISOString() });
-      return json(200, { ok: true, updated: true, scheduledAt: job.scheduledAt, message: "Your schedule was updated. No eBay listing has been created yet." });
+      return json(200, { ok: true, updated: true, scheduledAt: job.scheduledAt, scheduledDate: job.scheduledDate, message: "Your schedule was updated. No eBay listing has been created yet." });
     }
     if (body.action === "cancel") {
       const ids = Array.isArray(body.ids) ? body.ids.slice(0, 40) : [];
@@ -158,12 +201,19 @@ export default async (request) => {
       const date = record.scheduledDate || String(record.scheduledAt || "").slice(0, 10);
       if (date) counts.set(date, (counts.get(date) || 0) + 1);
     }
-    for (const job of jobs) {
+    for (let i = 0; i < jobs.length; i++) {
+      const job = jobs[i];
       const existing = await store.get("job-" + job.id, { type: "json" });
       if (existing) return json(409, { ok: false, error: "Card " + job.id + " already has a server-side publishing record. Refresh the schedule before retrying." });
-      const count = counts.get(job.scheduledDate) || 0;
-      if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + ". Adjust the schedule and confirm again." });
-      counts.set(job.scheduledDate, count + 1);
+      if (job.scheduleType === "sunday") {
+        jobs[i] = await applySundayPriority(store, job, records, dailyLimit, body.allowSundayOverflow === true);
+        records.push(jobs[i]);
+      } else {
+        const count = counts.get(job.scheduledDate) || 0;
+        if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + ". Adjust the schedule and confirm again." });
+        counts.set(job.scheduledDate, count + 1);
+        records.push(job);
+      }
     }
 
     // Save the schedule in DoerfDugout only. Do not create an eBay inventory item
@@ -173,7 +223,7 @@ export default async (request) => {
     }
     return json(201, {
       ok: true, queued: jobs.length,
-      jobs: jobs.map(job => ({ id: job.id, status: job.status, scheduledAt: job.scheduledAt })),
+      jobs: jobs.map(job => ({ id: job.id, status: job.status, scheduledAt: job.scheduledAt, scheduledDate: job.scheduledDate })),
       message: "Cards are saved in your DoerfDugout schedule. Nothing has been created in eBay yet."
     });
   } catch (error) {

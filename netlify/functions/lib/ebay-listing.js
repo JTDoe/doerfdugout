@@ -90,9 +90,12 @@ export function buildInventoryItem(card) {
       availability: { shipToLocationAvailability: { quantity: 1 } },
       packageWeightAndSize: {
         weight: { value: weightValue, unit },
-        ...(String(card.shippingMethod || "ENVELOPE").toUpperCase() === "ENVELOPE"
-          ? { dimensions: { length: 6, width: 4, height: 0.25, unit: "INCH" } }
-          : {})
+        dimensions: {
+          length: 6,
+          width: 4,
+          height: String(card.shippingMethod || "ENVELOPE").toUpperCase() === "ENVELOPE" ? 0.25 : 0.5,
+          unit: "INCH"
+        }
       },
       condition: "USED_VERY_GOOD",
       conditionDescriptors: [{ name: "40001", values: [CONDITION_DESCRIPTOR_MAP[card.condition]] }],

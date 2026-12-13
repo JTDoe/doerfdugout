@@ -1642,6 +1642,8 @@ function renderAiChatIntro(notes=[],message){
   const label=document.createElement("small");label.textContent="DoerfDugout assistant";
   const content=document.createElement("div");
   const clean=(notes||[]).map(value=>String(value||"").trim()).filter(Boolean);
+  const drawer=document.querySelector(".assistant-drawer");
+  if(drawer)drawer.open=clean.length>0;
   content.textContent=clean.length
     ?(message||"I flagged a few details to check before this card is ready. These are private notes for us, not listing copy.")+"\n\n"+clean.map(note=>"• "+note).join("\n")+"\n\nTell me what you can confirm, or ask me to review the identification."
     :(message||"Ask me to correct the card identification, refine the title or description, or review the available card and sales information.");

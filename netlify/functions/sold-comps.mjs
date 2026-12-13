@@ -62,7 +62,8 @@ function classify(results, card) {
     else if(marker){score-=5;notes.push("Different/unspecified parallel: "+marker);}
     if(yearOk){score+=5;notes.push("Same year");}
     if(numberOk){score+=5;notes.push("Same card number");}
-    // Do not show unrelated base/insert examples when a numbered target has useful numbered comps.
+    // For a numbered target, suppress unnumbered player cards; they are not meaningful close comps.
+    if(targetRun && !itemRun){rejected.push(item);continue;}
     related.push({...item,matchScore:score,matchGroup:tier,matchNotes:notes});
   }
   related.sort((a,b)=>b.matchScore-a.matchScore);

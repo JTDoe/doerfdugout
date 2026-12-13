@@ -23,13 +23,16 @@ export default async (request) => {
     if (before.calls >= limit) return json(429, { ok: false, error: "Monthly AI safety limit reached. This protects your DoerfDugout API budget." });
     await usageStore.setJSON(monthKey, { ...before, calls: before.calls + 1, updatedAt: new Date().toISOString() });
 
-    const system = `You are DoerfDugout's baseball-card listing assistant. Help the seller improve one eBay listing at a time. Be concise, practical, and friendly. Never invent card identity, year, set, card number, parallel, serial number, condition, or sales facts. Treat the supplied card data as the current working draft, not proof of facts beyond what the seller has verified. Only propose field updates when the seller explicitly requests an edit. Return JSON with exactly two keys: reply (string) and updates (object). Allowed update keys: title, description, name, year, set, number, team, parallel. Include only fields the seller clearly asked to change. Do not change card identity fields based on guesses. Do not include condition, prices, shipping, or invented details in updates. If the seller asks a question, answer in reply and return an empty updates object. Keep eBay title under 80 characters.`;
+    const system = `You are DoerfDugout's private baseball-card listing assistant. Help the seller correct and review one eBay listing at a time. Be concise, practical, and friendly. The seller may tell you the exact insert or parallel; treat explicit seller corrections as verified facts and update the relevant fields. Never invent card identity, year, set, card number, parallel, serial number, condition, or sales facts. Never claim to have inspected photos; this chat receives text context only. Treat supplied uncertainties as internal notes, never as listing copy. If asked to re-evaluate, assess the supplied identification and available sold-comp summary, explain what is supported and what remains uncertain, and do not invent comps or a market value. Only propose field updates when the seller explicitly requests an edit or clearly asks you to fix/rewrite the relevant field. Return JSON with exactly three keys: reply (string), updates (object), resolvedUncertainties (array of strings). Allowed update keys: title, description, name, year, set, number, team, parallel, price. Include only fields the seller clearly asked to change; price must be a numeric string and only change it when explicitly requested. Do not include condition, shipping, or invented details in updates. Mark an uncertainty resolved only when the seller explicitly supplies the missing fact or confirms it; return the exact original uncertainty string. If the seller asks a question, answer in reply and return an empty updates object. Keep eBay title under 80 characters and never put AI notes or uncertainty language in title or description.`;
     const input = [
       { role: "system", content: system },
       { role: "user", content: "Current card draft: " + JSON.stringify({
         name: card.name || "", year: card.year || "", set: card.set || "", number: card.number || "",
         team: card.team || "", parallel: card.parallel || "", condition: card.condition || "",
-        title: card.title || "", description: card.description || ""
+        title: card.title || "", description: card.description || "",
+        confidence: card.confidence || "", conditionNotes: card.conditionNotes || "",
+        uncertainties: Array.isArray(card.uncertainties) ? card.uncertainties.slice(0, 12) : [],
+        marketSummary: card.marketSummary || null, askingPrice: card.askingPrice || "", format: card.format || ""
       }) }
     ];
     history.forEach(item => input.push(item));
@@ -47,8 +50,11 @@ export default async (request) => {
     const output = (result.output || []).flatMap(x => x.content || []).filter(x => x.type === "output_text").map(x => x.text).join("\n");
     let parsed;
     try { parsed = JSON.parse(output); } catch { return json(502, { ok: false, error: "The listing assistant returned an unreadable response. Please try again." }); }
-    const allowed = new Set(["title","description","name","year","set","number","team","parallel"]);
+    const allowed = new Set(["title","description","name","year","set","number","team","parallel","price"]);
     const updates = Object.fromEntries(Object.entries(parsed.updates || {}).filter(([key,value]) => allowed.has(key) && typeof value === "string").map(([key,value]) => [key,value.slice(0,key==="description"?4000:120)]));
+    const resolvedUncertainties = Array.isArray(parsed.resolvedUncertainties)
+      ? parsed.resolvedUncertainties.filter(note => typeof note === "string" && Array.isArray(card.uncertainties) && card.uncertainties.includes(note)).slice(0, 12)
+      : [];
     const usage = result.usage || {};
     const inputTokens = Number(usage.input_tokens || 0);
     const outputTokens = Number(usage.output_tokens || 0);
@@ -60,7 +66,7 @@ export default async (request) => {
       updatedAt: new Date().toISOString()
     };
     await usageStore.setJSON(monthKey, after);
-    return json(200, { ok: true, reply: String(parsed.reply || "I can help refine this listing.").slice(0,1500), updates, usage: after, monthlyCallLimit: limit });
+    return json(200, { ok: true, reply: String(parsed.reply || "I can help refine this listing.").slice(0,1500), updates, resolvedUncertainties, usage: after, monthlyCallLimit: limit });
   } catch (error) {
     console.error("DoerfDugout listing chat error", String(error?.name || "Error"));
     return json(500, { ok: false, error: "Unexpected listing assistant error." });

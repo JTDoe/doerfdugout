@@ -1380,16 +1380,16 @@ main[data-view="listing"]>.listing-workflow{display:none!important}
         </div>
       </div>
       <details class="assistant-drawer">
-        <summary><span><strong>AI listing assistant</strong><small>Ask for title, description, or listing suggestions</small></span><span class="tools-state">Open assistant</span></summary>
+        <summary><span><strong>AI assistant</strong><small>Corrections, questions, and flagged details stay private</small></span><span class="tools-state">Open</span></summary>
         <div class="assistant-drawer-body">
           <div class="panel chat">
-        <div class="panel-head"><h2>2. AI listing assistant</h2><span class="muted">Card-specific help</span></div>
+        <div class="panel-head"><h2>AI listing assistant</h2><span class="muted">Private card help</span></div>
         <div class="chat-log" id="chatLog" aria-live="polite">
           <div class="bubble assistant"><small>DoerfDugout assistant</small>Upload a card to start a new listing. This conversation will be dedicated to that card.</div>
           
         </div>
         <form class="chat-compose" id="chatForm"><textarea id="chatInput" placeholder="Suggest a change or ask a question…" aria-label="Message about this listing"></textarea><button class="send" type="submit">Ask</button></form>
-        <div class="chat-foot">Ask for title or description edits, listing suggestions, or help with this card. AI usage is protected by your workspace code and monthly limit.</div>
+        <div class="chat-foot">Corrections and AI notes stay here—not in your eBay listing. Changes are saved when you save the draft.</div>
           </div>
         </div>
       </details>
@@ -1634,6 +1634,19 @@ $("appAccessCode").addEventListener("input",updateAccessButtonStates);
 updateAccessButtonStates();
 
 let listingChatHistory=[];
+let currentAiDiscussionNotes=[];
+function renderAiChatIntro(notes=[],message){
+  const log=$("chatLog");if(!log)return;
+  log.replaceChildren();
+  const bubble=document.createElement("div");bubble.className="bubble assistant";
+  const label=document.createElement("small");label.textContent="DoerfDugout assistant";
+  const content=document.createElement("div");
+  const clean=(notes||[]).map(value=>String(value||"").trim()).filter(Boolean);
+  content.textContent=clean.length
+    ?(message||"I flagged a few details to check before this card is ready. These are private notes for us, not listing copy.")+"\\n\\n"+clean.map(note=>"• "+note).join("\\n")+"\\n\\nTell me what you can confirm, or ask me to review the identification."
+    :(message||"Ask me to correct the card identification, refine the title or description, or review the available card and sales information.");
+  bubble.append(label,content);log.appendChild(bubble);
+}
 $("chatForm").addEventListener("submit", async event => {
   event.preventDefault();
   const message=$("chatInput").value.trim();
@@ -1650,7 +1663,11 @@ $("chatForm").addEventListener("submit", async event => {
     const card={
       name:$("cardName").value,year:$("year").value,set:$("set").value,number:$("number").value,
       team:$("team").value,parallel:$("parallel").value,
-      title:$("title").value,description:$("description").value
+      title:$("title").value,description:$("description").value,
+      confidence:currentCardConfidence,conditionNotes:currentConditionNotes,
+      uncertainties:currentAiDiscussionNotes,
+      marketSummary:(editingCardId?batch.find(item=>item.id===editingCardId)?.marketSignal?.summary:null)||null,
+      askingPrice:$("startingPrice").value,format:$("format").value
     };
     const response=await fetch("/.netlify/functions/listing-chat",{
       method:"POST",headers:{"Content-Type":"application/json"},
@@ -1660,9 +1677,21 @@ $("chatForm").addEventListener("submit", async event => {
     if(!response.ok||!data.ok)throw new Error(data.error||"AI listing assistant failed.");
     listingChatHistory.push({role:"user",content:message},{role:"assistant",content:data.reply});
     for(const [key,value] of Object.entries(data.updates||{})){
-      const field=({name:"cardName",year:"year",set:"set",number:"number",team:"team",parallel:"parallel",title:"title",description:"description"})[key];
+      const field=({name:"cardName",year:"year",set:"set",number:"number",team:"team",parallel:"parallel",title:"title",description:"description",price:"startingPrice"})[key];
       if(field)$(field).value=value;
     }
+    if(Array.isArray(data.resolvedUncertainties)&&data.resolvedUncertainties.length){
+      currentAiDiscussionNotes=currentAiDiscussionNotes.filter(note=>!data.resolvedUncertainties.includes(note));
+      if(editingCardId){
+        const saved=batch.find(item=>item.id===editingCardId);
+        if(saved){
+          saved.aiDiscussionNotes=[...(saved.aiDiscussionNotes||[])].filter(note=>!data.resolvedUncertainties.includes(note));
+          saved.reviewReasons=[...(saved.reviewReasons||[])].filter(reason=>!data.resolvedUncertainties.includes(reason));
+        }
+      }
+    }
+    $("title").value=buyerSafeTitle($("title").value,{year:$("year").value,set:$("set").value,name:$("cardName").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value});
+    $("description").value=buyerSafeDescription($("description").value,{year:$("year").value,set:$("set").value,name:$("cardName").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value});
     syncPreview();
     const answer=document.createElement("div");answer.className="bubble assistant";
     const answerLabel=document.createElement("small");answerLabel.textContent="DoerfDugout assistant";
@@ -1790,10 +1819,13 @@ $("analyzeCard").addEventListener("click",async()=>{
     syncPreview();
     $("cardDetails").open=true;
     const uncertainty=Array.isArray(card.uncertainties)?card.uncertainties.filter(Boolean):[];
+    currentAiDiscussionNotes=uncertainty;
+    renderAiChatIntro(uncertainty,uncertainty.length?"I reviewed the photos. These details need your confirmation before the card is ready:":"I reviewed the photos and prepared a draft. You can ask me to correct any detail or explain the identification.");
     if(editingCardId){const saved=batch.find(entry=>entry.id===editingCardId);if(saved){saved.aiDiscussionNotes=uncertainty;persistBatch();}}
+    $("title").value=buyerSafeTitle($("title").value,{year:card.year,set:card.set,name:card.cardName,number:card.number,team:card.team,parallel:card.parallel});
     $("description").value=buyerSafeDescription(card.description,{year:card.year,set:card.set,name:card.cardName,number:card.number,team:card.team,parallel:card.parallel});
     if(editingCardId){const saved=batch.find(entry=>entry.id===editingCardId);if(saved){saved.description=$("description").value;saved.aiDiscussionNotes=uncertainty;persistBatch();}}
-    $("aiImportStatus").textContent="Card identification complete · "+(currentCardConfidence||"Confidence not available")+". "+(uncertainty.length?"Please check: "+uncertainty.join(" · "):"Review the card details and photos before saving.");
+    $("aiImportStatus").textContent="Card identification complete · "+(currentCardConfidence||"Confidence not available")+". "+(uncertainty.length?uncertainty.length+" detail(s) flagged in the AI assistant below.":"Review the card details and photos before saving.");
     $("statusLine").textContent="AI identification complete. Verify the card identity and listing details. Condition is not a required manual step.";
     updateListingProgress();
     // Automatically run the sold-comps lookup after successful identification.
@@ -2366,12 +2398,8 @@ async function loadBatchCard(id){
   editingCardId=id;
   listingChatHistory=[];
   const discussionNotes=getAiDiscussionNotes(item);
-  const discussionIntro=discussionNotes.length?"I flagged a few details that need clarification before this card is ready. These notes are for our discussion only and will never be added to the eBay description.\\n\\n"+discussionNotes.map(note=>"• "+note).join("\\n")+"\\n\\nAsk me about any of these and I can help review the card details.":"We are now working on this card. Ask me for listing edits or suggestions.";
-  $("chatLog").innerHTML="";
-  const introBubble=document.createElement("div");introBubble.className="bubble assistant";
-  const introLabel=document.createElement("small");introLabel.textContent="DoerfDugout assistant";
-  const introText=document.createElement("div");introText.textContent=discussionIntro;
-  introBubble.append(introLabel,introText);$("chatLog").appendChild(introBubble);
+  currentAiDiscussionNotes=[...discussionNotes];
+  renderAiChatIntro(discussionNotes,"We're working on this card. Any flagged details are private notes for this conversation and never belong in the eBay listing.");
   // Recover the known Okamoto test entry from the earlier successful photo analysis.
   // This is a local metadata repair only; it does not call either paid API.
   if(/okamoto test card/i.test(item.name||"") && !item.year && !item.set){
@@ -2424,6 +2452,8 @@ async function loadBatchCard(id){
 }
 function stopEditing(){
   editingCardId=null;
+  currentAiDiscussionNotes=[];
+  listingChatHistory=[];
   $("cardReviewPanel").hidden=true;$("cardReviewReasons").replaceChildren();$("confirmCardReview").checked=false;
   uploadedPhotoUrls={front:null,back:null};
   $("addToBatch").textContent="Add to Queue";
@@ -2582,6 +2612,8 @@ async function confirmBulkSchedule(){
   const button=$("confirmBulkSchedule"),status=$("bulkReviewStatus");const orderId=activeBulkOrderId;
   const cards=batch.filter(item=>item.bulkOrderId===orderId&&!item.publishJobId&&!item.bulkScheduleConfirmed);
   const eligible=cards.filter(item=>item.status!=="Needs review"&&item.bulkDestination!=="review");
+  const unsafe=eligible.filter(item=>hasInternalAiText(item.title)||hasInternalAiText(item.description)||String(item.title||"").length>80||(Array.isArray(item.aiDiscussionNotes)&&item.aiDiscussionNotes.length));
+  if(unsafe.length){status.textContent=unsafe.length+" card(s) still contain private AI notes or an invalid title. Open each card, resolve the notes in the AI assistant, and save before scheduling.";return;}
   if(!eligible.length){status.textContent="There are no approved cards to schedule. Resolve the review cards or move eligible cards into a publishing group.";return;}
   button.disabled=true;button.textContent="Preparing approved cards…";
   try{
@@ -2673,6 +2705,8 @@ $("reviewNextCard")?.addEventListener("click",()=>{
 $("postReadyListings")?.addEventListener("click",async()=>{
  const button=$("postReadyListings");
  const ready=batch.filter(item=>!item.offerId&&!item.publishJobId&&item.listingReviewed&&item.status!=="Needs review");
+ const unsafe=ready.filter(item=>hasInternalAiText(item.title)||hasInternalAiText(item.description)||String(item.title||"").length>80||(Array.isArray(item.aiDiscussionNotes)&&item.aiDiscussionNotes.length));
+ if(unsafe.length){$("draftActionNotice").hidden=false;$("draftActionNotice").textContent=unsafe.length+" card(s) need review before posting. Open each card and resolve the private AI notes in the assistant.";return;}
  if(!ready.length){$("draftActionNotice").hidden=false;$("draftActionNotice").textContent="There are no ready cards to post yet.";return;}
  const orderId="DD-READY-"+Date.now()+"-"+Math.floor(Math.random()*10000);
  ready.forEach(item=>{item.bulkOrderId=orderId;item.bulkDestination="queue";item.bulkScheduleConfirmed=false;});
@@ -3145,14 +3179,18 @@ function buildBuyerDescription(card={}){
   const opening=verified?verified+".":"This baseball card is identified by the details shown in the listing title and photos.";
   return opening+" The exact card pictured is the one you will receive. Please use the front and back photos to inspect the corners, edges, surface and centering. The card is sold as pictured.";
 }
+const INTERNAL_AI_COPY=/\b(uncertain(?:ty)?|uncertain parallel|parallel (?:is )?(?:not confirmed|unconfirmed|unknown)|possible parallel|unable to (?:identify|confirm)|not identified|needs identification|please review (?:the )?photos|glare|obscured|not visible|cannot confirm|low confidence|needs review|ai identified|ai analysis|i am not sure|not confident)\b/i;
+function hasInternalAiText(value){return INTERNAL_AI_COPY.test(String(value||""));}
+function buyerSafeTitle(title,card){
+  let value=String(title||"").trim();
+  if(hasInternalAiText(value))value=[card?.year,card?.set,card?.name,card?.number?("#"+card.number):"",card?.parallel,card?.team].filter(Boolean).join(" ");
+  return value.slice(0,80).trim();
+}
 function buyerSafeDescription(description,card){
   const value=String(description||"").trim();
-  const unsafe=/\b(uncertain|uncertainty|unable to (?:identify|confirm)|not identified|needs identification|please review (?:the )?photos|glare|obscured|not visible|cannot confirm|low confidence|needs review)\b/i.test(value);
-  return value&&!unsafe?value:buildBuyerDescription(card);
+  return value&&!hasInternalAiText(value)?value:buildBuyerDescription(card);
 }
-function hasInternalAiDescription(value){
-  return /please review (the )?photos|glare.{0,50}obscure|stand obscure|not identified in the photos|unable to (?:identify|confirm)|uncertain|needs identification/i.test(String(value||""));
-}
+function hasInternalAiDescription(value){return hasInternalAiText(value);}
 function getAiDiscussionNotes(item){
   const notes=[...(Array.isArray(item?.aiDiscussionNotes)?item.aiDiscussionNotes:[]),...(Array.isArray(item?.reviewReasons)?item.reviewReasons:[]),item?.researchReason,item?.conditionNotes].map(value=>String(value||"").trim()).filter(Boolean);
   return [...new Set(notes)].filter(note=>!/^front or back photo assignment/i.test(note));
@@ -3190,12 +3228,17 @@ function getCardReviewReasons(item,details,photosAvailable,acknowledgeUncertain)
   if(!String(details.team||"").trim())add("Confirm the team.");
   if(!String(details.title||"").trim())add("Write an eBay title.");
   if(!String(details.description||"").trim())add("Add a buyer-friendly description.");
+  if(String(details.title||"").length>80)add("Shorten the eBay title to 80 characters or fewer.");
+  if(hasInternalAiDescription(details.description)||hasInternalAiText(details.title))add("Remove internal AI notes from the customer-facing title or description.");
+  if((Array.isArray(item.aiDiscussionNotes)?item.aiDiscussionNotes:[]).length)add("Resolve the flagged details in the AI assistant before adding to the queue.");
   if(!Number.isFinite(Number(details.price))||Number(details.price)<=0)add("Enter a valid price.");
   if(!photosAvailable.front)add("Add or restore the front photo.");
   if(item.bulkAiProcessed&&!photosAvailable.back)add("Add or restore the back photo.");
   const knownFieldReasons=["Complete the player, year, set, card number, and team.","Confirm the card condition.","Front or back photo assignment needs confirmation","Card identity is missing","Year is missing or unconfirmed","Set is missing or unconfirmed","Card number is missing or unconfirmed","Team is missing or unconfirmed","Condition needs confirmation","Choose a condition after checking the front and back.","No reliable sold-search query"];
-  const prior=(Array.isArray(item.reviewReasons)?item.reviewReasons:[]).filter(reason=>!knownFieldReasons.includes(reason));
+  const privateNotes=new Set(Array.isArray(item.aiDiscussionNotes)?item.aiDiscussionNotes:[]);
+  const prior=(Array.isArray(item.reviewReasons)?item.reviewReasons:[]).filter(reason=>!knownFieldReasons.includes(reason)&&!privateNotes.has(reason));
   if(prior.length&&!acknowledgeUncertain)prior.forEach(add);
+  if(privateNotes.size)add("Resolve the flagged details in the AI assistant before adding to the queue.");
   if(item.marketSignal?.summary&&Number(item.marketSignal.summary.priceCount||0)<3&&!acknowledgeUncertain)add("Fewer than 3 exact priced sold comps. Confirm the price manually.");
   if(item.marketSignal?.error&&!acknowledgeUncertain)add("Sold-price research failed. Confirm the price manually.");
   return reasons;
@@ -3232,6 +3275,9 @@ function resetNewCardForm(){
   currentCompsQuery="";
   currentCardConfidence="";
   currentConditionNotes="";
+  currentAiDiscussionNotes=[];
+  listingChatHistory=[];
+  renderAiChatIntro([],"Upload a card to start a new listing. This conversation will stay with that card.");
   setPhotoMode("natural");
   $("photoUploadStatus").textContent="Photos are saved with each batch card. Select photos for the next card.";
   $("aiImportStatus").textContent="Add photos to identify the next card.";
@@ -3255,7 +3301,11 @@ saveButton.addEventListener("click",async event=>{
   const name=$("cardName").value.trim();
   const title=$("title").value.trim();
   if(!name && !title){$("statusLine").textContent="Add a card name or listing title before putting this card in the batch.";return;}
-  const details={name,title,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value||"Near Mint or Better",description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("format").value==="AUCTION"?($("duration").value||"DAYS_7"):"",weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,photoMode,photoUrls:{...uploadedPhotoUrls}};
+  const safeCard={year:$("year").value,set:$("set").value,name,number:$("number").value,team:$("team").value,parallel:$("parallel").value};
+  const safeTitle=buyerSafeTitle(title,safeCard);
+  $("title").value=safeTitle;
+  $("description").value=buyerSafeDescription($("description").value,safeCard);
+  const details={name,title:safeTitle,year:$("year").value,set:$("set").value,number:$("number").value,team:$("team").value,parallel:$("parallel").value,condition:$("condition").value||"Near Mint or Better",description:$("description").value,format:$("format").value,price:Number($("startingPrice").value||1.49).toFixed(2),duration:$("format").value==="AUCTION"?($("duration").value||"DAYS_7"):"",weight:$("weight").value,compsQuery:currentCompsQuery,confidence:currentCardConfidence,conditionNotes:currentConditionNotes,aiDiscussionNotes:[...currentAiDiscussionNotes],photoMode,photoUrls:{...uploadedPhotoUrls}};
   if(editingCardId){
     const item=batch.find(card=>card.id===editingCardId);
     if(!item){stopEditing();$("statusLine").textContent="That card is no longer in the queue.";return;}

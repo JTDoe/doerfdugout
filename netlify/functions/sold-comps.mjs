@@ -23,14 +23,14 @@ function variantMarker(title, setName) {
   return "";
 }
 function serialDenominator(value) {
-  const match=String(value||"").match(/(?:\\/\\s*|\\b\\d{1,4}\\s*\\/\\s*)(\\d{1,4})\\b/);
+  const match=String(value||"").match(/(?:\/\s*|\b\d{1,4}\s*\/\s*)(\d{1,4})\b/);
   return match?match[1]:"";
 }
 function classify(results, card) {
   const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();
   const targetRun=serialDenominator(card.serialNumber||card.description||card.title||"");
   const exact=[], related=[], excluded=[], rejected=[];
-  const disqualifiers=[/\\b(?:psa|bgs|sgc|cgc|graded|slabbed)\\b/i,/\\b(?:lot of|card lot|bundle|complete set|team set)\\b/i,/\\b(?:autograph|autographed|on card auto|relic|patch card)\\b/i];
+  const disqualifiers=[/\b(?:psa|bgs|sgc|cgc|graded|slabbed)\b/i,/\b(?:lot of|card lot|bundle|complete set|team set)\b/i,/\b(?:autograph|autographed|on card auto|relic|patch card)\b/i];
   for(const item of results){
     const title=item.title||"";
     const playerOk=player && hasPhrase(title,player);
@@ -42,7 +42,7 @@ function classify(results, card) {
     const itemRun=serialDenominator(title);
     const exclusion=disqualifiers.find(pattern=>pattern.test(title));
     if(exclusion){excluded.push({...item,excludeReason:"Graded, lot, autograph or memorabilia listing"});continue;}
-    const parallelOk=parallel ? (hasPhrase(title,parallel) || (norm(parallel)==="x fractor" && /\\bx\\s*fractor\\b/i.test(title))) : !marker;
+    const parallelOk=parallel ? (hasPhrase(title,parallel) || (norm(parallel)==="x fractor" && /\bx\s*fractor\b/i.test(title))) : !marker;
     const matched=[yearOk,setOk,numberOk].filter(Boolean).length;
     const serialSame=!!targetRun&&itemRun===targetRun;
     const serialDifferent=!!targetRun&&!!itemRun&&itemRun!==targetRun;
@@ -57,7 +57,7 @@ function classify(results, card) {
     else if(itemRun){score+=45;tier="Same player · numbered card";notes.push("Numbered /"+itemRun);}
     else {score+=5;tier="Same player · unnumbered card";notes.push("No serial numbering shown");}
     if(setOk){score+=25;notes.push("Same product");}
-    else if(/\\bchrome\\b/i.test(title)&&/\\bchrome\\b/i.test(setName)){score+=15;notes.push("Other Chrome product");}
+    else if(/\bchrome\b/i.test(title)&&/\bchrome\b/i.test(setName)){score+=15;notes.push("Other Chrome product");}
     if(parallelOk&&parallel){score+=15;notes.push("Same parallel");}
     else if(marker){score-=5;notes.push("Different/unspecified parallel: "+marker);}
     if(yearOk){score+=5;notes.push("Same year");}

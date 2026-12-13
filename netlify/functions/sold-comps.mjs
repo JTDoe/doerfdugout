@@ -37,8 +37,8 @@ function classify(results, card) {
     const matched=[playerOk,yearOk,setOk,numberOk].filter(Boolean).length;
     const exclusion=disqualifiers.find(pattern=>pattern.test(title));
     if(exclusion){excluded.push({...item,excludeReason:"Graded, lot, autograph or memorabilia listing"});continue;}
-    const serialOk=serialNumber?hasPhrase(title,serialNumber):true; if(playerOk&&yearOk&&setOk&&numberOk&&parallelOk&&serialOk) exact.push(item);
-    else if(playerOk || (matched>=2) || (numberOk&&setOk)) related.push({...item,matchNotes:[!playerOk?"Player not confirmed":"",!yearOk?"Year not confirmed":"",!setOk?"Set not confirmed":"",!numberOk?"Card number not confirmed":"",parallel&&!parallelOk?"Parallel not confirmed":(!parallel&&marker?"Possible parallel/variation: "+marker:"")].filter(Boolean)});
+    const serialDenominator=(serialNumber.match(/\/\s*(\d{1,4})/)||[])[1]||""; const serialOk=serialDenominator?new RegExp("\\/\\s*"+serialDenominator+"\\b").test(title):true; if(playerOk&&yearOk&&setOk&&numberOk&&parallelOk&&serialOk) exact.push(item);
+    else if(playerOk || (matched>=2) || (numberOk&&setOk)) related.push({...item,matchGroup:playerOk&&parallelOk?"Same player · same parallel":playerOk&&marker?"Same player · other parallel":playerOk?"Same player · other card":"Other close match",matchNotes:[!playerOk?"Player not confirmed":"",!yearOk?"Year not confirmed":"",!setOk?"Set not confirmed":"",!numberOk?"Card number not confirmed":"",parallel&&!parallelOk?"Parallel not confirmed":(!parallel&&marker?"Possible parallel/variation: "+marker:"")].filter(Boolean)});
     else rejected.push(item);
   }
   return {exact,related,excluded,rejected};

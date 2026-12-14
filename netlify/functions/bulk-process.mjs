@@ -22,10 +22,9 @@ export default async (request) => {
 
     const store = getStore("doerfdugout-usage");
     const monthKey = "bulk-process-" + new Date().toISOString().slice(0, 7);
-    const limit = Math.max(1, Number(process.env.DD_MONTHLY_BULK_PROCESS_LIMIT || 20));
+    const limit = Math.max(100, Number(process.env.DD_MONTHLY_BULK_PROCESS_LIMIT || 100));
     const before = await store.get(monthKey, { type: "json" }) || { calls: 0, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
     if (before.calls >= limit) return json(429, { ok: false, error: "The monthly bulk AI processing limit of " + limit + " runs has been reached. This protects your API budget and resets next month." });
-    await store.setJSON(monthKey, { ...before, calls: before.calls + 1, updatedAt: new Date().toISOString() });
 
     const prompt = `You are the combined photo-grouping and baseball-card identification assistant for DoerfDugout. The input contains numbered photos in the order captured. The seller normally photographs all views of one physical card before moving to the next card, but filenames are generic and must not be used as identity evidence.
 

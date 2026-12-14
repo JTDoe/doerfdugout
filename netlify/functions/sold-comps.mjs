@@ -23,13 +23,14 @@ function serialDenominator(value) {
   return match?match[1]:"";
 }
 function classify(results, card) {
-  const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();
+  const player=String(card.player||"").trim(), playerIdentity=player.replace(/\b(?:autograph|autographed|auto|rookie|card)\b/gi," ").replace(/\s+/g," ").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();
   const targetRun=serialDenominator(card.serialNumber||"");
+  const targetAutograph=/\b(?:autograph|autographed|auto)\b/i.test([player,card.description||"",card.title||""].join(" "));
   const exact=[], related=[], excluded=[], rejected=[];
-  const disqualifiers=[/\b(?:psa|bgs|sgc|cgc|graded|slabbed)\b/i,/\b(?:lot of|card lot|bundle|complete set|team set)\b/i,/\b(?:autograph|autographed|on card auto|relic|patch card)\b/i];
+  const disqualifiers=[/\b(?:psa|bgs|sgc|cgc|graded|slabbed)\b/i,/\b(?:lot of|card lot|bundle|complete set|team set)\b/i,...(targetAutograph?[]:[/\b(?:autograph|autographed|on card auto)\b/i]),/\b(?:relic|patch card)\b/i];
   for(const item of results){
     const title=item.title||"";
-    const playerOk=player && hasPhrase(title,player);
+    const playerOk=playerIdentity && hasPhrase(title,playerIdentity);
     if(!playerOk){rejected.push(item);continue;}
     const yearOk=year && hasPhrase(title,year);
     const setOk=setName && hasPhrase(title,setName);

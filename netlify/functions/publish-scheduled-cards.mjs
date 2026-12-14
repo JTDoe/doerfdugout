@@ -180,21 +180,35 @@ export default async () => {
     const needsLinkRepair = [];
     for (const entry of blobs) {
       const record = await queueStore.get(entry.key, { type: "json" });
-      if (record?.status === "published" && !record.listingId && record.offerId) needsLinkRepair.push({ key: entry.key, record });
+      if (record?.status === "published" && !record.listingId) needsLinkRepair.push({ key: entry.key, record });
     }
     let auth;
     if (needsLinkRepair.length) {
       auth = await getEbayAuth();
       for (const item of needsLinkRepair) {
         try {
-          const result = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(item.record.offerId), auth, {
-            headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
-          });
-          if (result.response.ok && result.data.status === "PUBLISHED" && result.data.listingId) {
-            const repaired = { ...item.record, listingId: result.data.listingId };
+          const record = item.record;
+          const cardId = String(record.card?.id || record.id || "");
+          const sku = record.sku || ("DD-" + cardId.replace(/[^A-Za-z0-9-]/g, "").slice(-32));
+          const savedOffer = sku ? await offerStore.get(sku, { type: "json" }) : null;
+          let offerId = record.offerId || savedOffer?.offerId || "";
+          let offerData = null;
+          if (offerId) {
+            const result = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer/" + encodeURIComponent(offerId), auth, {
+              headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+            });
+            if (result.response.ok) offerData = result.data;
+          } else if (sku) {
+            const result = await ebayFetch("https://api.ebay.com/sell/inventory/v1/offer?sku=" + encodeURIComponent(sku) + "&marketplace_id=" + MARKETPLACE, auth, {
+              headers: { "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE }
+            });
+            const matches = Array.isArray(result.data.offers) ? result.data.offers : [];
+            if (result.response.ok && matches.length === 1) { offerData = matches[0]; offerId = matches[0].offerId || ""; }
+          }
+          if (offerData?.status === "PUBLISHED" && offerData.listingId) {
+            const repaired = { ...record, offerId: offerId || offerData.offerId, sku, listingId: offerData.listingId };
             await queueStore.setJSON(item.key, repaired);
-            const sku = item.record.sku || ("DD-" + String(item.record.card?.id || "").replace(/[^A-Za-z0-9-]/g, "").slice(-32));
-            if (sku) await offerStore.setJSON(sku, { offerId: item.record.offerId, cardId: item.record.card?.id, title: item.record.title, status: "PUBLISHED", listingId: result.data.listingId, publishedAt: item.record.publishedAt });
+            if (sku) await offerStore.setJSON(sku, { ...(savedOffer || {}), offerId: repaired.offerId, cardId, title: record.card?.title || record.title, status: "PUBLISHED", listingId: offerData.listingId, publishedAt: record.publishedAt || savedOffer?.publishedAt || new Date().toISOString() });
           }
         } catch {}
       }

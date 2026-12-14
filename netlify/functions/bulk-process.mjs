@@ -59,19 +59,62 @@ Use empty strings for unknown text fields. Card confidence must be high, medium,
       content.push({ type: "input_text", text: "PHOTO " + (index + 1) });
       content.push({ type: "input_image", image_url, detail: "high" });
     });
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "gpt-6.1-terra", tools: [{ type: "web_search" }], tool_choice: "auto", input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 9000 })
-    });
-    const result = await response.json();
-    if (!response.ok) {
-      console.error("OpenAI bulk processing failed", response.status, result?.error?.type || "api_error");
-      return json(502, { ok: false, error: response.status === 429 ? "OpenAI rate limit or account quota reached. Check API billing and try again later." : "Bulk photo identification could not be completed." });
+    let response;
+    try {
+      response = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gpt-6.1-terra", tools: [{ type: "web_search" }], tool_choice: "auto", input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 9000 }),
+        signal: AbortSignal.timeout(150000)
+      });
+    } catch (error) {
+      const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+      console.error("OpenAI bulk request transport failure", error?.name || "Error", timedOut ? "timeout" : "network");
+      return json(502, { ok: false, error: timedOut
+        ? "Card identification timed out while the AI was processing this photo group. Your photos are still selected; try identifying a smaller batch."
+        : "Could not connect to the AI card-identification service. Your photos are still selected; try again shortly.",
+        diagnostic: { stage: "connection", type: error?.name || "network_error" } });
     }
-    const outputText = (result.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
+    let result;
+    const responseText = await response.text();
+    try { result = JSON.parse(responseText); } catch {
+      console.error("OpenAI bulk response was not JSON", response.status, responseText.slice(0, 300));
+      return json(502, { ok: false, error: "The AI service returned an unreadable response (HTTP " + response.status + "). Your photos are still selected; try again shortly.",
+        diagnostic: { stage: "response", httpStatus: response.status, type: "invalid_json" } });
+    }
+    if (!response.ok) {
+      const apiError = result?.error || {};
+      const errorType = String(apiError.type || apiError.code || "api_error").slice(0, 80);
+      const requestId = String(response.headers.get("x-request-id") || "").slice(0, 100);
+      console.error("OpenAI bulk processing failed", response.status, errorType, String(apiError.message || "").slice(0, 500), requestId);
+      let message = "AI card identification failed (HTTP " + response.status + ", " + errorType + ").";
+      if (response.status === 401) message = "The AI service rejected its API credentials (HTTP 401). The site administrator needs to check the OpenAI API key.";
+      else if (response.status === 429) message = "The AI service rate limit or API spending quota was reached (HTTP 429). Check OpenAI API billing/limits before trying again.";
+      else if (response.status === 400 && /image|size|payload|token/i.test(String(apiError.message || ""))) message = "The AI service rejected this photo group's image payload (HTTP 400). Try fewer or smaller photos.";
+      else if (response.status >= 500) message = "The AI service had a temporary server error (HTTP " + response.status + "). Your photos are still selected; try again shortly.";
+      return json(502, { ok: false, error: message, diagnostic: { stage: "openai_api", httpStatus: response.status, type: errorType, requestId } });
+    }
+    const outputItems = Array.isArray(result.output) ? result.output : [];
+    const outputText = outputItems.flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
+    if (!outputText.trim()) {
+      const incomplete = result.status === "incomplete";
+      const reason = String(result.incomplete_details?.reason || "no_output").slice(0, 80);
+      console.error("OpenAI bulk response contained no output text", result.status || "unknown", reason, result.usage?.output_tokens || 0);
+      return json(502, { ok: false, error: incomplete && reason === "max_output_tokens"
+        ? "The AI ran out of response space while identifying this photo group. Try a smaller batch of cards."
+        : "The AI finished without returning a usable identification result. Your photos are still selected; try a smaller batch.",
+        diagnostic: { stage: "model_output", status: result.status || "unknown", reason, outputTokens: Number(result.usage?.output_tokens || 0) } });
+    }
     let processed;
-    try { processed = JSON.parse(outputText); } catch { return json(502, { ok: false, error: "The AI returned an unreadable bulk result. Your intake was not changed." }); }
+    try { processed = JSON.parse(outputText); } catch {
+      const incomplete = result.status === "incomplete";
+      const reason = String(result.incomplete_details?.reason || "invalid_json").slice(0, 80);
+      console.error("OpenAI bulk output was not valid JSON", result.status || "unknown", reason, result.usage?.output_tokens || 0);
+      return json(502, { ok: false, error: incomplete && reason === "max_output_tokens"
+        ? "The AI response was cut off because this photo group needed more response space. Try a smaller batch."
+        : "The AI returned an incomplete identification result. Your photos are still selected; try a smaller batch.",
+        diagnostic: { stage: "model_output", status: result.status || "unknown", reason, outputTokens: Number(result.usage?.output_tokens || 0) } });
+    }
     if (!Array.isArray(processed.groups) || !processed.groups.length) return json(502, { ok: false, error: "The AI did not return any card groups." });
     const seen = [];
     for (const group of processed.groups) {

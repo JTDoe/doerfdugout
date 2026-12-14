@@ -90,7 +90,7 @@ Use empty strings for unknown text fields. Card confidence must be high, medium,
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
         body: JSON.stringify({ model: "gpt-6.1-terra", tools: [{ type: "web_search" }], tool_choice: "auto", input: [{ role: "user", content }], max_output_tokens: 9000 }),
-        signal: AbortSignal.timeout(150000)
+        signal: AbortSignal.timeout(12 * 60 * 1000)
       });
     } catch (error) {
       const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";

@@ -85,14 +85,16 @@ Use empty strings for unknown text fields. Card confidence must be high, medium,
     if (!response.ok) {
       const apiError = result?.error || {};
       const errorType = String(apiError.type || apiError.code || "api_error").slice(0, 80);
+      const errorMessage = String(apiError.message || "No additional details were provided by the AI service.").replace(/[\\r\\n]+/g, " ").slice(0, 360);
+      const parameter = String(apiError.param || "").slice(0, 80);
       const requestId = String(response.headers.get("x-request-id") || "").slice(0, 100);
-      console.error("OpenAI bulk processing failed", response.status, errorType, String(apiError.message || "").slice(0, 500), requestId);
-      let message = "AI card identification failed (HTTP " + response.status + ", " + errorType + ").";
+      console.error("OpenAI bulk processing failed", response.status, errorType, errorMessage, parameter, requestId);
+      let message = "AI card identification failed (HTTP " + response.status + ", " + errorType + "): " + errorMessage + (parameter ? " [parameter: " + parameter + "]" : "");
       if (response.status === 401) message = "The AI service rejected its API credentials (HTTP 401). The site administrator needs to check the OpenAI API key.";
       else if (response.status === 429) message = "The AI service rate limit or API spending quota was reached (HTTP 429). Check OpenAI API billing/limits before trying again.";
       else if (response.status === 400 && /image|size|payload|token/i.test(String(apiError.message || ""))) message = "The AI service rejected this photo group's image payload (HTTP 400). Try fewer or smaller photos.";
       else if (response.status >= 500) message = "The AI service had a temporary server error (HTTP " + response.status + "). Your photos are still selected; try again shortly.";
-      return json(502, { ok: false, error: message, diagnostic: { stage: "openai_api", httpStatus: response.status, type: errorType, requestId } });
+      return json(502, { ok: false, error: message, diagnostic: { stage: "openai_api", httpStatus: response.status, type: errorType, parameter, requestId } });
     }
     const outputItems = Array.isArray(result.output) ? result.output : [];
     const outputText = outputItems.flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");

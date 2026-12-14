@@ -64,7 +64,7 @@ Use empty strings for unknown text fields. Card confidence must be high, medium,
       response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gpt-6.1-terra", tools: [{ type: "web_search" }], tool_choice: "auto", input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 9000 }),
+        body: JSON.stringify({ model: "gpt-6.1-terra", tools: [{ type: "web_search" }], tool_choice: "auto", input: [{ role: "user", content }], max_output_tokens: 9000 }),
         signal: AbortSignal.timeout(150000)
       });
     } catch (error) {

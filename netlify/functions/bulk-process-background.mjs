@@ -15,7 +15,7 @@ export default async (request) => {
       await store.setJSON(jobKey, { status: "failed", error: "The queued card-identification job could not be found. Please try again." });
       return;
     }
-    await store.setJSON(jobKey, { status: "processing", createdAt: job.createdAt, updatedAt: new Date().toISOString() });
+    await store.setJSON(jobKey, { ...job, status: "processing", updatedAt: new Date().toISOString() });
     const internalRequest = new Request("https://doerfdugout.internal/.netlify/functions/bulk-process", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

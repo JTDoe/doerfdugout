@@ -48,7 +48,7 @@ export default async (request) => {
 
     const store = getStore("doerfdugout-usage");
     const monthKey = "bulk-process-" + new Date().toISOString().slice(0, 7);
-    const limit = Math.max(1, Number(process.env.DD_MONTHLY_BULK_PROCESS_LIMIT || 20));
+    const limit = Math.max(1, Math.min(20, Number(process.env.DD_MONTHLY_BULK_PROCESS_LIMIT || 20)));
     const before = await store.get(monthKey, { type: "json" }) || { calls: 0, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
     if (before.calls >= limit) return json(429, { ok: false, error: "The monthly bulk AI processing limit of " + limit + " runs has been reached. This protects your API budget and resets next month." });
 

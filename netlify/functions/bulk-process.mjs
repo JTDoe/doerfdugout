@@ -11,6 +11,32 @@ export default async (request) => {
     }
     const body = await request.json();
     if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
+
+    // Long-running image analysis must not hold open a browser-facing Netlify request.
+    // Stage the images in Blobs, then invoke a background worker with only a small job ID.
+    if (!body.__runJob) {
+      const photos = body.photos;
+      if (!Array.isArray(photos) || photos.length < 1 || photos.length > 6) {
+        return json(400, { ok: false, error: "Select between 1 and 6 photos for one identification group." });
+      }
+      const jobId = crypto.randomUUID();
+      const store = getStore("doerfdugout-usage");
+      await store.setJSON("bulk-job-" + jobId, { status: "queued", accessCode: body.accessCode, photos, createdAt: new Date().toISOString() });
+      const workerUrl = new URL("/.netlify/functions/bulk-process-background", request.url);
+      let invoked;
+      try {
+        invoked = await fetch(workerUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, accessCode: body.accessCode }) });
+      } catch (error) {
+        await store.setJSON("bulk-job-" + jobId, { status: "failed", error: "Could not start background card identification. Please try again." });
+        return json(502, { ok: false, error: "Could not start background card identification. Please try again." });
+      }
+      if (!invoked.ok && invoked.status !== 202) {
+        await store.setJSON("bulk-job-" + jobId, { status: "failed", error: "The background card-identification service could not be started (HTTP " + invoked.status + ")." });
+        return json(502, { ok: false, error: "The background card-identification service could not be started (HTTP " + invoked.status + ")." });
+      }
+      return json(202, { ok: true, jobId, status: "queued" });
+    }
+
     const photos = body.photos;
     if (!Array.isArray(photos) || photos.length < 1 || photos.length > 40) {
       return json(400, { ok: false, error: "Select between 1 and 40 photos for one bulk processing run." });

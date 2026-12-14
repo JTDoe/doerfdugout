@@ -14,11 +14,7 @@ function variantMarker(title, setName) {
   const markers=["pink foil","pink refractor","pink parallel","pink","blue refractor","blue foil","orange refractor","orange foil","orange parallel","orange","gold refractor","gold foil","black refractor","red refractor","green refractor","sepia","negative","mojo","prism","refractor","image variation","variation","atomic","speckle","shimmer","sonar","raywave","wave refractor","xfractor"];
   const namedMarker=markers.find(marker => t.includes(marker));
   if(namedMarker)return namedMarker==="pink"?"pink short-print parallel":namedMarker;
-  // Any serial-number notation is treated as a distinct numbered parallel
-  // unless the card itself has a matching parallel specified.
-  // Serial numbering for this insert uses conventional short print runs; a slash followed by the year (e.g. /2026) is not a parallel indicator.
-  const serialMatch=String(title||"").match(/(?:\/\s*\d{1,3}\b|\b\d{1,3}\s*\/\s*\d{1,3}\b)/);
-  if(serialMatch)return "numbered parallel ("+serialMatch[0].replace(/\s+/g,"")+" )";
+  // Serial numbering is a separate card attribute, not a parallel name.
   if(/\bcolor match\b/i.test(title))return "color match parallel";
   return "";
 }
@@ -28,7 +24,7 @@ function serialDenominator(value) {
 }
 function classify(results, card) {
   const player=String(card.player||"").trim(), year=String(card.year||"").trim(), setName=String(card.set||"").trim(), number=String(card.number||"").trim(), parallel=String(card.parallel||"").trim();
-  const targetRun=serialDenominator(card.serialNumber||card.description||card.title||"");
+  const targetRun=serialDenominator(card.serialNumber||"");
   const exact=[], related=[], excluded=[], rejected=[];
   const disqualifiers=[/\b(?:psa|bgs|sgc|cgc|graded|slabbed)\b/i,/\b(?:lot of|card lot|bundle|complete set|team set)\b/i,/\b(?:autograph|autographed|on card auto|relic|patch card)\b/i];
   for(const item of results){
@@ -42,7 +38,7 @@ function classify(results, card) {
     const itemRun=serialDenominator(title);
     const exclusion=disqualifiers.find(pattern=>pattern.test(title));
     if(exclusion){excluded.push({...item,excludeReason:"Graded, lot, autograph or memorabilia listing"});continue;}
-    const parallelOk=parallel ? (hasPhrase(title,parallel) || (norm(parallel)==="x fractor" && /\bx\s*fractor\b/i.test(title))) : !marker;
+    const parallelName=norm(parallel);const isBase=!parallelName||parallelName==="base";const parallelOk=isBase?!marker:(hasPhrase(title,parallel)||(parallelName==="x fractor"&&/\bx\s*fractor\b/i.test(title)));
     const matched=[yearOk,setOk,numberOk].filter(Boolean).length;
     const serialSame=!!targetRun&&itemRun===targetRun;
     const serialDifferent=!!targetRun&&!!itemRun&&itemRun!==targetRun;

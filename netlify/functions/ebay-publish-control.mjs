@@ -78,7 +78,7 @@ export default async (request) => {
     const checks = [policyCheck, locationCheck];
     const passed = checks.every(item => item.ok);
     await store.setJSON("settings", { ...current, enabled: current.enabled === true && passed, preflightPassed: passed, checks, preflightAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-    return json(200, { ok: true, passed, enabled: false, checks, message: passed ? (current.enabled === true ? "Account-level checks passed. Automatic publishing remains enabled." : "Account-level checks passed. Turn automatic publishing on when you are ready.") : "One or more account-level checks failed. Publishing remains disabled." });
+    return json(200, { ok: true, passed, enabled: current.enabled === true && passed, checks, message: passed ? (current.enabled === true ? "Account-level checks passed. Automatic publishing remains enabled." : "Account-level checks passed. Turn automatic publishing on when you are ready.") : "One or more account-level checks failed. Publishing remains disabled." });
   } catch (error) {
     return json(502, { ok: false, enabled: false, error: String(error.message || "eBay preflight failed.").slice(0, 300) });
   }

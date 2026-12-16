@@ -193,18 +193,11 @@ async function saveDraftRecords(records){const db=await openDraftDB();return new
 async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){
  const db=await openDraftDB();
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction([DRAFT_STORE,DRAFT_PHOTO_STORE],"readonly");
+  if(!db.objectStoreNames.contains(DRAFT_STORE)){db.close();reject(new Error("Existing database has no drafts store; no records changed."));return;}
+  const tx=db.transaction(DRAFT_STORE,"readonly");
   const req=tx.objectStore(DRAFT_STORE).getAll();
-  const photoReq=tx.objectStore(DRAFT_PHOTO_STORE).getAll();
-  tx.oncomplete=()=>{
-   const photos=new Map((photoReq.result||[]).map(item=>[item.id,item.photos||[]]));
-   db.close();
-   resolve((req.result||[]).map(record=>({...record,photos:photos.has(record.id)?photos.get(record.id):(record.photos||[])})));
-  };
-  tx.onerror=()=>{
-   db.close();
-   reject(tx.error||new Error("Could not read saved cards."));
-  };
+  tx.oncomplete=()=>{db.close();resolve((req.result||[]).map(record=>({...record,photos:record.photos||record.card?.photos||[]})));};
+  tx.onerror=()=>{db.close();reject(tx.error||new Error("Could not read saved cards."));};
  });
 }
 const DD_STANDARD_FOOTER="**About This Card**\nPlease review all photos carefully for the card's condition, including corners, edges, surface, and centering. Photos show the exact card you will receive.\n\n**Thanks for looking at DoerfDugout!**\nWe appreciate your interest and support. Your card will be carefully packaged to help ensure it arrives safely. Check out our other listings for more great cards and collectibles, and follow DoerfDugout for future listings.";function withDoerfDugoutFooter(value){const base=String(value||"").split("**About This Card**")[0].trim();return base?base+"\n\n"+DD_STANDARD_FOOTER:DD_STANDARD_FOOTER;}

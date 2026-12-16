@@ -110,7 +110,8 @@ async function refreshSchedule(){
   if(!response.ok||!data.ok)throw new Error(data.error||"Could not load the listing schedule.");
   root.replaceChildren();
   const jobs=data.jobs||[];
-  await recoverScheduledCardsLocally(jobs);
+  let localRecoveryError="";
+  try{await recoverScheduledCardsLocally(jobs);}catch(error){localRecoveryError=error.message||"Local card recovery is unavailable";console.warn("Scheduled card recovery could not write to local storage:",error);}
   renderScheduleCalendar(jobs);
   const groupDefs=[
    {key:"scheduled",label:"Scheduled",statuses:["scheduled","retry","publishing"]},
@@ -132,6 +133,7 @@ async function refreshSchedule(){
   const localRecords=await readDraftRecords();
   if(!jobs.length){const p=document.createElement("p");p.className="hint";p.textContent="Nothing is scheduled yet.";root.append(p);}
   const labels={scheduled:"Scheduled",publishing:"Publishing now",retry:"Retry scheduled",published:"Live on eBay",failed:"Needs attention",cancelled:"Cancelled"};
+  if(localRecoveryError){const warning=document.createElement("p");warning.className="hint";warning.style.color="var(--red)";warning.textContent="Server listings are shown below. Local Inventory recovery is still blocked: "+localRecoveryError;root.append(warning);}
   jobs.forEach(job=>{
    const card=document.createElement("div");card.className="card scheduled-card";card.style.marginTop="10px";
    const localRecord=localRecords.find(record=>record.id===job.id);

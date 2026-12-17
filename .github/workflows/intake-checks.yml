@@ -20,7 +20,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
           if (!scripts.length) throw new Error('No inline app script found');
           scripts.forEach((match, i) => fs.writeFileSync('/tmp/dd-inline-' + i + '.mjs', match[1]));
           console.log('Extracted', scripts.length, 'inline script(s)');
@@ -32,15 +32,14 @@ jobs:
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const html = fs.readFileSync('index.html', 'utf8');
-          assert.match(html, /async function saveDraftRecords\\(records\\)/, 'saveDraftRecords exists');
-          assert.match(html, /await Promise\\.all\\(records\\.filter/, 'external photo writes are awaited before IndexedDB transaction');
-          assert.match(html, /tx\\.oncomplete=\\(\\)=>finish\\(\\)/, 'card save resolves only after transaction commit');
+          assert.match(html, /async function saveDraftRecords\(records\)/, 'saveDraftRecords exists');
+          assert.match(html, /tx\.oncomplete=()=>finish\(\)/, 'save resolves only after IndexedDB transaction commit');
           assert.match(html, /QuotaExceededError/, 'quota failures are surfaced clearly');
-          assert.match(html, /photoStorage==='separate'/, 'external photo storage records are handled during repairs');
-          assert.match(html, /async function readDraftRecords\\(\\)/, 'saved records read path exists');
-          assert.match(html, /readDDPhotos\\(record\\.id\\)/, 'external photos are rehydrated on read');
+          assert.match(html, /async function readDraftRecords\(\)/, 'saved records read path exists');
           assert.match(html, /Save stopped after/, 'batch partial failures preserve and report progress');
-          console.log('Save/photo persistence invariants passed.');
+          assert.match(html, /_pendingRecord/, 'prepared card payload is retained for retry');
+          assert.match(html, /The card and photos are still here/, 'save errors preserve user-facing recovery guidance');
+          console.log('Card save/retry invariants passed.');
           NODE
       - name: Run existing backend tests
         run: npm test

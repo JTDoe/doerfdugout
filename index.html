@@ -190,22 +190,29 @@ const draftDbConnections=new Set(),draftDbChannel=typeof BroadcastChannel!=="und
 draftDbChannel?.addEventListener("message",event=>{if(event.data==="close-for-upgrade"||event.data==="close-for-save"){draftDbConnections.forEach(db=>{try{db.close();}catch{}});draftDbConnections.clear();draftDbChannel.postMessage("connection-closed");}});
 function openDraftDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DRAFT_DB);req.onupgradeneeded=()=>{const db=req.result;console.error("DoerfDugout recovery: upgrade event on current-version open; existing stores:",[...db.objectStoreNames]);};req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains(DRAFT_STORE)){db.close();reject(new Error("Existing database has no drafts store. Available stores: "+[...db.objectStoreNames].join(", ")));return;}draftDbConnections.add(db);db.onversionchange=()=>{db.close();draftDbConnections.delete(db);};resolve(db);};req.onerror=()=>reject(req.error||new Error("Could not open card storage."));req.onblocked=()=>{draftDbChannel?.postMessage("close-for-upgrade");console.warn("Database schema repair is blocked; requesting other DoerfDugout tabs to close their connections.");};});}
 async function saveDraftRecords(records){
- const db=await openDraftDB();
+ const started=performance.now();let stage="opening database";
+ const db=await Promise.race([openDraftDB(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("DIAGNOSTIC: database open did not finish within 15 seconds. Existing saved records were not changed.")),15000))]);
+ console.info("[DD save diagnostic] database opened",Math.round(performance.now()-started)+"ms", "records",records.length);
  return new Promise((resolve,reject)=>{
   let settled=false,tx;
   const finish=error=>{
    if(settled)return;settled=true;clearTimeout(timer);
+   const elapsed=Math.round(performance.now()-started);
+   console.info("[DD save diagnostic] finished",error?"ERROR":"OK",stage,elapsed+"ms",error||"");
    try{db.close();draftDbConnections.delete(db);}catch{}
    if(error){
     if(error.name==="QuotaExceededError")reject(new Error("Safari browser storage is full. Your existing saved cards were not removed. The unsaved card and photos remain on this screen; export a backup and try a smaller batch."));
-    else reject(error);
+    else reject(new Error("DIAGNOSTIC stage: "+stage+" ("+elapsed+"ms). "+(error.message||error.name||"save error")));
    }else resolve();
   };
-  const timer=setTimeout(()=>{try{tx?.abort();}catch{}finish(new Error("Safari card storage write stalled for 25 seconds. The unsaved card and photos remain on this screen; retry after checking storage."));},25000);
+  const timer=setTimeout(()=>{try{tx?.abort();}catch{}finish(new Error("transaction timed out"));},25000);
   try{
+   stage="creating readwrite transaction";
    tx=db.transaction(DRAFT_STORE,"readwrite");
    const store=tx.objectStore(DRAFT_STORE);
+   stage="queueing "+records.length+" record write(s)";
    records.forEach(record=>store.put({...record,photos:record.photos||[]}));
+   stage="waiting for transaction complete";
    tx.oncomplete=()=>finish();
    tx.onerror=()=>finish(tx.error||new Error("Safari could not save the card."));
    tx.onabort=()=>finish(tx.error||new Error("Safari cancelled the save. The unsaved card and photos are still on this screen."));

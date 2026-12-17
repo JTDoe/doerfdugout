@@ -1,6 +1,6 @@
 # Supabase Draft Vault — isolated rollout
 
-This branch adds a cloud draft persistence path, separate from the existing Safari/IndexedDB save path. It is deliberately **not wired into the live intake button yet**: validate credentials, endpoint, upload behavior, and data restore first; then integrate behind a reversible feature switch.
+This branch adds a cloud-backed Draft Vault path to the card intake save and inventory restore flows. It is isolated on `supabase-draft-vault` and is **not merged into production `main`**. Cloud photo upload must complete before the card is marked saved; local metadata keeps photo references while the inventory view downloads photos for editing/display.
 
 ## Supabase setup (one-time)
 
@@ -10,7 +10,7 @@ This branch adds a cloud draft persistence path, separate from the existing Safa
    - `SUPABASE_URL` — project URL
    - `SUPABASE_SERVICE_ROLE_KEY` — service-role secret (server only; never add to client JS)
    - `DD_APP_ACCESS_CODE` — existing DoerfDugout workspace access code
-4. Deploy only the isolated preview/branch to a deploy preview; do not merge to `main` or switch the production intake path yet.
+4. Deploy the isolated branch as a Netlify Deploy Preview and configure the same environment variables on that preview. Do not merge to `main` until a real Supabase save/restore run has been verified.
 
 ## API contract
 

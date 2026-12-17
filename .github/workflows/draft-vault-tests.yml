@@ -18,3 +18,5 @@ jobs:
         run: node --test --test-reporter=spec src/draft-vault-client.test.mjs netlify/functions/draft-vault.test.mjs
       - name: Syntax-check Draft Vault modules
         run: node --check src/draft-vault-client.js && node --check netlify/functions/draft-vault.mjs
+      - name: Syntax-check integrated intake JavaScript
+        run: python3 -c 'import re,pathlib; s=pathlib.Path("index.html").read_text(); blocks=re.findall(r"<script[^>]*>(.*?)</script>",s,re.S); assert blocks, "No inline scripts found"; pathlib.Path("/tmp/dd-intake.js").write_text("\\n".join(blocks))' && node --check /tmp/dd-intake.js

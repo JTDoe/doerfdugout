@@ -12,7 +12,7 @@ test("POST uploads photo Blob then upserts card metadata; never exposes service 
  try{
   const form=new FormData();form.append("card",JSON.stringify({id:"card1",name:"Test"}));form.append("photo:front",new Blob(["binary-photo"],{type:"image/jpeg"}),"front.jpg");form.append("side:front","front");
   const request=new Request("https://local/.netlify/functions/draft-vault",{method:"POST",headers:{"x-dd-access-code":"vault-test"},body:form});
-  const response=await handler(request);const body=await response.json();assert.equal(response.status,201);assert.equal(body.saved,true);assert.equal(body.photoCount,1);
+  const response=await handler(request);const body=await response.json();assert.equal(response.status,201,JSON.stringify(body));assert.equal(body.saved,true);assert.equal(body.photoCount,1);
   assert.equal(calls.length,2);assert.match(calls[0].url,/storage\/v1\/object\/dd-draft-vault\/drafts\/card1\/front\.jpg$/);assert.equal(calls[0].opts.body.size,12);assert.equal(calls[0].opts.headers.Authorization,"Bearer server-secret");
   assert.match(calls[1].url,/rest\/v1\/dd_draft_vault_cards\?on_conflict=id$/);assert.equal(JSON.parse(calls[1].opts.body).id,"card1");
  }finally{globalThis.fetch=prior;restoreEnv();}

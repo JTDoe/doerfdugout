@@ -228,7 +228,7 @@ async function saveDraftRecords(records){
   try{
    tx=db.transaction(DRAFT_STORE,"readwrite");
    const store=tx.objectStore(DRAFT_STORE);
-   records.forEach(record=>{const saved={...record,photos:(record._photosExternal||record.photoStorage==='separate')?[]:(record.photos||[])};delete saved._photosExternal;store.put(saved);});
+   records.forEach(record=>{const saved={...record,photos:(record._photosExternal||record.photoStorage==='separate'||record.cloudVault||record.photoStorage==='cloud')?[]:(record.photos||[])};delete saved._photosExternal;store.put(saved);});
    tx.oncomplete=()=>finish();
    tx.onerror=()=>finish(tx.error||new Error("Safari could not save the card."));
    tx.onabort=()=>finish(tx.error||new Error("Safari cancelled the save. The unsaved card and photos are still on this screen."));
@@ -242,7 +242,7 @@ async function saveDraftRecords(records){
   if(!saved||!saved.card)throw new Error("Save finished but card metadata could not be verified. The card and photos remain on this screen; retry without re-identifying.");
   if(record.card&&saved.card.title!==record.card.title)throw new Error("Save finished but card details did not verify after read-back. The card and photos remain on this screen; retry without re-identifying.");
   const photoCount=(record.photos||[]).length;
-  const photosVerified=record.photoStorage==="separate"&&photoCount?await verifyDDPhotoBlobs(record.id,photoCount):Array.isArray(saved.photos)&&saved.photos.length===photoCount;
+  const photosVerified=(record.cloudVault||record.photoStorage==="cloud")?Array.isArray(record.cloudPhotoRefs)&&record.cloudPhotoRefs.length>0:(record.photoStorage==="separate"&&photoCount?await verifyDDPhotoBlobs(record.id,photoCount):Array.isArray(saved.photos)&&saved.photos.length===photoCount);
   if(!photosVerified)throw new Error("Save finished but stored photo blobs could not be verified. The card and photos remain on this screen; retry without re-identifying.");
  }
 }

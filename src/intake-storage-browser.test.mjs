@@ -26,3 +26,19 @@ test("browser adapter replaces photo set atomically and leaves other draft intac
   assert.equal(await updated.photos[0].blob.text(), "new");
   assert.equal((await getDraft(second)).photos.length, 1);
 });
+
+
+test("native IndexedDB adapter and Dexie adapter share the same v2 schema", async () => {
+  const { saveDraft: dexieSave, getDraft: dexieGet } = await import("./intake-storage.js");
+  const cardId = "interop-" + crypto.randomUUID();
+  const blob = new Blob(["shared-photo"], { type: "image/jpeg" });
+  await dexieSave({ id: cardId, title: "Dexie writer" }, [{ side: "front", blob }]);
+  const nativeRead = await getDraft(cardId);
+  assert.equal(nativeRead.card.title, "Dexie writer");
+  assert.equal(await nativeRead.photos[0].blob.text(), "shared-photo");
+  await saveDraft({ id: cardId, title: "Native writer" }, [{ side: "back", blob: new Blob(["native-photo"], { type: "image/jpeg" }) }]);
+  const dexieRead = await dexieGet(cardId);
+  assert.equal(dexieRead.card.title, "Native writer");
+  assert.equal(dexieRead.photos.length, 1);
+  assert.equal(await dexieRead.photos[0].blob.text(), "native-photo");
+});

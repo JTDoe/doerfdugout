@@ -13,11 +13,14 @@ export function dataUrlToBlob(dataUrl) {
 }
 export function blobToDataUrl(blob) {
   if (!(blob instanceof Blob)) return Promise.reject(new TypeError("Expected a photo Blob."));
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error || new Error("Could not read saved photo."));
-    reader.readAsDataURL(blob);
+  return blob.arrayBuffer().then(buffer => {
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    const base64 = typeof btoa === "function" ? btoa(binary) : Buffer.from(bytes).toString("base64");
+    return `data:${blob.type || "application/octet-stream"};base64,${base64}`;
   });
 }
 export async function saveLegacyShapeToV2(record) {

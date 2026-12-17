@@ -190,26 +190,33 @@ const draftDbConnections=new Set(),draftDbChannel=typeof BroadcastChannel!=="und
 draftDbChannel?.addEventListener("message",event=>{if(event.data==="close-for-upgrade"){draftDbConnections.forEach(db=>{try{db.close();}catch{}});draftDbConnections.clear();draftDbChannel.postMessage("connection-closed");}});
 function openDraftDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DRAFT_DB);req.onupgradeneeded=()=>{const db=req.result;console.error("DoerfDugout recovery: upgrade event on current-version open; existing stores:",[...db.objectStoreNames]);};req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains(DRAFT_STORE)){db.close();reject(new Error("Existing database has no drafts store. Available stores: "+[...db.objectStoreNames].join(", ")));return;}draftDbConnections.add(db);db.onversionchange=()=>{db.close();draftDbConnections.delete(db);};resolve(db);};req.onerror=()=>reject(req.error||new Error("Could not open card storage."));req.onblocked=()=>{draftDbChannel?.postMessage("close-for-upgrade");console.warn("Database schema repair is blocked; requesting other DoerfDugout tabs to close their connections.");};});}
 async function saveDraftRecords(records){
+ if(!Array.isArray(records)||!records.length)throw new Error("No card records were provided to save.");
  const db=await openDraftDB();
  return new Promise((resolve,reject)=>{
-  let settled=false,tx;
+  let settled=false,tx,stage="opening transaction",writes=0,writeErrors=[];
   const finish=error=>{
    if(settled)return;settled=true;clearTimeout(timer);
    try{db.close();draftDbConnections.delete(db);}catch{}
-   if(error){
-    if(error.name==="QuotaExceededError")reject(new Error("Safari browser storage is full. Your existing saved cards were not removed. The unsaved card and photos remain on this screen; export a backup and try a smaller batch."));
-    else reject(error);
-   }else resolve();
+   if(error)reject(error);else resolve();
   };
-  const timer=setTimeout(()=>{try{tx?.abort();}catch{}finish(new Error("Safari card storage write stalled for 60 seconds. The unsaved card and photos remain on this screen; retry after checking storage."));},60000);
+  const timer=setTimeout(()=>{
+   stage="transaction completion";
+   try{tx?.abort();}catch{}
+   finish(new Error("Safari IndexedDB save stalled at "+stage+" after 60 seconds (put requests succeeded: "+writes+"/"+records.length+"). No existing cards were intentionally changed; this card remains unsaved on screen. Do not retry repeatedly—check storage health first."));
+  },60000);
   try{
    tx=db.transaction(DRAFT_STORE,"readwrite");
    const store=tx.objectStore(DRAFT_STORE);
-   records.forEach(record=>store.put({...record,photos:record.photos||[]}));
+   stage="writing card records";
+   records.forEach(record=>{
+    const request=store.put({...record,photos:record.photos||[]});
+    request.onsuccess=()=>{writes++;stage="waiting for transaction commit";};
+    request.onerror=()=>{writeErrors.push(request.error?.name||"request_error");};
+   });
    tx.oncomplete=()=>finish();
-   tx.onerror=()=>finish(tx.error||new Error("Safari could not save the card."));
-   tx.onabort=()=>finish(tx.error||new Error("Safari cancelled the save. The unsaved card and photos are still on this screen."));
-  }catch(error){finish(error);}
+   tx.onerror=()=>finish(new Error("Safari IndexedDB write failed during "+stage+" ("+writes+"/"+records.length+" put requests succeeded): "+(tx.error?.name||writeErrors.join(", ")||"unknown transaction error")+". The unsaved card and photos remain on this screen."));
+   tx.onabort=()=>finish(new Error("Safari aborted the IndexedDB write during "+stage+" ("+writes+"/"+records.length+" put requests succeeded): "+(tx.error?.name||writeErrors.join(", ")||"unknown transaction error")+". The unsaved card and photos remain on this screen."));
+  }catch(error){finish(new Error("Safari could not start the IndexedDB save: "+(error?.name||error?.message||"unknown error")+". The unsaved card and photos remain on this screen."));}
  });
 }
 async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){

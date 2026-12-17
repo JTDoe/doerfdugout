@@ -14,6 +14,6 @@ create index if not exists dd_draft_vault_cards_updated_at_idx
 alter table public.dd_draft_vault_cards enable row level security;
 -- No anon/authenticated policies: access is exclusively through the server-side service role.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('dd-draft-vault', 'dd-draft-vault', false, 8388608, array['image/jpeg','image/png','image/webp'])
-on conflict (id) do update set public=false, file_size_limit=8388608,
+values ('dd-draft-vault', 'dd-draft-vault', false, 15728640, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=false, file_size_limit=15728640,
   allowed_mime_types=array['image/jpeg','image/png','image/webp'];

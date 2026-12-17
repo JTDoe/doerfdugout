@@ -2,19 +2,23 @@
 // Sends photo Blobs as multipart files: no Base64 conversion or browser DB writes.
 export async function saveDraftToVault({ card, photos, accessCode }) {
   if (!card?.id || !Array.isArray(photos) || !photos.length) throw new Error("Card and photo files are required.");
-  const form = new FormData();
-  form.append("card", JSON.stringify(card));
-  photos.forEach((photo, index) => {
-    if (!(photo?.blob instanceof Blob)) throw new TypeError("Every Vault photo must be a Blob or File.");
-    const photoId = String(photo.id || `photo-${index}`).replace(/[^A-Za-z0-9_-]/g, "");
-    form.append(`photo:${photoId}`, photo.blob, photo.name || `card-${index}.${photo.blob.type === "image/png" ? "png" : photo.blob.type === "image/webp" ? "webp" : "jpg"}`);
-    form.append(`side:${photoId}`, photo.side || (index === 0 ? "front" : index === 1 ? "back" : "detail"));
+  const descriptors=photos.map((photo,index)=>{
+    if(!(photo?.blob instanceof Blob))throw new TypeError("Every Vault photo must be a Blob or File.");
+    return {id:String(photo.id||`photo-${index}`).replace(/[^A-Za-z0-9_-]/g,""),side:photo.side||(index===0?"front":index===1?"back":"detail"),type:photo.blob.type,bytes:photo.blob.size};
   });
-  const response = await fetch("/.netlify/functions/draft-vault", {
-    method:"POST", headers:{"x-dd-access-code":accessCode}, body:form
-  });
-  const result = await response.json().catch(()=>({}));
-  if (!response.ok || !result.ok) throw new Error(result.error || `Draft Vault failed (HTTP ${response.status}).`);
+  const prepare=await fetch("/.netlify/functions/draft-vault",{method:"POST",headers:{"Content-Type":"application/json","x-dd-access-code":accessCode},body:JSON.stringify({action:"prepare",card,photos:descriptors})});
+  const prepared=await prepare.json().catch(()=>({}));
+  if(!prepare.ok||!prepared.ok)throw new Error(prepared.error||`Vault upload preparation failed (HTTP ${prepare.status}).`);
+  const refs=[];
+  for(let i=0;i<photos.length;i++){
+    const photo=photos[i],upload=prepared.uploads[i];
+    const response=await fetch(upload.uploadUrl,{method:"PUT",headers:{"Content-Type":photo.blob.type,"x-upsert":"true"},body:photo.blob});
+    if(!response.ok)throw new Error(`Photo ${i+1} upload failed (HTTP ${response.status}). Draft metadata was not committed.`);
+    const {uploadUrl,...ref}=upload;refs.push(ref);
+  }
+  const finalize=await fetch("/.netlify/functions/draft-vault",{method:"POST",headers:{"Content-Type":"application/json","x-dd-access-code":accessCode},body:JSON.stringify({action:"finalize",card,photoRefs:refs})});
+  const result=await finalize.json().catch(()=>({}));
+  if(!finalize.ok||!result.ok)throw new Error(result.error||`Vault metadata save failed (HTTP ${finalize.status}). Photos are uploaded but draft metadata is not committed.`);
   return result;
 }
 export async function listVaultDrafts(accessCode) {

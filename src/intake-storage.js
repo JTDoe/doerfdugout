@@ -103,38 +103,74 @@ export async function deleteDraft(id) {
   });
 }
 
+async function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error("Photo backup read failed."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function dataUrlToBlob(dataUrl) {
+  const match = /^data:([^;,]*);base64,(.+)$/s.exec(dataUrl);
+  if (!match) throw new TypeError("Backup photo data is invalid.");
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: match[1] || "application/octet-stream" });
+}
+
+// Returns a portable JSON Blob that can be downloaded as a backup file.
 export async function exportBackup() {
   const db = await openIntakeDB();
   const cards = await db.cards.toArray();
   const photos = await db.photos.toArray();
   const jobs = await db.intakeJobs.toArray();
-  return {
+  const portablePhotos = await Promise.all(photos.map(async (photo) => ({
+    ...photo,
+    blob: await blobToDataUrl(photo.blob)
+  })));
+  const payload = {
     format: "doerfdugout-intake-v2",
     exportedAt: now(),
+    manifest: { cardCount: cards.length, photoCount: photos.length, photoBytes: photos.reduce((n, p) => n + p.blob.size, 0) },
     cards,
-    photos,
+    photos: portablePhotos,
     intakeJobs: jobs
   };
+  return new Blob([JSON.stringify(payload)], { type: "application/json" });
 }
 
-export async function restoreBackup(backup) {
+export async function restoreBackup(input) {
+  const raw = input instanceof Blob ? await input.text() : typeof input === "string" ? input : null;
+  const backup = raw ? JSON.parse(raw) : input;
   if (backup?.format !== "doerfdugout-intake-v2" ||
       !Array.isArray(backup.cards) || !Array.isArray(backup.photos) ||
       !Array.isArray(backup.intakeJobs)) {
     throw new TypeError("Backup format is invalid.");
   }
-  for (const photo of backup.photos) {
-    if (!(photo.blob instanceof Blob) || !photo.cardId || !photo.id) {
-      throw new TypeError("Backup contains an invalid photo record.");
+  const photos = backup.photos.map((photo) => ({
+    ...photo,
+    blob: typeof photo.blob === "string" ? dataUrlToBlob(photo.blob) : photo.blob
+  }));
+  for (const photo of photos) {
+    if (!(photo.blob instanceof Blob) || !photo.cardId || !photo.id ||
+        (photo.byteSize != null && photo.byteSize !== photo.blob.size)) {
+      throw new TypeError("Backup contains an invalid photo record or size mismatch.");
     }
+  }
+  if (backup.manifest && (backup.manifest.cardCount !== backup.cards.length ||
+      backup.manifest.photoCount !== photos.length)) {
+    throw new TypeError("Backup manifest does not match its contents.");
   }
   const db = await openIntakeDB();
   await db.transaction("rw", db.cards, db.photos, db.intakeJobs, async () => {
     await db.cards.bulkPut(backup.cards);
-    await db.photos.bulkPut(backup.photos);
+    await db.photos.bulkPut(photos);
     await db.intakeJobs.bulkPut(backup.intakeJobs);
   });
-  return { restoredCards: backup.cards.length, restoredPhotos: backup.photos.length };
+  return { restoredCards: backup.cards.length, restoredPhotos: photos.length };
 }
 
 export async function diagnostics() {

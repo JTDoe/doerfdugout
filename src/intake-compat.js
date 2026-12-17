@@ -1,6 +1,6 @@
 // Compatibility layer between the existing DoerfDugout record shape and the
 // isolated v2 IndexedDB adapter. It never deletes or mutates legacy records.
-import { saveDraft, getDraft, listDrafts } from "./intake-storage-browser.js";
+import { saveDraft, getDraft, listDrafts, deleteDraft } from "./intake-storage-browser.js";
 
 export function dataUrlToBlob(dataUrl) {
   if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) throw new TypeError("Expected a photo data URL.");
@@ -53,3 +53,5 @@ export async function listV2AsLegacyShapes() {
   }
   return records;
 }
+
+export async function deleteLegacyShapeFromV2(cardId) { return deleteDraft(cardId); }

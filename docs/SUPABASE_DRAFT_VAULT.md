@@ -22,4 +22,4 @@ This branch adds a cloud-backed Draft Vault path to the card intake save and inv
 
 ## Integration gate
 
-Before wiring this into the intake UI, run endpoint tests with a Supabase preview project, save a one-card draft and a 10-card batch, verify metadata and each photo object in Supabase, reload/list records, use signed URLs to restore every photo, repeat an update, and test a forced DB failure after photo upload. Only then connect the UI adapter behind a feature flag. Existing local drafts and listing/eBay workflow must remain untouched.
+This branch already integrates the Vault adapter into the intake save and inventory restore UI. Before any production merge, configure a dedicated Netlify Deploy Preview and Supabase project, then save a one-card draft and a 10-card batch, verify metadata and every photo object in Supabase, reload/list records, restore both front/back photos via signed URLs, repeat an update, and test a forced DB failure after photo upload. Confirm existing local drafts and the listing/eBay workflow remain untouched. Automated mocked CI does not substitute for this live end-to-end gate.

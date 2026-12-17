@@ -8,7 +8,7 @@ const env = () => {
   return { url, key };
 };
 const authHeaders = (key) => ({ apikey:key, Authorization:`Bearer ${key}` });
-const pathFor = (cardId, photoId, ext) => `drafts/${cardId}/${photoId}.${ext}`;
+const pathFor = (cardId, saveId, photoId, ext) => `drafts/${cardId}/${saveId}/${photoId}.${ext}`;
 const extFor = (type) => ({ "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" }[type] || "jpg");
 async function supa(url,key,path,options={}) {
   const response = await fetch(url+path,{...options,headers:{...authHeaders(key),...(options.headers||{})}});
@@ -39,10 +39,10 @@ export default async (request) => {
       if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<1||file.size>8*1024*1024)
         return reply(413,{ok:false,error:"Each photo must be a JPEG, PNG, or WebP under 8 MB."});
       const photoId=cleanId(name.slice(6))||crypto.randomUUID();
-      const objectPath=pathFor(cardId,photoId,extFor(file.type));
+      const objectPath=pathFor(cardId,saveId,photoId,extFor(file.type));
       const encodedPath=objectPath.split("/").map(encodeURIComponent).join("/");
       await supa(url,key,`/storage/v1/object/dd-draft-vault/${encodedPath}`,{method:"POST",headers:{"Content-Type":file.type,"x-upsert":"true"},body:file});
-      refs.push({id:photoId,path:objectPath,side:String(form.get("side:"+photoId)||"detail"),mimeType:file.type,bytes:file.size});
+      refs.push({id:photoId,saveId,path:objectPath,side:String(form.get("side:"+photoId)||"detail"),mimeType:file.type,bytes:file.size});
     }
     const now=new Date().toISOString();
     const row={id:cardId,card_data:card,photo_refs:refs,status:String(card.status||"draft"),updated_at:now};

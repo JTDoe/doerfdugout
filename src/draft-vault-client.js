@@ -23,3 +23,31 @@ export async function listVaultDrafts(accessCode) {
   if (!response.ok || !result.ok) throw new Error(result.error || `Draft Vault list failed (HTTP ${response.status}).`);
   return result.cards || [];
 }
+
+export async function downloadVaultDraft(cardId, accessCode) {
+  const response=await fetch("/.netlify/functions/draft-vault?cardId="+encodeURIComponent(cardId),{headers:{"x-dd-access-code":accessCode}});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok)throw new Error(result.error||`Vault restore failed (HTTP ${response.status}).`);
+  const photos=[];
+  for(const ref of result.photos||[]){
+    const image=await fetch(ref.url);
+    if(!image.ok)throw new Error("Could not download Vault photo "+ref.id+".");
+    photos.push({...ref,blob:await image.blob()});
+  }
+  return {record:result.card,photos};
+}
+export async function saveRecordToVault(record, accessCode) {
+  const photos=[];
+  for(let index=0;index<(record?.photos||[]).length;index++){
+    const photo=record.photos[index];
+    let blob=photo.blob;
+    if(!(blob instanceof Blob)){
+      const dataUrl=photo.dataUrl||photo.dataURL;
+      if(typeof dataUrl!=="string"||!dataUrl.startsWith("data:"))throw new Error("Saved card photo "+(index+1)+" has no supported binary or data URL.");
+      const response=await fetch(dataUrl);
+      blob=await response.blob();
+    }
+    photos.push({id:String(photo.id||"photo-"+index),side:photo.role||photo.side||(index===0?"front":index===1?"back":"detail"),name:photo.name||"card-photo-"+index,blob});
+  }
+  return saveDraftToVault({card:record,photos,accessCode});
+}

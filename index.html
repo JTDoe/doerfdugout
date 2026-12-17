@@ -194,6 +194,7 @@ function openDDPhotoDB(){return new Promise((resolve,reject)=>{let req;try{req=i
 async function writeDDPhotos(id,photos){const db=await openDDPhotoDB();return new Promise((resolve,reject)=>{let tx;try{tx=db.transaction(DD_PHOTO_STORE,"readwrite");const blobs=[];Promise.all((photos||[]).map(async p=>({role:p.role||"detail",name:p.name||"card-photo",type:p.type||"image/jpeg",blob:await (await fetch(p.dataUrl)).blob()}))).then(items=>{tx.objectStore(DD_PHOTO_STORE).put({photos:items},id);}).catch(e=>{try{tx.abort();}catch{}reject(e);});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||new Error("Separate photo save failed."));};}catch(e){db.close();reject(e);}});}
 async function readDDPhotos(id){const db=await openDDPhotoDB();return new Promise((resolve,reject)=>{const tx=db.transaction(DD_PHOTO_STORE,"readonly"),req=tx.objectStore(DD_PHOTO_STORE).get(id);req.onsuccess=async()=>{try{const items=req.result?.photos||[];const photos=await Promise.all(items.map(async p=>({role:p.role,name:p.name,type:p.type,dataUrl:await new Promise((res,rej)=>{const reader=new FileReader();reader.onload=()=>res(String(reader.result));reader.onerror=()=>rej(reader.error);reader.readAsDataURL(p.blob);})})));resolve(photos);}catch(e){reject(e);}};tx.onerror=()=>reject(tx.error);tx.oncomplete=()=>db.close();});}
 async function saveDraftRecords(records){
+ await Promise.all(records.filter(record=>record._photosExternal&&Array.isArray(record.photos)&&record.photos.length).map(record=>writeDDPhotos(record.id,record.photos)));
  const db=await openDraftDB();
  return new Promise((resolve,reject)=>{
   let settled=false,tx;
@@ -209,7 +210,7 @@ async function saveDraftRecords(records){
   try{
    tx=db.transaction(DRAFT_STORE,"readwrite");
    const store=tx.objectStore(DRAFT_STORE);
-   records.forEach(record=>{if(record._photosExternal&&Array.isArray(record.photos)&&record.photos.length){writeDDPhotos(record.id,record.photos).catch(error=>console.error('Separate photo persistence failed for',record.id,error));}const saved={...record,photos:record._photosExternal?[]:(record.photos||[])};delete saved._photosExternal;store.put(saved);});
+   records.forEach(record=>{const saved={...record,photos:record._photosExternal?[]:(record.photos||[])};delete saved._photosExternal;store.put(saved);});
    tx.oncomplete=()=>finish();
    tx.onerror=()=>finish(tx.error||new Error("Safari could not save the card."));
    tx.onabort=()=>finish(tx.error||new Error("Safari cancelled the save. The unsaved card and photos are still on this screen."));

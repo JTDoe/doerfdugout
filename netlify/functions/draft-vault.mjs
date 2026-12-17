@@ -73,12 +73,17 @@ export default async (request) => {
         return ref?.id===refId&&ref?.saveId===saveId&&refId&&saveId&&["front","back","detail"].includes(ref?.side)&&path===pathFor(cardId,saveId,refId,extFor(ref?.mimeType))&&["image/jpeg","image/png","image/webp"].includes(ref?.mimeType)&&Number.isFinite(ref?.bytes)&&ref.bytes>0&&ref.bytes<=15*1024*1024;
       });
       if(!validRefs||new Set(refs.map(ref=>ref.id)).size!==refs.length)return reply(400,{ok:false,error:"Photo references are invalid, duplicated, or do not belong to this card."});
+      // Read the prior references before replacement so only obsolete objects are removed after the new row commits.
+      let priorRefs=[];
+      try{const prior=await supa(url,key,table+"?id=eq."+encodeURIComponent(cardId)+"&select=photo_refs&limit=1");priorRefs=prior?.[0]?.photo_refs||[];}catch(error){throw new Error("Could not safely read the existing Vault photo references; refusing to replace this draft.");}
       const now=new Date().toISOString(),row={id:cardId,card_data:card,photo_refs:refs,status:String(card.status||"draft"),updated_at:now};
       try{await supa(url,key,table+"?on_conflict=id",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});}catch(error){
         // New uploads have a unique saveId; remove only this failed attempt, never the prior saved card photos.
         try{await supa(url,key,"/storage/v1/object/dd-draft-vault",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefixes:refs.map(ref=>ref.path)})});}catch{}
         throw error;
       }
+      const newPaths=new Set(refs.map(ref=>ref.path)),obsolete=priorRefs.map(ref=>ref?.path).filter(path=>typeof path==="string"&&path.startsWith(`drafts/${cardId}/`)&&!newPaths.has(path));
+      if(obsolete.length){try{await supa(url,key,"/storage/v1/object/dd-draft-vault",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefixes:obsolete})});}catch{/* Metadata is safely saved; orphan cleanup can be retried later. */}}
       return reply(201,{ok:true,saved:true,cardId,photoCount:refs.length,photoRefs:refs,updatedAt:now});
     }
     return reply(400,{ok:false,error:"Unknown Draft Vault action."});

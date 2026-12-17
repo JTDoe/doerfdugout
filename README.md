@@ -44,7 +44,7 @@ The existing automated test suite covers the shared eBay listing payload, card-c
 ## Required Netlify environment variables
 
 - `OPENAI_API_KEY` — bulk and single-card AI analysis.
-- `DD_APP_ACCESS_CODE` — workspace access code.
+- `DD_APP_ACCESS_CODE` — workspace access code.\n- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` — required only for the isolated Draft Vault preview; service-role key stays server-side.
 - `TRAWL_API_KEY` — 90-day sold-comps research.
 - `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` — eBay OAuth/API access.
 

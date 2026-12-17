@@ -52,6 +52,8 @@ export default async (request) => {
     const before = await store.get(monthKey, { type: "json" }) || { calls: 0, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
     if (before.calls >= limit) return json(429, { ok: false, error: "The monthly bulk AI processing limit of " + limit + " runs has been reached. This protects your API budget and resets next month." });
 
+    const serverStarted = performance.now();
+    let openAiStarted = 0, openAiMs = 0, validationStarted = 0, validationMs = 0, usageWriteStarted = 0, usageWriteMs = 0;
     const prompt = `You are DoerfDugout's fast baseball-card photo grouping and listing assistant. The numbered photos are in upload order. The seller normally photographs the front and back of each physical card together before moving to the next card.
 
 TASK 1 — GROUP PHOTOS:
@@ -83,6 +85,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       content.push({ type: "input_image", image_url, detail: "high" });
     });
     let response;
+    openAiStarted = performance.now();
     try {
       response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
@@ -100,6 +103,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
     }
     let result;
     const responseText = await response.text();
+    openAiMs = performance.now() - openAiStarted;
     try { result = JSON.parse(responseText); } catch {
       console.error("OpenAI bulk response was not JSON", response.status, responseText.slice(0, 300));
       return json(502, { ok: false, error: "The AI service returned an unreadable response (HTTP " + response.status + "). Your photos are still selected; try again shortly.",
@@ -119,6 +123,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       else if (response.status >= 500) message = "The AI service had a temporary server error (HTTP " + response.status + "). Your photos are still selected; try again shortly.";
       return json(502, { ok: false, error: message, diagnostic: { stage: "openai_api", httpStatus: response.status, type: errorType, parameter, requestId } });
     }
+    validationStarted = performance.now();
     const outputItems = Array.isArray(result.output) ? result.output : [];
     const outputText = outputItems.flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
     if (!outputText.trim()) {
@@ -154,6 +159,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       }
     }
     if (seen.length !== photos.length || new Set(seen).size !== photos.length) return json(502, { ok: false, error: "The AI could not account for every photo exactly once. Your intake was not changed." });
+    validationMs = performance.now() - validationStarted;
     const inputTokens = Number(result.usage?.input_tokens || 0);
     const outputTokens = Number(result.usage?.output_tokens || 0);
     const estimatedCostUsd = inputTokens * 1 / 1000000 + outputTokens * 5 / 1000000;
@@ -164,8 +170,12 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       estimatedCostUsd: Number((before.estimatedCostUsd + estimatedCostUsd).toFixed(6)),
       updatedAt: new Date().toISOString()
     };
+    usageWriteStarted = performance.now();
     await store.setJSON(monthKey, usageAfter);
-    return json(200, { ok: true, groups: processed.groups, usage: result.usage || null, estimatedCostUsd, monthlyUsage: usageAfter, monthlyCallLimit: limit });
+    usageWriteMs = performance.now() - usageWriteStarted;
+    const serverTiming = { totalMs: Math.round((performance.now() - serverStarted) * 10) / 10, openAiRequestMs: Math.round(openAiMs * 10) / 10, validationMs: Math.round(validationMs * 10) / 10, usageWriteMs: Math.round(usageWriteMs * 10) / 10 };
+    console.info("DoerfDugout AI server timing", JSON.stringify(serverTiming));
+    return json(200, { ok: true, groups: processed.groups, usage: result.usage || null, estimatedCostUsd, monthlyUsage: usageAfter, monthlyCallLimit: limit, diagnostic: { stage: "complete", timing: serverTiming } });
   } catch (error) {
     console.error("DoerfDugout bulk processing failed", String(error?.name || "Error"));
     return json(500, { ok: false, error: "Unexpected bulk AI processing error." });

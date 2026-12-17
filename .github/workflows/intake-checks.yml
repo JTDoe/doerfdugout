@@ -1,0 +1,46 @@
+name: DoerfDugout intake checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [diagnose-safari-card-save]
+  workflow_dispatch:
+
+jobs:
+  syntax-and-storage-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline app JavaScript syntax
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          if (!scripts.length) throw new Error('No inline app script found');
+          scripts.forEach((match, i) => fs.writeFileSync('/tmp/dd-inline-' + i + '.mjs', match[1]));
+          console.log('Extracted', scripts.length, 'inline script(s)');
+          NODE
+          for file in /tmp/dd-inline-*.mjs; do node --check "$file"; done
+      - name: Verify save reliability safeguards
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html = fs.readFileSync('index.html', 'utf8');
+          assert.match(html, /async function saveDraftRecords\\(records\\)/, 'saveDraftRecords exists');
+          assert.match(html, /await Promise\\.all\\(records\\.filter/, 'external photo writes are awaited before IndexedDB transaction');
+          assert.match(html, /tx\\.oncomplete=\\(\\)=>finish\\(\\)/, 'card save resolves only after transaction commit');
+          assert.match(html, /QuotaExceededError/, 'quota failures are surfaced clearly');
+          assert.match(html, /photoStorage==='separate'/, 'external photo storage records are handled during repairs');
+          assert.match(html, /async function readDraftRecords\\(\\)/, 'saved records read path exists');
+          assert.match(html, /readDDPhotos\\(record\\.id\\)/, 'external photos are rehydrated on read');
+          assert.match(html, /Save stopped after/, 'batch partial failures preserve and report progress');
+          console.log('Save/photo persistence invariants passed.');
+          NODE
+      - name: Run existing backend tests
+        run: npm test

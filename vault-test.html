@@ -14,7 +14,7 @@ label{display:block;font-weight:700;margin:16px 0 6px}input,button{font:inherit;
 <div id="status" role="status">Ready. Nothing has been uploaded.</div>
 <h2>Vault records</h2><button id="reload" type="button">Reload saved drafts</button><div id="list"></div>
 </main><script type="module">
-import {saveDraftToVault,listVaultDrafts} from "./src/draft-vault-client.js";
+import {saveDraftToVault,listVaultDrafts,downloadVaultDraft} from "./src/draft-vault-client.js";
 const $=id=>document.getElementById(id),status=$("status");
 $("save").addEventListener("submit",async event=>{
  event.preventDefault();const button=$("submit");button.disabled=true;status.textContent="Uploading original photo Blobs and saving draft metadata…";
@@ -28,6 +28,6 @@ $("save").addEventListener("submit",async event=>{
  }catch(error){status.textContent="NOT SAVED: "+(error.message||error)+"\nYour selected files remain in this page; correct the issue and retry.";}
  finally{button.disabled=false;}
 });
-async function reload(){const list=$("list");list.textContent="Loading Vault rows…";try{const rows=await listVaultDrafts($("code").value);list.replaceChildren();if(!rows.length){list.textContent="No saved drafts found.";return;}rows.forEach(row=>{const div=document.createElement("div");div.className="draft";const title=document.createElement("strong");title.textContent=row.card_data?.name||row.id;const meta=document.createElement("span");meta.textContent="ID "+row.id+" · "+(row.photo_refs?.length||0)+" photos · "+row.updated_at;div.append(title,meta);list.append(div);});}catch(error){list.textContent="Could not load Vault: "+error.message;}}
+async function reload(){const list=$("list");list.textContent="Loading Vault rows…";try{const rows=await listVaultDrafts($("code").value);list.replaceChildren();if(!rows.length){list.textContent="No saved drafts found.";return;}rows.forEach(row=>{const div=document.createElement("div");div.className="draft";const title=document.createElement("strong");title.textContent=row.card_data?.name||row.id;const meta=document.createElement("span");meta.textContent="ID "+row.id+" · "+(row.photo_refs?.length||0)+" photos · "+row.updated_at;const restore=document.createElement("button");restore.type="button";restore.textContent="Download and verify saved photos";restore.onclick=async()=>{restore.disabled=true;restore.textContent="Restoring…";try{const full=await downloadVaultDraft(row.id,$("code").value);const note=document.createElement("p");note.textContent="Restore verified: "+full.photos.length+" photos downloaded as Blobs.";div.append(note);full.photos.forEach(photo=>{const img=document.createElement("img");img.alt=photo.side;img.style.cssText="max-width:140px;max-height:180px;margin:8px;border:1px solid #ddd";img.src=URL.createObjectURL(photo.blob);img.onload=()=>URL.revokeObjectURL(img.src);div.append(img);});restore.textContent="Photos restored and verified";}catch(error){restore.textContent="Restore failed: "+error.message;}finally{restore.disabled=false;}};div.append(title,meta,restore);list.append(div);});}catch(error){list.textContent="Could not load Vault: "+error.message;}}
 $("reload").addEventListener("click",reload);
 </script></body></html>

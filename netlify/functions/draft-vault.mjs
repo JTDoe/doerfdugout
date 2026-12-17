@@ -46,13 +46,6 @@ export default async (request) => {
     }
     const now=new Date().toISOString();
     const row={id:cardId,card_data:card,photo_refs:refs,status:String(card.status||"draft"),updated_at:now};
-    try {
-      await supa(url,key,table+"?on_conflict=id",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});
-    } catch(error) {
-      const paths=refs.map(x=>x.path);
-      await supa(url,key,"/storage/v1/object/dd-draft-vault",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefixes:paths})}).catch(()=>{});
-      throw error;
-    }
-    return reply(201,{ok:true,saved:true,cardId,photoCount:refs.length,photoRefs:refs,updatedAt:now});
+    // Each save gets a unique photo object prefix. A failed metadata upsert leaves\n    // the old record and old photos intact; new unreferenced objects can be cleaned\n    // up later without risking data loss.\n    await supa(url,key,table+"?on_conflict=id",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});\n    return reply(201,{ok:true,saved:true,cardId,photoCount:refs.length,photoRefs:refs,updatedAt:now});
   }catch(error){return reply(500,{ok:false,error:error?.message||"Draft Vault save failed."});}
 };

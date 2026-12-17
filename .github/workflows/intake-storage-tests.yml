@@ -23,6 +23,6 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Run app and intake regression tests
-        run: timeout 180s npm test
+        run: timeout 180s npm test -- --test-reporter=spec
       - name: Check intake module syntax
         run: node --check src/intake-storage.js && node --check src/intake-storage-browser.js && node --check src/intake-compat.js

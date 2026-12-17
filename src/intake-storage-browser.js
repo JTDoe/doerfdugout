@@ -1,6 +1,7 @@
 // Browser-native IndexedDB intake storage. No CDN, bundler, or legacy DB writes.
 const DB_NAME = "dd_intake_v2";
-const DB_VERSION = 1;
+// Dexie maps logical version 1 to native IndexedDB version 10.
+const DB_VERSION = 10;
 let opening;
 function openDB() {
   if (opening) return opening;

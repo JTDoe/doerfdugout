@@ -30,7 +30,8 @@ test("restore downloads signed binary photo URLs and returns Blobs with metadata
 test("existing record adapter converts stored photo data URLs to Blob for direct upload",async()=>{
  const prior=globalThis.fetch;let uploaded;globalThis.fetch=async(url,options)=>{if(String(url).includes("/.netlify/functions/draft-vault")){const body=JSON.parse(options.body);if(body.action==="prepare")return new Response(JSON.stringify({ok:true,uploads:[{id:"photo-0",saveId:"s",path:"p",side:"front",mimeType:"image/jpeg",bytes:3,uploadUrl:"https://signed/upload"}]}),{status:200});return new Response(JSON.stringify({ok:true,saved:true,photoCount:1}),{status:201});}uploaded=options.body;return new Response(null,{status:200});};
  try{await saveRecordToVault({id:"record-1",card:{player:"sample"},photos:[{role:"front",dataUrl:"data:image/jpeg;base64,ZmFrZQ=="}]},"code");assert.equal(uploaded.size,3);assert.equal(uploaded.type,"image/jpeg");}finally{globalThis.fetch=prior;}
-});ort test from "node:test";
+});
+test from "node:test";
 import assert from "node:assert/strict";
 import { saveDraftToVault, listVaultDrafts, downloadVaultDraft, saveRecordToVault } from "./draft-vault-client.js";
 

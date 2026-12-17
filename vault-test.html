@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DoerfDugout · Draft Vault test</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17212b;background:#f5f7f9}
+*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:720px;margin:auto;background:white;border:1px solid #e2e7ed;border-radius:18px;padding:24px}
+h1{margin:0 0 6px;font-size:25px}p{color:#5e6b79}.note{background:#eef4ff;padding:12px;border-radius:10px;font-size:14px}
+label{display:block;font-weight:700;margin:16px 0 6px}input,button{font:inherit;width:100%;padding:12px;border:1px solid #cbd3dd;border-radius:10px}button{margin-top:16px;background:#1769e0;color:white;border:0;font-weight:800;cursor:pointer}button:disabled{opacity:.55}#status{margin-top:14px;padding:12px;border-radius:10px;background:#f1f3f5;white-space:pre-wrap}.draft{border-top:1px solid #e4e8ee;padding:12px 0}.draft strong{display:block}
+</style></head><body><main><h1>Draft Vault · Isolated test</h1><p>This test writes only to Supabase Draft Vault. It does not touch Safari's current inventory or eBay.</p>
+<div class="note">Before using: run <code>supabase/draft-vault-schema.sql</code> in your Supabase SQL Editor and add <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>, and <code>DD_APP_ACCESS_CODE</code> in Netlify. This page never receives the Supabase service key.</div>
+<form id="save"><label for="code">DoerfDugout workspace access code</label><input id="code" type="password" autocomplete="current-password" required>
+<label for="name">Card/player label</label><input id="name" required placeholder="e.g. Julio Rodriguez · Topps Chrome Update">
+<label for="photos">Select front/back card photos</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+<button id="submit">Save draft and photos to Cloud Vault</button></form>
+<div id="status" role="status">Ready. Nothing has been uploaded.</div>
+<h2>Vault records</h2><button id="reload" type="button">Reload saved drafts</button><div id="list"></div>
+</main><script type="module">
+import {saveDraftToVault,listVaultDrafts} from "./src/draft-vault-client.js";
+const $=id=>document.getElementById(id),status=$("status");
+$("save").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("submit");button.disabled=true;status.textContent="Uploading original photo Blobs and saving draft metadata…";
+ try{
+  const files=[...$("photos").files];if(files.length<1||files.length>12)throw new Error("Choose 1 to 12 photos.");
+  const id=crypto.randomUUID();const card={id,name:$("name").value.trim(),status:"draft",createdAt:new Date().toISOString(),vaultTest:true};
+  const photos=files.map((blob,index)=>({id:"photo-"+index,side:index===0?"front":index===1?"back":"detail",name:blob.name,blob}));
+  const result=await saveDraftToVault({card,photos,accessCode:$("code").value});
+  status.textContent="Saved and confirmed by server. Card ID: "+result.cardId+" · Photo count: "+result.photoCount;
+  await reload();
+ }catch(error){status.textContent="NOT SAVED: "+(error.message||error)+"\nYour selected files remain in this page; correct the issue and retry.";}
+ finally{button.disabled=false;}
+});
+async function reload(){const list=$("list");list.textContent="Loading Vault rows…";try{const rows=await listVaultDrafts($("code").value);list.replaceChildren();if(!rows.length){list.textContent="No saved drafts found.";return;}rows.forEach(row=>{const div=document.createElement("div");div.className="draft";const title=document.createElement("strong");title.textContent=row.card_data?.name||row.id;const meta=document.createElement("span");meta.textContent="ID "+row.id+" · "+(row.photo_refs?.length||0)+" photos · "+row.updated_at;div.append(title,meta);list.append(div);});}catch(error){list.textContent="Could not load Vault: "+error.message;}}
+$("reload").addEventListener("click",reload);
+</script></body></html>

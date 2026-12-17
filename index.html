@@ -194,42 +194,52 @@ draftDbChannel?.addEventListener("message",event=>{if(event.data==="close-for-up
 function openDraftDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DRAFT_DB,3);req.onupgradeneeded=event=>{const db=req.result,tx=req.transaction;console.warn("DoerfDugout safe schema repair",JSON.stringify({from:event.oldVersion,to:event.newVersion,existingStores:[...db.objectStoreNames]}));if(!db.objectStoreNames.contains(DRAFT_STORE))db.createObjectStore(DRAFT_STORE,{keyPath:"id"});if(!db.objectStoreNames.contains(DRAFT_PHOTO_STORE))db.createObjectStore(DRAFT_PHOTO_STORE,{keyPath:"id"});};req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains(DRAFT_STORE)){db.close();reject(new Error("Database schema repair did not create drafts store. Existing stores: "+[...db.objectStoreNames].join(", ")));return;}draftDbConnections.add(db);db.onversionchange=()=>{db.close();draftDbConnections.delete(db);};resolve(db);};req.onerror=()=>reject(req.error||new Error("Could not open card storage: "+(req.error?.message||"unknown IndexedDB error")));req.onblocked=()=>{draftDbChannel?.postMessage("close-for-upgrade");console.warn("Database schema repair is blocked; requesting other DoerfDugout tabs to close their connections.");};});}
 async function saveDraftRecords(records){
  const started=performance.now();let stage="opening database";
- const db=await Promise.race([openDraftDB(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("DIAGNOSTIC: database open did not finish within 15 seconds. Existing saved records were not changed.")),15000))]);
- console.info("[DD save diagnostic] database opened",Math.round(performance.now()-started)+"ms", "records",records.length);
+ const db=await openDraftDB();
  return new Promise((resolve,reject)=>{
   let settled=false,tx;
   const finish=error=>{
    if(settled)return;settled=true;clearTimeout(timer);
    const elapsed=Math.round(performance.now()-started);
-   console.info("[DD save diagnostic] finished",error?"ERROR":"OK",stage,elapsed+"ms",error||"");
+   console.info("[DD save diagnostic]",error?"FAILED":"SAVED",stage,elapsed+"ms",error||"");
    try{db.close();draftDbConnections.delete(db);}catch{}
    if(error){
-    if(error.name==="QuotaExceededError")reject(new Error("Safari browser storage is full. Your existing saved cards were not removed. The unsaved card and photos remain on this screen; export a backup and try a smaller batch."));
-    else reject(new Error("DIAGNOSTIC stage: "+stage+" ("+elapsed+"ms). "+(error.message||error.name||"save error")));
+    if(error.name==="QuotaExceededError")reject(new Error("Safari storage is full. Your existing saved cards are safe; this card remains on screen."));
+    else reject(new Error("Save failed at "+stage+": "+(error.message||error.name||"browser storage error")));
    }else resolve();
   };
-  const timer=setTimeout(()=>{try{tx?.abort();}catch{}finish(new Error("transaction timed out"));},25000);
+  const timer=setTimeout(()=>{try{tx?.abort();}catch{}finish(new Error("Safari database transaction timed out after 25 seconds. No existing cards were deleted."));},25000);
   try{
-   stage="creating readwrite transaction";
-   tx=db.transaction(DRAFT_STORE,"readwrite");
-   const store=tx.objectStore(DRAFT_STORE);
-   stage="queueing "+records.length+" record write(s)";
-   records.forEach(record=>store.put({...record,photos:record.photos||[]}));
-   stage="waiting for transaction complete";
+   stage="opening a read/write transaction";
+   tx=db.transaction([DRAFT_STORE,DRAFT_PHOTO_STORE],"readwrite");
+   const drafts=tx.objectStore(DRAFT_STORE),photos=tx.objectStore(DRAFT_PHOTO_STORE);
+   stage="writing card details and photo records";
+   records.forEach(record=>{
+    const photoData=record.photos||record.card?.photos||[];
+    const draft={...record};delete draft.photos;
+    drafts.put(draft);
+    photos.put({id:record.id,photos:photoData});
+   });
+   stage="waiting for IndexedDB commit";
    tx.oncomplete=()=>finish();
    tx.onerror=()=>finish(tx.error||new Error("Safari could not save the card."));
-   tx.onabort=()=>finish(tx.error||new Error("Safari cancelled the save. The unsaved card and photos are still on this screen."));
+   tx.onabort=()=>finish(tx.error||new Error("Safari cancelled the save. Your unsaved card remains on screen."));
   }catch(error){finish(error);}
  });
-}
-async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){
+}async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){
  const db=await openDraftDB();
  return new Promise((resolve,reject)=>{
   if(!db.objectStoreNames.contains(DRAFT_STORE)){db.close();reject(new Error("Existing database has no drafts store; no records changed."));return;}
-  const tx=db.transaction(DRAFT_STORE,"readonly");
-  const req=tx.objectStore(DRAFT_STORE).getAll();
-  tx.oncomplete=()=>{db.close();resolve((req.result||[]).map(record=>({...record,photos:record.photos||record.card?.photos||[]})));};
-  tx.onerror=()=>{db.close();reject(tx.error||new Error("Could not read saved cards."));};
+  let tx;
+  try{tx=db.transaction([DRAFT_STORE,DRAFT_PHOTO_STORE],"readonly");}catch(error){db.close();reject(error);return;}
+  const draftsReq=tx.objectStore(DRAFT_STORE).getAll();
+  const photosReq=tx.objectStore(DRAFT_PHOTO_STORE).getAll();
+  tx.oncomplete=()=>{
+   db.close();draftDbConnections.delete(db);
+   const photoById=new Map((photosReq.result||[]).map(item=>[item.id,item.photos||[]]));
+   resolve((draftsReq.result||[]).map(record=>({...record,photos:record.photos||photoById.get(record.id)||record.card?.photos||[]})));
+  };
+  tx.onerror=()=>{db.close();draftDbConnections.delete(db);reject(tx.error||new Error("Could not read saved cards."));};
+  tx.onabort=()=>{db.close();draftDbConnections.delete(db);reject(tx.error||new Error("Could not read saved cards."));};
  });
 }
 const DD_STANDARD_FOOTER="**About This Card**\nPlease review all photos carefully for the card's condition, including corners, edges, surface, and centering. Photos show the exact card you will receive.\n\n**Thanks for looking at DoerfDugout!**\nWe appreciate your interest and support. Your card will be carefully packaged to help ensure it arrives safely. Check out our other listings for more great cards and collectibles, and follow DoerfDugout for future listings.";function withDoerfDugoutFooter(value){const base=String(value||"").split("**About This Card**")[0].trim();return base?base+"\n\n"+DD_STANDARD_FOOTER:DD_STANDARD_FOOTER;}

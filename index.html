@@ -196,7 +196,7 @@ async function readDDPhotos(id){const db=await openDDPhotoDB();return new Promis
 async function saveDraftRecords(records){
  await Promise.all(records.filter(record=>(record._photosExternal||record.photoStorage==='separate')&&Array.isArray(record.photos)&&record.photos.length).map(record=>writeDDPhotos(record.id,record.photos)));
  const db=await openDraftDB();
- return new Promise((resolve,reject)=>{
+ await new Promise((resolve,reject)=>{
   let settled=false,tx;
   const finish=error=>{
    if(settled)return;settled=true;clearTimeout(timer);
@@ -216,6 +216,24 @@ async function saveDraftRecords(records){
    tx.onabort=()=>finish(tx.error||new Error("Safari cancelled the save. The unsaved card and photos are still on this screen."));
   }catch(error){finish(error);}
  });
+ // Do not tell the UI a card is saved until both its metadata and every photo
+ // can be read back from the browser stores. The original intake stays visible
+ // if verification fails so the user can retry without re-identifying.
+ const savedRecords=await readDraftRecords();
+ for(const record of records){
+  const saved=savedRecords.find(item=>String(item.id)===String(record.id));
+  if(!saved||!saved.card||saved.photos.length!==(record.photos||[]).length){
+   throw new Error("Save finished but card/photo read-back verification failed. The card and photos remain on this screen; retry without re-identifying.");
+  }
+  if(record.card&&saved.card.title!==record.card.title){
+   throw new Error("Save finished but card details did not verify after read-back. The card and photos remain on this screen; retry without re-identifying.");
+  }
+  for(let photoIndex=0;photoIndex<(record.photos||[]).length;photoIndex++){
+   const expected=record.photos[photoIndex],actual=saved.photos[photoIndex];
+   if(!actual||actual.role!==expected.role||actual.name!==expected.name||!actual.dataUrl||actual.dataUrl.length<100){
+    throw new Error("Save finished but one or more photos failed read-back verification. The card and photos remain on this screen; retry without re-identifying.");
+   }
+  }
 }
 async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){
  const db=await openDraftDB();

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { saveDraftToVault, listVaultDrafts, downloadVaultDraft, saveRecordToVault } from "./draft-vault-client.js";
+import { readFile } from "node:fs/promises";
 
 test("direct uploads use signed URLs and finalize only after binary transfers", async () => {
  const old=globalThis.fetch; const calls=[];
@@ -19,3 +20,6 @@ test("failed binary upload requests cleanup for its unique prepared photo paths"
 
 
 test("Vault timing callbacks separate prepare, uploads, and finalize",async()=>{const old=globalThis.fetch;const stages=[];globalThis.fetch=async(url,opts)=>{if(String(url).includes("/.netlify/functions/draft-vault")){const b=JSON.parse(opts.body);if(b.action==="prepare")return new Response(JSON.stringify({ok:true,cardId:"timed",uploads:b.photos.map(p=>({id:p.id,saveId:"s",path:"drafts/timed/s/"+p.id,side:p.side,mimeType:p.type,bytes:p.bytes,uploadUrl:"https://signed/"+p.id}))}),{status:200});return new Response(JSON.stringify({ok:true,saved:true,photoCount:b.photoRefs.length}),{status:201});}return new Response(null,{status:200});};try{await saveDraftToVault({card:{id:"timed"},photos:[{id:"front",side:"front",blob:new Blob(["front"],{type:"image/jpeg"})},{id:"back",side:"back",blob:new Blob(["back"],{type:"image/jpeg"})}],accessCode:"code",onTiming:(stage,ms)=>stages.push({stage,ms})});assert.deepEqual(stages.map(x=>x.stage),["Vault prepare API + response","parallel photo PUT uploads (2 files)","Vault finalize API + response"]);assert.ok(stages.every(x=>Number.isFinite(x.ms)&&x.ms>=0));}finally{globalThis.fetch=old;}});
+
+
+test("bulk save keeps per-card persistence sequential and defers UI rerender until batch completes",async()=>{const html=await readFile(new URL("../index.html",import.meta.url),"utf8");const start=html.indexOf('$("save").onclick=async()=>{');assert.notEqual(start,-1,"bulk save handler exists");const end=html.indexOf('showView("home")',start);assert.notEqual(end,-1,"bulk save handler has a boundary");const handler=html.slice(start,end);assert.match(handler,/await saveIdentifiedCard\(i,null,true\)/,"saves each card with deferred per-card render");assert.match(handler,/for\(let i=0;i<groups\.length;i\+\+\)/,"iterates the full identified batch");assert.match(handler,/await renderSavedCards\(\)/,"refreshes saved list once after batch");assert.match(handler,/Successfully saved cards are kept/,"communicates partial success without discarding saved cards");assert.equal((handler.match(/\brender\(\);/g)||[]).length,1,"only one intake render after the save loop");});

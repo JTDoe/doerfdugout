@@ -57,6 +57,14 @@ export default async (request) => {
       }));
       return reply(200,{ok:true,cardId,saveId,uploads:prepared});
     }
+    if(action==="abort"){
+      const cardId=cleanId(input.cardId),refs=input.photoRefs||[];
+      if(!cardId||!Array.isArray(refs)||!refs.length||refs.length>12)return reply(400,{ok:false,error:"Card ID and upload references are required to abort."});
+      const valid=refs.every(ref=>{const refId=cleanId(ref?.id),saveId=cleanId(ref?.saveId);return ref?.id===refId&&ref?.saveId===saveId&&refId&&saveId&&["front","back","detail"].includes(ref?.side)&&ref.path===pathFor(cardId,saveId,refId,extFor(ref?.mimeType))&&["image/jpeg","image/png","image/webp"].includes(ref?.mimeType);});
+      if(!valid)return reply(400,{ok:false,error:"Abort photo references are invalid."});
+      await supa(url,key,"/storage/v1/object/dd-draft-vault",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefixes:refs.map(ref=>ref.path)})});
+      return reply(200,{ok:true,aborted:true,photoCount:refs.length});
+    }
     if(action==="finalize"){
       const card=input.card,cardId=cleanId(card?.id),refs=input.photoRefs||[];
       if(!cardId||!Array.isArray(refs)||!refs.length||refs.length>12)return reply(400,{ok:false,error:"Card metadata and between 1 and 12 uploaded photo references are required."});

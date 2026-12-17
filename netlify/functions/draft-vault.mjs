@@ -39,25 +39,32 @@ export default async (request) => {
       return reply(200,{ok:true,cards});
     }
     if(request.method!=="POST") return reply(405,{ok:false,error:"Use GET to list drafts or POST to save a draft."});
-    const form=await request.formData();
-    let card; try{card=JSON.parse(String(form.get("card")||"{}"));}catch{return reply(400,{ok:false,error:"Draft card JSON is invalid."});}
-    const cardId=cleanId(card.id);
-    if(!cardId)return reply(400,{ok:false,error:"Draft ID is required."});
-    const files=[...form.entries()].filter(([name,value])=>name.startsWith("photo:")&&value instanceof File);
-    if(!files.length||files.length>12)return reply(400,{ok:false,error:"Attach between 1 and 12 photo files."});
-    const refs=[];
-    const saveId=crypto.randomUUID();
-    for(const [name,file] of files){
-      if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<1||file.size>8*1024*1024)
-        return reply(413,{ok:false,error:"Each photo must be a JPEG, PNG, or WebP under 8 MB."});
-      const photoId=cleanId(name.slice(6))||crypto.randomUUID();
-      const objectPath=pathFor(cardId,saveId,photoId,extFor(file.type));
-      const encodedPath=objectPath.split("/").map(encodeURIComponent).join("/");
-      await supa(url,key,`/storage/v1/object/dd-draft-vault/${encodedPath}`,{method:"POST",headers:{"Content-Type":file.type,"x-upsert":"true"},body:file});
-      refs.push({id:photoId,saveId,path:objectPath,side:String(form.get("side:"+photoId)||"detail"),mimeType:file.type,bytes:file.size});
+    let input;try{input=await request.json();}catch{return reply(400,{ok:false,error:"Draft Vault JSON request is invalid."});}
+    const action=String(input.action||"prepare");
+    if(action==="prepare"){
+      const card=input.card,cardId=cleanId(card?.id),photos=input.photos||[];
+      if(!cardId)return reply(400,{ok:false,error:"Draft ID is required."});
+      if(!Array.isArray(photos)||!photos.length||photos.length>12)return reply(400,{ok:false,error:"Attach between 1 and 12 photo descriptors."});
+      const saveId=crypto.randomUUID(),prepared=[];
+      for(const photo of photos){
+        if(!/^image\/(jpeg|png|webp)$/.test(photo.type||"")||!Number.isFinite(photo.bytes)||photo.bytes<1||photo.bytes>15*1024*1024)
+          return reply(413,{ok:false,error:"Each photo must be JPEG, PNG, or WebP under 15 MB."});
+        const photoId=cleanId(photo.id)||crypto.randomUUID(),objectPath=pathFor(cardId,saveId,photoId,extFor(photo.type));
+        const encodedPath=objectPath.split("/").map(encodeURIComponent).join("/");
+        const signed=await supa(url,key,`/storage/v1/object/upload/sign/dd-draft-vault/${encodedPath}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresIn:300})});
+        if(!signed.token)throw new Error("Supabase did not return a signed upload token.");
+        prepared.push({id:photoId,saveId,path:objectPath,side:photo.side||"detail",mimeType:photo.type,bytes:photo.bytes,uploadUrl:url+`/storage/v1/object/upload/sign/dd-draft-vault/${encodedPath}?token=`+encodeURIComponent(signed.token)});
+      }
+      return reply(200,{ok:true,cardId,saveId,uploads:prepared});
     }
-    const now=new Date().toISOString();
-    const row={id:cardId,card_data:card,photo_refs:refs,status:String(card.status||"draft"),updated_at:now};
-    // Each save gets a unique photo object prefix. A failed metadata upsert leaves\n    // the old record and old photos intact; new unreferenced objects can be cleaned\n    // up later without risking data loss.\n    await supa(url,key,table+"?on_conflict=id",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});\n    return reply(201,{ok:true,saved:true,cardId,photoCount:refs.length,photoRefs:refs,updatedAt:now});
+    if(action==="finalize"){
+      const card=input.card,cardId=cleanId(card?.id),refs=input.photoRefs||[];
+      if(!cardId||!Array.isArray(refs)||!refs.length)return reply(400,{ok:false,error:"Card metadata and uploaded photo references are required."});
+      if(refs.some(ref=>!ref.path||!ref.saveId||!ref.id))return reply(400,{ok:false,error:"A photo reference is missing its upload ID."});
+      const now=new Date().toISOString(),row={id:cardId,card_data:card,photo_refs:refs,status:String(card.status||"draft"),updated_at:now};
+      await supa(url,key,table+"?on_conflict=id",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});
+      return reply(201,{ok:true,saved:true,cardId,photoCount:refs.length,photoRefs:refs,updatedAt:now});
+    }
+    return reply(400,{ok:false,error:"Unknown Draft Vault action."});
   }catch(error){return reply(500,{ok:false,error:error?.message||"Draft Vault save failed."});}
 };

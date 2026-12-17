@@ -88,3 +88,5 @@ export async function diagnostics() {
     tx.onerror = () => reject(tx.error);
   });
 }
+
+export async function deleteDraft(cardId) { const db = await openDB(); await new Promise((resolve,reject)=>{ const tx=db.transaction(["cards","photos","intakeJobs"],"readwrite"); tx.objectStore("cards").delete(cardId); const photos=tx.objectStore("photos").index("cardId").openCursor(IDBKeyRange.only(cardId)); photos.onsuccess=()=>{const cursor=photos.result;if(cursor){cursor.delete();cursor.continue();}}; const jobs=tx.objectStore("intakeJobs").index("cardId").openCursor(IDBKeyRange.only(cardId)); jobs.onsuccess=()=>{const cursor=jobs.result;if(cursor){cursor.delete();cursor.continue();}}; tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Draft deletion was interrupted."));}); }

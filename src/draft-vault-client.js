@@ -9,12 +9,17 @@ export async function saveDraftToVault({ card, photos, accessCode }) {
   const prepare=await fetch("/.netlify/functions/draft-vault",{method:"POST",headers:{"Content-Type":"application/json","x-dd-access-code":accessCode},body:JSON.stringify({action:"prepare",card,photos:descriptors})});
   const prepared=await prepare.json().catch(()=>({}));
   if(!prepare.ok||!prepared.ok)throw new Error(prepared.error||`Vault upload preparation failed (HTTP ${prepare.status}).`);
-  const refs=await Promise.all(photos.map(async(photo,index)=>{
+  let refs;
+  try{refs=await Promise.all(photos.map(async(photo,index)=>{
     const upload=prepared.uploads[index];
     const response=await fetch(upload.uploadUrl,{method:"PUT",headers:{"Content-Type":photo.blob.type},body:photo.blob});
     if(!response.ok)throw new Error(`Photo ${index+1} upload failed (HTTP ${response.status}). Draft metadata was not committed.`);
     const {uploadUrl,...ref}=upload;return ref;
-  }));
+  }));}catch(error){
+    // Best-effort remove partial objects from this upload attempt; prior saved photos are on different save IDs.
+    await fetch("/.netlify/functions/draft-vault",{method:"POST",headers:{"Content-Type":"application/json","x-dd-access-code":accessCode},body:JSON.stringify({action:"abort",cardId:prepared.cardId,photoRefs:prepared.uploads})}).catch(()=>{});
+    throw error;
+  }
   const finalize=await fetch("/.netlify/functions/draft-vault",{method:"POST",headers:{"Content-Type":"application/json","x-dd-access-code":accessCode},body:JSON.stringify({action:"finalize",card,photoRefs:refs})});
   const result=await finalize.json().catch(()=>({}));
   if(!finalize.ok||!result.ok)throw new Error(result.error||`Vault metadata save failed (HTTP ${finalize.status}). Photos are uploaded but draft metadata is not committed.`);

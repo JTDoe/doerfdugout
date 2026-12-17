@@ -12,6 +12,7 @@ on:
 jobs:
   storage-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,6 +23,6 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Run app and intake regression tests
-        run: npm test
+        run: timeout 180s npm test
       - name: Check intake module syntax
-        run: node --check src/intake-storage.js
+        run: node --check src/intake-storage.js && node --check src/intake-storage-browser.js && node --check src/intake-compat.js

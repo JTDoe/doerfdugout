@@ -244,6 +244,7 @@ async function saveDraftRecords(records){
   const photoCount=(record.photos||[]).length;
   const photosVerified=record.photoStorage==="separate"&&photoCount?await verifyDDPhotoBlobs(record.id,photoCount):Array.isArray(saved.photos)&&saved.photos.length===photoCount;
   if(!photosVerified)throw new Error("Save finished but stored photo blobs could not be verified. The card and photos remain on this screen; retry without re-identifying.");
+ }
 }
 async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){
  const db=await openDraftDB();

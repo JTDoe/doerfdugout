@@ -251,7 +251,17 @@ async function recoverScheduledCardsLocally(jobs){const records=await readDraftR
   if(!db.objectStoreNames.contains(DRAFT_STORE)){db.close();reject(new Error("Existing database has no drafts store; no records changed."));return;}
   const tx=db.transaction(DRAFT_STORE,"readonly");
   const req=tx.objectStore(DRAFT_STORE).getAll();
-  tx.oncomplete=async()=>{db.close();try{const rows=req.result||[];const records=await Promise.all(rows.map(async record=>{const photos=record.photos||record.card?.photos||[];if(record.photoStorage==='separate'&&!photos.length)return{...record,photos:await readDDPhotos(record.id)};return{...record,photos};}));resolve(records);}catch(error){reject(error);}};
+  tx.oncomplete=async()=>{db.close();try{const rows=req.result||[];const records=await Promise.all(rows.map(async record=>{
+  const photos=record.photos||record.card?.photos||[];
+  if(record.cloudVault||record.photoStorage==="cloud"){
+   const code=$("accessCode").value.trim();if(!code)throw new Error("Enter your workspace access code to restore saved cloud photos.");
+   const vault=await import("./src/draft-vault-client.js");const restored=await vault.downloadVaultDraft(record.id,code);
+   const cloudPhotos=await Promise.all(restored.photos.map(async(photo,index)=>({role:photo.side||"detail",name:"cloud-photo-"+index,type:photo.blob.type,dataUrl:await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error("Cloud photo conversion failed."));reader.readAsDataURL(photo.blob);})})));
+   return{...record,photos:cloudPhotos};
+  }
+  if(record.photoStorage==="separate"&&!photos.length)return{...record,photos:await readDDPhotos(record.id)};
+  return{...record,photos};
+}));resolve(records);}catch(error){reject(error);}};
   tx.onerror=()=>{db.close();reject(tx.error||new Error("Could not read saved cards."));};
  });
 }

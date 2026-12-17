@@ -1,13 +1,17 @@
 // Client-side transport for the Supabase-backed Draft Vault.
 // Sends photo Blobs as multipart files: no Base64 conversion or browser DB writes.
-export async function saveDraftToVault({ card, photos, accessCode, onTiming }) {\n  const timing=typeof onTiming==="function"?onTiming:()=>{};\n  let stageStart=performance.now();\n  const mark=stage=>timing(stage,Math.round((performance.now()-stageStart)*10)/10);
+export async function saveDraftToVault({ card, photos, accessCode, onTiming }) {
+  const timing=typeof onTiming==="function"?onTiming:()=>{};
+  let stageStart=performance.now();
+  const mark=stage=>timing(stage,Math.round((performance.now()-stageStart)*10)/10);
   if (!card?.id || !Array.isArray(photos) || !photos.length) throw new Error("Card and photo files are required.");
   const descriptors=photos.map((photo,index)=>{
     if(!(photo?.blob instanceof Blob))throw new TypeError("Every Vault photo must be a Blob or File.");
     return {id:String(photo.id||`photo-${index}`).replace(/[^A-Za-z0-9_-]/g,""),side:photo.side||(index===0?"front":index===1?"back":"detail"),type:photo.blob.type,bytes:photo.blob.size};
   });
   const prepare=await fetch("/.netlify/functions/draft-vault",{method:"POST",headers:{"Content-Type":"application/json","x-dd-access-code":accessCode},body:JSON.stringify({action:"prepare",card,photos:descriptors})});
-  const prepared=await prepare.json().catch(()=>({}));\n  mark("Vault prepare API + response");stageStart=performance.now();
+  const prepared=await prepare.json().catch(()=>({}));
+  mark("Vault prepare API + response");stageStart=performance.now();
   if(!prepare.ok||!prepared.ok)throw new Error(prepared.error||`Vault upload preparation failed (HTTP ${prepare.status}).`);
   let refs;
   try{refs=await Promise.all(photos.map(async(photo,index)=>{
@@ -22,7 +26,8 @@ export async function saveDraftToVault({ card, photos, accessCode, onTiming }) {
   }
   const finalize=await fetch("/.netlify/functions/draft-vault",{method:"POST",headers:{"Content-Type":"application/json","x-dd-access-code":accessCode},body:JSON.stringify({action:"finalize",card,photoRefs:refs})});
   const result=await finalize.json().catch(()=>({}));
-  mark("Vault finalize API + response");\n  if(!finalize.ok||!result.ok)throw new Error(result.error||`Vault metadata save failed (HTTP ${finalize.status}). Photos are uploaded but draft metadata is not committed.`);
+  mark("Vault finalize API + response");
+  if(!finalize.ok||!result.ok)throw new Error(result.error||`Vault metadata save failed (HTTP ${finalize.status}). Photos are uploaded but draft metadata is not committed.`);
   return result;
 }
 export async function listVaultDrafts(accessCode) {

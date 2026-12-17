@@ -20,7 +20,8 @@ export function openIntakeDB() {
   return dbPromise;
 }
 
-const uuid = () => crypto.randomUUID();
+const uuid = () => globalThis.crypto?.randomUUID?.() ||
+  `dd-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const now = () => new Date().toISOString();
 
 function normalizeCard(input) {
@@ -52,15 +53,16 @@ function normalizePhotos(cardId, inputPhotos = []) {
   });
 }
 
+// Replaces this draft's complete photo set atomically. Existing card records and
+// all other cards are untouched; a failed transaction leaves the previous set.
 export async function saveDraft(cardInput, photoInput = []) {
   const db = await openIntakeDB();
   const card = normalizeCard(cardInput);
   const photos = normalizePhotos(card.id, photoInput);
   await db.transaction("rw", db.cards, db.photos, async () => {
     await db.cards.put(card);
-    if (photos.length) {
-      await db.photos.bulkPut(photos);
-    }
+    await db.photos.where("cardId").equals(card.id).delete();
+    if (photos.length) await db.photos.bulkPut(photos);
   });
   const verifiedCard = await db.cards.get(card.id);
   const verifiedPhotos = await db.photos.where("cardId").equals(card.id).toArray();
@@ -104,12 +106,15 @@ export async function deleteDraft(id) {
 }
 
 async function blobToDataUrl(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error || new Error("Photo backup read failed."));
-    reader.readAsDataURL(blob);
-  });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  const base64 = typeof btoa === "function"
+    ? btoa(binary)
+    : Buffer.from(bytes).toString("base64");
+  return `data:${blob.type || "application/octet-stream"};base64,${base64}`;
 }
 
 function dataUrlToBlob(dataUrl) {
@@ -142,6 +147,7 @@ export async function exportBackup() {
   return new Blob([JSON.stringify(payload)], { type: "application/json" });
 }
 
+// Restore merges by record ID (bulkPut), never clears existing local records.
 export async function restoreBackup(input) {
   const raw = input instanceof Blob ? await input.text() : typeof input === "string" ? input : null;
   const backup = raw ? JSON.parse(raw) : input;
@@ -150,15 +156,22 @@ export async function restoreBackup(input) {
       !Array.isArray(backup.intakeJobs)) {
     throw new TypeError("Backup format is invalid.");
   }
+  const cardIds = new Set(backup.cards.map((card) => card?.id).filter(Boolean));
+  if (cardIds.size !== backup.cards.length || backup.cards.some((card) => !card?.id)) {
+    throw new TypeError("Backup contains invalid or duplicate card records.");
+  }
   const photos = backup.photos.map((photo) => ({
     ...photo,
     blob: typeof photo.blob === "string" ? dataUrlToBlob(photo.blob) : photo.blob
   }));
+  const photoIds = new Set();
   for (const photo of photos) {
     if (!(photo.blob instanceof Blob) || !photo.cardId || !photo.id ||
+        photoIds.has(photo.id) || !cardIds.has(photo.cardId) ||
         (photo.byteSize != null && photo.byteSize !== photo.blob.size)) {
-      throw new TypeError("Backup contains an invalid photo record or size mismatch.");
+      throw new TypeError("Backup contains an invalid photo record, orphan, duplicate ID, or size mismatch.");
     }
+    photoIds.add(photo.id);
   }
   if (backup.manifest && (backup.manifest.cardCount !== backup.cards.length ||
       backup.manifest.photoCount !== photos.length)) {
@@ -179,7 +192,7 @@ export async function diagnostics() {
   const photos = await db.photos.toArray();
   const bytes = photos.reduce((sum, photo) => sum + (photo.byteSize || photo.blob?.size || 0), 0);
   let quota = null;
-  if (navigator?.storage?.estimate) {
+  if (typeof navigator !== "undefined" && navigator.storage?.estimate) {
     try { quota = await navigator.storage.estimate(); } catch {}
   }
   return {
@@ -189,6 +202,6 @@ export async function diagnostics() {
     photoCount: photos.length,
     photoBytes: bytes,
     quota,
-    browser: navigator.userAgent
+    browser: typeof navigator !== "undefined" ? navigator.userAgent : "node test"
   };
 }

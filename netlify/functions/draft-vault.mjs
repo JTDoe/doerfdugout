@@ -45,16 +45,16 @@ export default async (request) => {
       const card=input.card,cardId=cleanId(card?.id),photos=input.photos||[];
       if(!cardId)return reply(400,{ok:false,error:"Draft ID is required."});
       if(!Array.isArray(photos)||!photos.length||photos.length>12)return reply(400,{ok:false,error:"Attach between 1 and 12 photo descriptors."});
-      const saveId=crypto.randomUUID(),prepared=[];
-      for(const photo of photos){
+      const saveId=crypto.randomUUID();
+      const prepared=await Promise.all(photos.map(async photo=>{
         if(!/^image\/(jpeg|png|webp)$/.test(photo.type||"")||!Number.isFinite(photo.bytes)||photo.bytes<1||photo.bytes>15*1024*1024)
-          return reply(413,{ok:false,error:"Each photo must be JPEG, PNG, or WebP under 15 MB."});
+          throw new Error("Each photo must be JPEG, PNG, or WebP under 15 MB.");
         const photoId=cleanId(photo.id)||crypto.randomUUID(),objectPath=pathFor(cardId,saveId,photoId,extFor(photo.type));
         const encodedPath=objectPath.split("/").map(encodeURIComponent).join("/");
         const signed=await supa(url,key,`/storage/v1/object/upload/sign/dd-draft-vault/${encodedPath}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresIn:300})});
         if(!signed.token)throw new Error("Supabase did not return a signed upload token.");
-        prepared.push({id:photoId,saveId,path:objectPath,side:photo.side||"detail",mimeType:photo.type,bytes:photo.bytes,uploadUrl:url+`/storage/v1/object/upload/sign/dd-draft-vault/${encodedPath}?token=`+encodeURIComponent(signed.token)});
-      }
+        return {id:photoId,saveId,path:objectPath,side:photo.side||"detail",mimeType:photo.type,bytes:photo.bytes,uploadUrl:url+`/storage/v1/object/upload/sign/dd-draft-vault/${encodedPath}?token=`+encodeURIComponent(signed.token)};
+      }));
       return reply(200,{ok:true,cardId,saveId,uploads:prepared});
     }
     if(action==="finalize"){

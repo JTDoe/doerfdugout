@@ -66,7 +66,11 @@ export default async (request) => {
       });
       if(!validRefs||new Set(refs.map(ref=>ref.id)).size!==refs.length)return reply(400,{ok:false,error:"Photo references are invalid, duplicated, or do not belong to this card."});
       const now=new Date().toISOString(),row={id:cardId,card_data:card,photo_refs:refs,status:String(card.status||"draft"),updated_at:now};
-      await supa(url,key,table+"?on_conflict=id",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});
+      try{await supa(url,key,table+"?on_conflict=id",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});}catch(error){
+        // New uploads have a unique saveId; remove only this failed attempt, never the prior saved card photos.
+        try{await supa(url,key,"/storage/v1/object/dd-draft-vault",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefixes:refs.map(ref=>ref.path)})});}catch{}
+        throw error;
+      }
       return reply(201,{ok:true,saved:true,cardId,photoCount:refs.length,photoRefs:refs,updatedAt:now});
     }
     return reply(400,{ok:false,error:"Unknown Draft Vault action."});

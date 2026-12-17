@@ -22,7 +22,7 @@ function openDB() {
         jobs.createIndex("cardId", "cardId");
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => { const db = request.result; db.onversionchange = () => { db.close(); opening = undefined; }; resolve(db); };
     request.onerror = () => { opening = undefined; reject(request.error); };
     request.onblocked = () => { opening = undefined; reject(new Error("Intake storage is blocked by another tab. Close other DoerfDugout tabs and retry.")); };
   });

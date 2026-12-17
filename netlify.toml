@@ -5,6 +5,11 @@
   directory = "netlify/functions"
 
 [[redirects]]
+  from = "/vault-test"
+  to = "/vault-test.html"
+  status = 200
+
+[[redirects]]
   from = "/test"
   to = "/new-ui.html"
   status = 200

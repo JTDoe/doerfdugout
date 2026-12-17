@@ -1,0 +1,33 @@
+name: Intake storage regression tests
+
+on:
+  push:
+    branches:
+      - intake-rebuild-spec
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  storage-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run app and intake regression tests with per-file timeouts
+        run: |
+          set -e
+          for file in netlify/functions/lib/*.test.mjs src/intake-storage.test.mjs src/intake-storage-browser.test.mjs src/intake-compat.test.mjs src/intake-compat.integration.test.mjs; do
+            echo "===== TEST FILE: $file ====="
+            timeout 45s node --test --test-reporter=spec "$file"
+          done
+      - name: Check intake module syntax
+        run: node --check src/intake-storage.js && node --check src/intake-storage-browser.js && node --check src/intake-compat.js

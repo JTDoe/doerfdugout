@@ -22,14 +22,14 @@ test("builds the shared trading-card inventory payload with condition descriptor
   const { inventoryItem, description } = buildInventoryItem(card());
   assert.equal(inventoryItem.condition, "USED_VERY_GOOD");
   assert.deepEqual(inventoryItem.conditionDescriptors, [{ name: "40001", values: ["400010"] }]);
-  assert.deepEqual(inventoryItem.packageWeightAndSize, { weight: { value: 3, unit: "OUNCE" } });
+  assert.deepEqual(inventoryItem.packageWeightAndSize, { weight: { value: 3, unit: "OUNCE" }, dimensions: { length: 6, width: 4, height: 0.25, unit: "INCH" } });
   assert.equal(inventoryItem.product.imageUrls.length, 2);
   assert.equal(inventoryItem.product.description, description);
 });
 
 test("parses a saved non-ounce package weight", () => {
   const { inventoryItem } = buildInventoryItem(card({ weight: "1.5 lb" }));
-  assert.deepEqual(inventoryItem.packageWeightAndSize, { weight: { value: 1.5, unit: "POUND" } });
+  assert.deepEqual(inventoryItem.packageWeightAndSize, { weight: { value: 1.5, unit: "POUND" }, dimensions: { length: 6, width: 4, height: 0.25, unit: "INCH" } });
 });
 
 test("builds auction and fixed-price offers from the same shared rules", () => {

@@ -166,9 +166,9 @@ export default async (request) => {
       }
       const dailyLimit = Math.max(1, Math.min(10, Number(body.dailyLimit) || 8));
       if (job.scheduleType === "sunday") job = await applySundayPriority(store, job, records, dailyLimit, body.allowSundayOverflow === true);
-      else {
-        const count = records.filter(record => (record.scheduledDate || String(record.scheduledAt || "").slice(0,10)) === job.scheduledDate).length;
-        if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + "." });
+      else if (job.scheduleType === "queue") {
+        const count = records.filter(record => (record.scheduleType || "queue") === "queue" && (record.scheduledDate || String(record.scheduledAt || "").slice(0,10)) === job.scheduledDate).length;
+        if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " queued listings would be exceeded on " + job.scheduledDate + "." });
       }
       await store.setJSON(key, { ...job, status: "scheduled", attempts: existing.attempts || 0, createdAt: existing.createdAt, updatedAt: new Date().toISOString() });
       return json(200, { ok: true, updated: true, scheduledAt: job.scheduledAt, scheduledDate: job.scheduledDate, message: "Your schedule was updated. No eBay listing has been created yet." });
@@ -202,7 +202,7 @@ export default async (request) => {
     const counts = new Map();
     for (const record of records) {
       const date = record.scheduledDate || String(record.scheduledAt || "").slice(0, 10);
-      if (date) counts.set(date, (counts.get(date) || 0) + 1);
+      if (date && (record.scheduleType || "queue") === "queue") counts.set(date, (counts.get(date) || 0) + 1);
     }
     for (let i = 0; i < jobs.length; i++) {
       const job = jobs[i];
@@ -211,10 +211,13 @@ export default async (request) => {
       if (job.scheduleType === "sunday") {
         jobs[i] = await applySundayPriority(store, job, records, dailyLimit, body.allowSundayOverflow === true);
         records.push(jobs[i]);
-      } else {
+      } else if (job.scheduleType === "queue") {
         const count = counts.get(job.scheduledDate) || 0;
-        if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " listings would be exceeded on " + job.scheduledDate + ". Adjust the schedule and confirm again." });
+        if (count >= dailyLimit) return json(409, { ok: false, error: "The daily limit of " + dailyLimit + " queued listings would be exceeded on " + job.scheduledDate + ". Adjust the schedule and confirm again." });
         counts.set(job.scheduledDate, count + 1);
+        records.push(job);
+      } else {
+        // Immediate publish and other non-queue modes do not consume daily queue capacity.
         records.push(job);
       }
     }

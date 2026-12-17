@@ -59,8 +59,12 @@ export default async (request) => {
     }
     if(action==="finalize"){
       const card=input.card,cardId=cleanId(card?.id),refs=input.photoRefs||[];
-      if(!cardId||!Array.isArray(refs)||!refs.length)return reply(400,{ok:false,error:"Card metadata and uploaded photo references are required."});
-      if(refs.some(ref=>!ref.path||!ref.saveId||!ref.id))return reply(400,{ok:false,error:"A photo reference is missing its upload ID."});
+      if(!cardId||!Array.isArray(refs)||!refs.length||refs.length>12)return reply(400,{ok:false,error:"Card metadata and between 1 and 12 uploaded photo references are required."});
+      const validRefs=refs.every(ref=>{
+        const refId=cleanId(ref?.id),saveId=cleanId(ref?.saveId),path=String(ref?.path||"");
+        return refId&&saveId&&path===pathFor(cardId,saveId,refId,extFor(ref?.mimeType))&&/^image\\/(jpeg|png|webp)$/.test(ref?.mimeType||"")&&Number.isFinite(ref?.bytes)&&ref.bytes>0&&ref.bytes<=15*1024*1024;
+      });
+      if(!validRefs||new Set(refs.map(ref=>ref.id)).size!==refs.length)return reply(400,{ok:false,error:"Photo references are invalid, duplicated, or do not belong to this card."});
       const now=new Date().toISOString(),row={id:cardId,card_data:card,photo_refs:refs,status:String(card.status||"draft"),updated_at:now};
       await supa(url,key,table+"?on_conflict=id",{method:"POST",headers:{"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});
       return reply(201,{ok:true,saved:true,cardId,photoCount:refs.length,photoRefs:refs,updatedAt:now});

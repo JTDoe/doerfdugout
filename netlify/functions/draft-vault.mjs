@@ -24,6 +24,17 @@ export default async (request) => {
     const { url, key } = env();
     const table="/rest/v1/dd_draft_vault_cards";
     if (request.method === "GET") {
+      const cardId=cleanId(new URL(request.url).searchParams.get("cardId"));
+      if(cardId){
+        const rows=await supa(url,key,table+"?id=eq."+encodeURIComponent(cardId)+"&select=id,card_data,photo_refs,status,created_at,updated_at&limit=1");
+        if(!rows.length)return reply(404,{ok:false,error:"Draft not found in Vault."});
+        const row=rows[0], photos=[];
+        for(const ref of row.photo_refs||[]){
+          const signed=await supa(url,key,"/storage/v1/object/sign/dd-draft-vault/"+ref.path.split("/").map(encodeURIComponent).join("/"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresIn:300})});
+          photos.push({...ref,url:url+"/storage/v1"+signed.signedURL});
+        }
+        return reply(200,{ok:true,card:row,photos});
+      }
       const cards=await supa(url,key,table+"?select=id,card_data,photo_refs,status,created_at,updated_at&order=updated_at.desc&limit=500");
       return reply(200,{ok:true,cards});
     }

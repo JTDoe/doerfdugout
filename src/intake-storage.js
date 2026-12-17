@@ -1,7 +1,8 @@
 import Dexie from "dexie";
 
 const DB_NAME = "dd_intake_v2";
-const DB_VERSION = 1;
+// Native IndexedDB version 11 is Dexie version 1.1 (v1 mapped to native v10).
+const DB_VERSION = 1.1;
 
 let dbPromise;
 export function openIntakeDB() {

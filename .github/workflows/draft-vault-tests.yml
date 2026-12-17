@@ -1,0 +1,21 @@
+name: Draft Vault tests
+on:
+  push:
+    branches: [supabase-draft-vault]
+  pull_request:
+    branches: [intake-rebuild-spec]
+  workflow_dispatch:
+jobs:
+  draft-vault:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Run Draft Vault transport and server endpoint tests
+        run: node --test --test-reporter=spec src/draft-vault-client.test.mjs netlify/functions/draft-vault.test.mjs
+      - name: Syntax-check Draft Vault modules
+        run: node --check src/draft-vault-client.js && node --check netlify/functions/draft-vault.mjs

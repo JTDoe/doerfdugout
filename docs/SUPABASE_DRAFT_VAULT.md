@@ -18,7 +18,7 @@ This branch adds a cloud-backed Draft Vault path to the card intake save and inv
 - `GET /.netlify/functions/draft-vault`: list up to 500 saved draft metadata rows.
 - Both require `x-dd-access-code`. Supabase service-role credentials remain server-side.
 - Photo uploads allow JPEG/PNG/WebP, up to 15 MiB each and 12 photos per card. The browser uploads directly to Supabase Storage using short-lived per-file tokens; Supabase bucket policy limits remain enforced.
-- The endpoint uploads photo objects then upserts the card row. If metadata upsert fails, it attempts to remove newly uploaded objects. This is compensating cleanup, not a distributed transaction.
+- The endpoint uploads photo objects then upserts the card row. If a browser transfer fails, the client requests a validated abort cleanup for that unique upload attempt. If metadata upsert fails, the endpoint attempts to remove newly uploaded objects. On successful replacement, it attempts to delete obsolete photo paths from the prior record. These are compensating cleanup operations, not a distributed transaction; cleanup failure can leave orphaned objects.
 
 ## Integration gate
 

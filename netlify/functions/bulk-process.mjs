@@ -101,9 +101,9 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
         : "Could not connect to the AI card-identification service. Your photos are still selected; try again shortly.",
         diagnostic: { stage: "connection", type: error?.name || "network_error" } });
     }
-    openAiMs = performance.now() - openAiStarted;
     let result;
     const responseText = await response.text();
+    openAiMs = performance.now() - openAiStarted;
     try { result = JSON.parse(responseText); } catch {
       console.error("OpenAI bulk response was not JSON", response.status, responseText.slice(0, 300));
       return json(502, { ok: false, error: "The AI service returned an unreadable response (HTTP " + response.status + "). Your photos are still selected; try again shortly.",

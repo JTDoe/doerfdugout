@@ -35,6 +35,7 @@ export default async (request) => {
     const files=[...form.entries()].filter(([name,value])=>name.startsWith("photo:")&&value instanceof File);
     if(!files.length||files.length>12)return reply(400,{ok:false,error:"Attach between 1 and 12 photo files."});
     const refs=[];
+    const saveId=crypto.randomUUID();
     for(const [name,file] of files){
       if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<1||file.size>8*1024*1024)
         return reply(413,{ok:false,error:"Each photo must be a JPEG, PNG, or WebP under 8 MB."});

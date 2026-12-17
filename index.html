@@ -201,7 +201,7 @@ async function saveDraftRecords(records){
     else reject(error);
    }else resolve();
   };
-  const timer=setTimeout(()=>{try{tx?.abort();}catch{}finish(new Error("Safari card storage write stalled for 25 seconds. The unsaved card and photos remain on this screen; retry after checking storage."));},25000);
+  const timer=setTimeout(()=>{try{tx?.abort();}catch{}finish(new Error("Safari card storage write stalled for 60 seconds. The unsaved card and photos remain on this screen; retry after checking storage."));},60000);
   try{
    tx=db.transaction(DRAFT_STORE,"readwrite");
    const store=tx.objectStore(DRAFT_STORE);

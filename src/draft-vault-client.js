@@ -11,8 +11,9 @@ export async function saveDraftToVault({ card, photos, accessCode, onTiming }) {
   });
   const prepare=await fetch("/.netlify/functions/draft-vault",{method:"POST",headers:{"Content-Type":"application/json","x-dd-access-code":accessCode},body:JSON.stringify({action:"prepare",card,photos:descriptors})});
   const prepared=await prepare.json().catch(()=>({}));
-  mark("Vault prepare API + response");stageStart=performance.now();
+  mark("Vault prepare API + response");
   if(!prepare.ok||!prepared.ok)throw new Error(prepared.error||`Vault upload preparation failed (HTTP ${prepare.status}).`);
+  stageStart=performance.now();
   let refs;
   try{refs=await Promise.all(photos.map(async(photo,index)=>{
     const upload=prepared.uploads[index];

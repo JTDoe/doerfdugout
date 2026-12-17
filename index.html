@@ -198,8 +198,17 @@ async function readDraftRecordById(id){
  return new Promise((resolve,reject)=>{
   if(!db.objectStoreNames.contains(DRAFT_STORE)){db.close();reject(new Error("Existing database has no drafts store; no records changed."));return;}
   const tx=db.transaction(DRAFT_STORE,"readonly"),req=tx.objectStore(DRAFT_STORE).get(id);
-  tx.oncomplete=async()=>{db.close();try{const record=req.result;if(!record){resolve(null);return;}const photos=record.photos||record.card?.photos||[];resolve({...record,photos:record.photoStorage==='separate'&&!photos.length?await readDDPhotos(record.id):photos});}catch(error){reject(error);}};
+  tx.oncomplete=()=>{db.close();resolve(req.result||null);};
   tx.onerror=()=>{db.close();reject(tx.error||new Error("Could not verify saved card."));};
+ });
+}
+async function verifyDDPhotoBlobs(id,expected){
+ const db=await openDDPhotoDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(DD_PHOTO_STORE,"readonly"),req=tx.objectStore(DD_PHOTO_STORE).get(id);
+  req.onsuccess=()=>{const items=req.result?.photos||[];resolve(items.length===expected&&items.every(item=>item.blob instanceof Blob&&item.blob.size>0&&item.role&&item.name));};
+  tx.onerror=()=>reject(tx.error||new Error("Could not verify saved photo blobs."));
+  tx.oncomplete=()=>db.close();
  });
 }
 async function saveDraftRecords(records){
@@ -230,18 +239,11 @@ async function saveDraftRecords(records){
  // if verification fails so the user can retry without re-identifying.
  for(const record of records){
   const saved=await readDraftRecordById(record.id);
-  if(!saved||!saved.card||saved.photos.length!==(record.photos||[]).length){
-   throw new Error("Save finished but card/photo read-back verification failed. The card and photos remain on this screen; retry without re-identifying.");
-  }
-  if(record.card&&saved.card.title!==record.card.title){
-   throw new Error("Save finished but card details did not verify after read-back. The card and photos remain on this screen; retry without re-identifying.");
-  }
-  for(let photoIndex=0;photoIndex<(record.photos||[]).length;photoIndex++){
-   const expected=record.photos[photoIndex],actual=saved.photos[photoIndex];
-   if(!actual||actual.role!==expected.role||actual.name!==expected.name||!actual.dataUrl||actual.dataUrl.length<100){
-    throw new Error("Save finished but one or more photos failed read-back verification. The card and photos remain on this screen; retry without re-identifying.");
-   }
-  }
+  if(!saved||!saved.card)throw new Error("Save finished but card metadata could not be verified. The card and photos remain on this screen; retry without re-identifying.");
+  if(record.card&&saved.card.title!==record.card.title)throw new Error("Save finished but card details did not verify after read-back. The card and photos remain on this screen; retry without re-identifying.");
+  const photoCount=(record.photos||[]).length;
+  const photosVerified=record.photoStorage==="separate"&&photoCount?await verifyDDPhotoBlobs(record.id,photoCount):Array.isArray(saved.photos)&&saved.photos.length===photoCount;
+  if(!photosVerified)throw new Error("Save finished but stored photo blobs could not be verified. The card and photos remain on this screen; retry without re-identifying.");
 }
 async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){
  const db=await openDraftDB();

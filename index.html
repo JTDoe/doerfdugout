@@ -216,6 +216,33 @@ async function saveDraftRecords(records){
   }catch(error){finish(error);}
  });
 }
+async function deleteDraftRecord(id){
+ const db=await openDraftDB();
+ await new Promise((resolve,reject)=>{
+  let tx;
+  try{
+   tx=db.transaction(DRAFT_STORE,"readwrite");
+   tx.objectStore(DRAFT_STORE).delete(id);
+   tx.oncomplete=()=>{db.close();draftDbConnections.delete(db);resolve();};
+   tx.onerror=tx.onabort=()=>{db.close();draftDbConnections.delete(db);reject(tx.error||new Error("Could not remove the saved card from browser storage."));};
+  }catch(error){try{db.close();draftDbConnections.delete(db);}catch{}reject(error);}
+ });
+ try{
+  const photoDb=await openDDPhotoDB();
+  await new Promise((resolve,reject)=>{
+   try{
+    const tx=photoDb.transaction(DD_PHOTO_STORE,"readwrite");
+    tx.objectStore(DD_PHOTO_STORE).delete(id);
+    tx.oncomplete=()=>{photoDb.close();resolve();};
+    tx.onerror=tx.onabort=()=>{photoDb.close();reject(tx.error||new Error("Card record removed, but its separate photo cleanup failed."));};
+   }catch(error){photoDb.close();reject(error);}
+  });
+ }catch(error){
+  if(error?.message?.includes("Could not open separate photo storage."))return;
+  throw error;
+ }
+}
+
 async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){
  const db=await openDraftDB();
  return new Promise((resolve,reject)=>{

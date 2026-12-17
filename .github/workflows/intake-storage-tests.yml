@@ -23,6 +23,11 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Run app and intake regression tests
-        run: timeout 180s npm test -- --test-reporter=spec
+        run: |
+          set -e
+          for file in netlify/functions/lib/*.test.mjs src/intake-storage.test.mjs src/intake-storage-browser.test.mjs src/intake-compat.test.mjs src/intake-compat.integration.test.mjs; do
+            echo "===== TEST FILE: $file ====="
+            timeout 30s node --test --test-reporter=spec "$file"
+          done
       - name: Check intake module syntax
         run: node --check src/intake-storage.js && node --check src/intake-storage-browser.js && node --check src/intake-compat.js

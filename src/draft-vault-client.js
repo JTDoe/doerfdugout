@@ -12,7 +12,7 @@ export async function saveDraftToVault({ card, photos, accessCode }) {
   const refs=[];
   for(let i=0;i<photos.length;i++){
     const photo=photos[i],upload=prepared.uploads[i];
-    const response=await fetch(upload.uploadUrl,{method:"PUT",headers:{"Content-Type":photo.blob.type,"x-upsert":"true"},body:photo.blob});
+    const response=await fetch(upload.uploadUrl,{method:"PUT",headers:{"Content-Type":photo.blob.type},body:photo.blob});
     if(!response.ok)throw new Error(`Photo ${i+1} upload failed (HTTP ${response.status}). Draft metadata was not committed.`);
     const {uploadUrl,...ref}=upload;refs.push(ref);
   }

@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test-file:
+        test_file:
           - netlify/functions/lib/*.test.mjs
           - src/intake-storage.test.mjs
           - src/intake-storage-browser.test.mjs
@@ -32,7 +32,7 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Run isolated regression test
-        run: timeout 45s bash -c 'for file in ${{matrix.test-file}}; do echo "===== TEST FILE: $file ====="; node --test --test-reporter=spec "$file"; done'
+        run: timeout 45s bash -c 'for file in ${{matrix.test_file}}; do echo "===== TEST FILE: $file ====="; node --test --test-reporter=spec "$file"; done'
       - name: Check intake module syntax
-        if: matrix.test-file == 'src/intake-compat.integration.test.mjs'
+        if: matrix.test_file == 'src/intake-compat.integration.test.mjs'
         run: node --check src/intake-storage.js && node --check src/intake-storage-browser.js && node --check src/intake-compat.js

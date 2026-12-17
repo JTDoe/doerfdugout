@@ -200,9 +200,9 @@ async function saveDraftRecords(records){
    if(error)reject(error);else resolve();
   };
   const timer=setTimeout(()=>{
-   stage="transaction completion";
+   const stalledAt=stage;
    try{tx?.abort();}catch{}
-   finish(new Error("Safari IndexedDB save stalled at "+stage+" after 60 seconds (put requests succeeded: "+writes+"/"+records.length+"). No existing cards were intentionally changed; this card remains unsaved on screen. Do not retry repeatedly—check storage health first."));
+   finish(new Error("Safari IndexedDB save stalled at "+stalledAt+" after 60 seconds (put requests succeeded: "+writes+"/"+records.length+"). No existing cards were intentionally changed; this card remains unsaved on screen. Do not retry repeatedly—check storage health first."));
   },60000);
   try{
    tx=db.transaction(DRAFT_STORE,"readwrite");

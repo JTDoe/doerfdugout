@@ -212,7 +212,9 @@ async function verifyDDPhotoBlobs(id,expected){
  });
 }
 async function saveDraftRecords(records){
+ const storageStarted=performance.now();const photoStorageStarted=performance.now();
  await Promise.all(records.filter(record=>(record._photosExternal||record.photoStorage==='separate')&&Array.isArray(record.photos)&&record.photos.length).map(record=>writeDDPhotos(record.id,record.photos)));
+ const photoStorageMs=Math.round((performance.now()-photoStorageStarted)*10)/10;
  const db=await openDraftDB();
  await new Promise((resolve,reject)=>{
   let settled=false,tx;
@@ -237,6 +239,7 @@ async function saveDraftRecords(records){
  // Do not tell the UI a card is saved until both its metadata and every photo
  // can be read back from the browser stores. The original intake stays visible
  // if verification fails so the user can retry without re-identifying.
+ const verificationStarted=performance.now();
  for(const record of records){
   const saved=await readDraftRecordById(record.id);
   if(!saved||!saved.card)throw new Error("Save finished but card metadata could not be verified. The card and photos remain on this screen; retry without re-identifying.");
@@ -245,6 +248,7 @@ async function saveDraftRecords(records){
   const photosVerified=(record.cloudVault||record.photoStorage==="cloud")?Array.isArray(record.cloudPhotoRefs)&&record.cloudPhotoRefs.length>0:(record.photoStorage==="separate"&&photoCount?await verifyDDPhotoBlobs(record.id,photoCount):Array.isArray(saved.photos)&&saved.photos.length===photoCount);
   if(!photosVerified)throw new Error("Save finished but stored photo blobs could not be verified. The card and photos remain on this screen; retry without re-identifying.");
  }
+ console.info("[DD storage trace]",{recordCount:records.length,photoStorageMs,metadataTransactionAndWaitMs:Math.round((performance.now()-storageStarted-photoStorageMs)*10)/10,readbackVerificationMs:Math.round((performance.now()-verificationStarted)*10)/10,totalMs:Math.round((performance.now()-storageStarted)*10)/10});
 }
 async function recoverScheduledCardsLocally(jobs){const records=await readDraftRecords();const known=new Set(records.map(record=>record.id));const recovered=[];(jobs||[]).forEach(job=>{if(!job?.id||!job.card||known.has(job.id))return;const card={...job.card};recovered.push({id:job.id,card,photos:[],savedAt:job.createdAt||job.scheduledAt||new Date().toISOString(),needsReview:false,ebayStatus:["published","publishing","failed","cancelled"].includes(job.status)?job.status.toUpperCase():"SCHEDULED",scheduleStatus:job.status||"scheduled",scheduleType:job.scheduleType||"queue",scheduledAt:job.scheduledAt||"",scheduledDate:job.scheduledDate||"",listingId:job.listingId||null,offerId:job.offerId||null,sku:job.sku||null,recoveredFromServer:true});known.add(job.id);});if(recovered.length)await saveDraftRecords([...records,...recovered]);return recovered.length;}async function readDraftRecords(){
  const db=await openDraftDB();

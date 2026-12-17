@@ -6,6 +6,7 @@ import { saveLegacyShapeToV2, readV2AsLegacyShape, listV2AsLegacyShapes } from "
 test("legacy card record and photos round-trip through separate Blob storage", async () => {
   const original = {
     id: "compat-roundtrip-" + crypto.randomUUID(),
+    card: { title: "Test card", description: "Test description", price: 4.5 },
     savedAt: new Date().toISOString(),
     needsReview: true,
     card: { title: "Test card", description: "Test description", price: 4.5 },

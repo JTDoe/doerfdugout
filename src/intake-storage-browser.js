@@ -9,19 +9,19 @@ function openDB() {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains("cards")) {
-        const cards = db.createObjectStore("cards", { keyPath: "id" });
-        cards.createIndex("status", "status");
-        cards.createIndex("updatedAt", "updatedAt");
-      }
-      if (!db.objectStoreNames.contains("photos")) {
-        const photos = db.createObjectStore("photos", { keyPath: "id" });
-        photos.createIndex("cardId", "cardId");
-      }
-      if (!db.objectStoreNames.contains("intakeJobs")) {
-        const jobs = db.createObjectStore("intakeJobs", { keyPath: "id" });
-        jobs.createIndex("cardId", "cardId");
-      }
+      const cards = db.objectStoreNames.contains("cards") ? request.transaction.objectStore("cards") : db.createObjectStore("cards", { keyPath: "id" });
+      if (!cards.indexNames.contains("status")) cards.createIndex("status", "status");
+      if (!cards.indexNames.contains("updatedAt")) cards.createIndex("updatedAt", "updatedAt");
+      if (!cards.indexNames.contains("createdAt")) cards.createIndex("createdAt", "createdAt");
+      const photos = db.objectStoreNames.contains("photos") ? request.transaction.objectStore("photos") : db.createObjectStore("photos", { keyPath: "id" });
+      if (!photos.indexNames.contains("cardId")) photos.createIndex("cardId", "cardId");
+      if (!photos.indexNames.contains("side")) photos.createIndex("side", "side");
+      if (!photos.indexNames.contains("order")) photos.createIndex("order", "order");
+      if (!photos.indexNames.contains("createdAt")) photos.createIndex("createdAt", "createdAt");
+      const jobs = db.objectStoreNames.contains("intakeJobs") ? request.transaction.objectStore("intakeJobs") : db.createObjectStore("intakeJobs", { keyPath: "id" });
+      if (!jobs.indexNames.contains("cardId")) jobs.createIndex("cardId", "cardId");
+      if (!jobs.indexNames.contains("stage")) jobs.createIndex("stage", "stage");
+      if (!jobs.indexNames.contains("updatedAt")) jobs.createIndex("updatedAt", "updatedAt");
     };
     request.onsuccess = () => { const db = request.result; db.onversionchange = () => { db.close(); opening = undefined; }; resolve(db); };
     request.onerror = () => { opening = undefined; reject(request.error); };

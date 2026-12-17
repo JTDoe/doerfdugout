@@ -14,7 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
       - name: Run Draft Vault transport and server endpoint tests
         run: node --test --test-reporter=spec src/draft-vault-client.test.mjs netlify/functions/draft-vault.test.mjs
       - name: Syntax-check Draft Vault modules

@@ -85,29 +85,44 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       content.push({ type: "input_image", image_url, detail: "high" });
     });
     let response;
-    try {
-      response = await fetch("https://api.grok.com/v1/responses", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + process.env.XAI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "grok-4.7", reasoning: { effort: "low" }, input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 7000 }),
-        signal: AbortSignal.timeout(12 * 60 * 1000)
-      });
-    } catch (error) {
-      const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
-      console.error("Grok bulk request transport failure", error?.name || "Error", timedOut ? "timeout" : "network");
-      return json(502, { ok: false, error: timedOut
-        ? "Card identification timed out while the AI was processing this photo group. Your photos are still selected; try identifying a smaller batch."
-        : "Could not connect to the AI card-identification service. Your photos are still selected; try again shortly.",
-        diagnostic: { stage: "connection", type: error?.name || "network_error" } });
-    }
     let result;
-    const responseText = await response.text();
-    try { result = JSON.parse(responseText); } catch {
-      console.error("Grok bulk response was not JSON", response.status, responseText.slice(0, 300));
-      return json(502, { ok: false, error: "The AI service returned an unreadable response (HTTP " + response.status + "). Your photos are still selected; try again shortly.",
-        diagnostic: { stage: "response", httpStatus: response.status, type: "invalid_json" } });
-    }
-    if (!response.ok) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        response = await fetch("https://api.grok.com/v1/responses", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + process.env.XAI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "grok-4.7", reasoning: { effort: "low" }, input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 7000 }),
+          signal: AbortSignal.timeout(12 * 60 * 1000)
+        });
+      } catch (error) {
+        const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+        if (!timedOut && attempt < 3) {
+          await new Promise(resolve => setTimeout(resolve, attempt * 2000));
+          continue;
+        }
+        console.error("Grok bulk request transport failure", error?.name || "Error", timedOut ? "timeout" : "network");
+        return json(502, { ok: false, error: timedOut
+          ? "Card identification timed out while the AI was processing this photo group. Your photos are still selected; try identifying a smaller batch."
+          : "Could not connect to the AI card-identification service. Your photos are still selected; try again shortly.",
+          diagnostic: { stage: "connection", type: error?.name || "network_error" } });
+      }
+      const responseText = await response.text();
+      try { result = JSON.parse(responseText); } catch {
+        if (response.status >= 500 && attempt < 3) {
+          await new Promise(resolve => setTimeout(resolve, attempt * 2000));
+          continue;
+        }
+        console.error("Grok bulk response was not JSON", response.status, responseText.slice(0, 300));
+        return json(502, { ok: false, error: "The AI service returned an unreadable response (HTTP " + response.status + "). Your photos are still selected; try again shortly.",
+          diagnostic: { stage: "response", httpStatus: response.status, type: "invalid_json" } });
+      }
+      if (response.ok) break;
+      const retryable = response.status === 429 || response.status >= 500;
+      if (retryable && attempt < 3) {
+        console.error("Grok bulk temporary failure, retrying", response.status, attempt);
+        await new Promise(resolve => setTimeout(resolve, attempt * 2000));
+        continue;
+      }
       const apiError = result?.error || {};
       const errorType = String(apiError.type || apiError.code || "api_error").slice(0, 80);
       const errorMessage = String(apiError.message || "No additional details were provided by the AI service.").replace(/[\\r\\n]+/g, " ").slice(0, 360);

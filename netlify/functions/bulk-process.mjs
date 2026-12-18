@@ -143,19 +143,44 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
         diagnostic: { stage: "model_output", status: result.status || "unknown", reason, outputTokens: Number(result.usage?.output_tokens || 0) } });
     }
     if (!Array.isArray(processed.groups) || !processed.groups.length) return json(502, { ok: false, error: "The AI did not return any card groups." });
-    const seen = [];
+    const blankCard = note => ({ cardName: "", year: "", set: "", number: "", team: "", parallel: "", rookie: "", serialNumber: "", conditionRecommendation: "Needs review", conditionNotes: "", title: "", description: "", compsQuery: "", confidence: "low", uncertainties: [note] });
+    const blankResearch = () => ({ status: "not_checked", verifiedSet: "", verifiedCardName: "", candidateMatches: [], sources: [], odds: { status: "unavailable", value: "", configuration: "", sourceUrl: "" }, notes: ["Checklist lookup was not returned."] });
+    const seen = new Set();
+    const groups = [];
     for (const group of processed.groups) {
-      if (!Array.isArray(group.photos) || !group.photos.length || !group.card || typeof group.card !== "object") return json(502, { ok: false, error: "The AI returned an incomplete card group." });
+      if (!group || typeof group !== "object") continue;
+      const rawPhotos = Array.isArray(group.photos) ? group.photos : (group.photos ? [group.photos] : []);
+      const assigned = [];
+      for (const rawPhoto of rawPhotos) {
+        const photo = typeof rawPhoto === "number" || typeof rawPhoto === "string" ? { index: Number(rawPhoto), role: "detail" } : rawPhoto;
+        const index = Number(photo?.index);
+        if (!Number.isInteger(index) || index < 1 || index > photos.length || seen.has(index)) continue;
+        seen.add(index);
+        assigned.push({ index, role: ["front", "back", "detail"].includes(photo.role) ? photo.role : "detail" });
+      }
+      if (!assigned.length) continue;
+      if (!group.card || typeof group.card !== "object" || Array.isArray(group.card)) {
+        group.card = blankCard("This card came back incomplete. Please check the photos.");
+        group.confidence = "low";
+      }
       if (!["high", "medium", "low"].includes(group.confidence)) group.confidence = "low";
       if (!["high", "medium", "low"].includes(group.card.confidence)) group.card.confidence = "low";
       if (!["skip", "basic", "detailed", "review"].includes(group.researchTier)) group.researchTier = "review";
-      if (!Array.isArray(group.card.uncertainties)) group.card.uncertainties = [];if(!group.checklistResearch||typeof group.checklistResearch!=="object")group.checklistResearch={status:"not_checked",verifiedSet:"",verifiedCardName:"",candidateMatches:[],sources:[],odds:{status:"unavailable",value:"",configuration:"",sourceUrl:""},notes:["Checklist lookup was not returned."]};if(!["matched","multiple_candidates","not_found","not_checked"].includes(group.checklistResearch.status))group.checklistResearch.status="not_checked";if(!Array.isArray(group.checklistResearch.candidateMatches))group.checklistResearch.candidateMatches=[];if(!Array.isArray(group.checklistResearch.sources))group.checklistResearch.sources=[];if(!Array.isArray(group.checklistResearch.notes))group.checklistResearch.notes=[];
-      for (const photo of group.photos) {
-        if (!Number.isInteger(photo.index) || photo.index < 1 || photo.index > photos.length || !["front", "back", "detail"].includes(photo.role)) return json(502, { ok: false, error: "The AI returned an invalid photo assignment." });
-        seen.push(photo.index);
-      }
+      if (!Array.isArray(group.card.uncertainties)) group.card.uncertainties = [];
+      if (!group.checklistResearch || typeof group.checklistResearch !== "object") group.checklistResearch = blankResearch();
+      if (!["matched", "multiple_candidates", "not_found", "not_checked"].includes(group.checklistResearch.status)) group.checklistResearch.status = "not_checked";
+      if (!Array.isArray(group.checklistResearch.candidateMatches)) group.checklistResearch.candidateMatches = [];
+      if (!Array.isArray(group.checklistResearch.sources)) group.checklistResearch.sources = [];
+      if (!Array.isArray(group.checklistResearch.notes)) group.checklistResearch.notes = [];
+      group.photos = assigned;
+      groups.push(group);
     }
-    if (seen.length !== photos.length || new Set(seen).size !== photos.length) return json(502, { ok: false, error: "The AI could not account for every photo exactly once. Your intake was not changed." });
+    for (let index = 1; index <= photos.length; index++) {
+      if (seen.has(index)) continue;
+      groups.push({ photos: [{ index, role: "detail" }], confidence: "low", reason: "This photo was not grouped.", card: blankCard("This photo was not grouped. Please check it before saving."), researchTier: "review", checklistResearch: blankResearch() });
+    }
+    processed.groups = groups;
+    if (!processed.groups.length) return json(502, { ok: false, error: "The AI did not return any usable card groups." });
     const inputTokens = Number(result.usage?.input_tokens || 0);
     const outputTokens = Number(result.usage?.output_tokens || 0);
     const estimatedCostUsd = inputTokens * 2 / 1000000 + outputTokens * 6 / 1000000;

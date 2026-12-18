@@ -43,7 +43,7 @@ export default async (request) => {
     ];
     history.forEach(item => input.push(item));
     if (images.length) {
-      const photoContent = [{ type: "input_text", text: "The seller explicitly requested a visual re-evaluation. Inspect these current card photos for visible card identity, insert, parallel, card number, serial numbering, and visible print/foil evidence. Do not infer a parallel from shine alone." }];
+      const photoContent = [{ type: "input_text", text: "The seller explicitly requested a visual re-evaluation. Inspect these current card photos for visible card identity, insert, parallel, card number, serial numbering, and visible print/foil evidence. Do not infer a parallel from generic shine alone. You may name a well-known parallel when its pattern or color is clearly visible, including Refractor, X-Fractor, RayWave, Prism, Atomic, Sepia, Negative, Superfractor, and an obvious color such as Gold, Orange, Red, Blue, Green, Pink, Purple, or Black." }];
       images.forEach(image_url => photoContent.push({ type: "input_image", image_url, detail: "high" }));
       input.push({ role: "user", content: photoContent });
     }

@@ -43,7 +43,7 @@ The existing automated test suite covers the shared eBay listing payload, card-c
 
 ## Required Netlify environment variables
 
-- `OPENAI_API_KEY` — bulk and single-card AI analysis.
+- `XAI_API_KEY` — card identification, photo grouping, and the listing assistant (Grok).
 - `DD_APP_ACCESS_CODE` — workspace access code.
 - `TRAWL_API_KEY` — 90-day sold-comps research.
 - `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` — eBay OAuth/API access.

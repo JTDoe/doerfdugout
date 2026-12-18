@@ -6,7 +6,7 @@ function json(status, body) { return new Response(JSON.stringify(body), { status
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
   try {
-    if (!process.env.OPENAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) {
+    if (!process.env.XAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) {
       return json(503, { ok: false, error: "AI grouping is not configured. Check the secure Netlify environment variables." });
     }
     const body = await request.json();
@@ -34,15 +34,15 @@ Group photos that clearly show the SAME physical baseball card. A front and back
       content.push({ type: "input_text", text: "PHOTO " + (index + 1) });
       content.push({ type: "input_image", image_url, detail: "high" });
     });
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    const response = await fetch("https://api.grok.com/v1/responses", {
       method: "POST",
-      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "gpt-6.1-terra", input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 1800 })
+      headers: { Authorization: "Bearer " + process.env.XAI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "grok-4.7", reasoning: { effort: "low" }, input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 1800 })
     });
     const result = await response.json();
     if (!response.ok) {
-      console.error("OpenAI bulk grouping failed", response.status, result?.error?.type || "api_error");
-      return json(502, { ok: false, error: response.status === 429 ? "OpenAI rate limit or account quota reached. Check API billing and try again later." : "AI photo grouping could not be completed." });
+      console.error("Grok bulk grouping failed", response.status, result?.error?.type || "api_error");
+      return json(502, { ok: false, error: response.status === 429 ? "Grok rate limit or account quota reached. Check API billing and try again later." : "AI photo grouping could not be completed." });
     }
     const outputText = (result.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
     let grouping;

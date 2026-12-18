@@ -279,4 +279,6 @@ export default async () => {
   }
 };
 
-export const config = { schedule: "* * * * *" };
+// Once a day at 7:30 PM Central Standard Time. Netlify cron is UTC, so this is 01:30 UTC.
+// During daylight time this runs at 6:30 PM Central. Immediate Publish still publishes on demand.
+export const config = { schedule: "30 1 * * *" };

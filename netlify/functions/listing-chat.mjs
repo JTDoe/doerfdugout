@@ -5,7 +5,7 @@ function json(status, body) { return new Response(JSON.stringify(body), { status
 
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
-  if (!process.env.OPENAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "AI listing assistant is not configured." });
+  if (!process.env.XAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) return json(503, { ok: false, error: "AI listing assistant is not configured." });
   try {
     const body = await request.json();
     if (body.accessCode !== process.env.DD_APP_ACCESS_CODE) return json(401, { ok: false, error: "Workspace access code is incorrect." });
@@ -50,10 +50,10 @@ export default async (request) => {
     input.push({ role: "user", content: message });
     let response;
     try {
-      response = await fetch("https://api.openai.com/v1/responses", {
+      response = await fetch("https://api.grok.com/v1/responses", {
         method: "POST",
-        headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gpt-6.1-terra", input, text: { format: { type: "json_object" } }, max_output_tokens: 900 }),
+        headers: { Authorization: "Bearer " + process.env.XAI_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "grok-4.7", reasoning: { effort: "low" }, input, text: { format: { type: "json_object" } }, max_output_tokens: 900 }),
         signal: AbortSignal.timeout(90000)
       });
     } catch (error) {
@@ -79,10 +79,10 @@ export default async (request) => {
       const requestId = String(response.headers.get("x-request-id") || "").slice(0, 100);
       console.error("DoerfDugout listing chat failed", response.status, errorType, errorMessage, parameter, requestId);
       let message = "The listing assistant failed (HTTP " + response.status + ", " + errorType + "): " + errorMessage + (parameter ? " [parameter: " + parameter + "]" : "");
-      if (response.status === 401) message = "The AI service rejected its API credentials (HTTP 401). The site administrator needs to check the OpenAI API key.";
-      else if (response.status === 429) message = "The AI service rate limit or API spending quota was reached (HTTP 429). Check OpenAI API billing/limits before trying again.";
+      if (response.status === 401) message = "The AI service rejected its API credentials (HTTP 401). The site administrator needs to check the Grok API key.";
+      else if (response.status === 429) message = "The AI service rate limit or API spending quota was reached (HTTP 429). Check Grok API billing/limits before trying again.";
       else if (response.status >= 500) message = "The AI service had a temporary server error (HTTP " + response.status + "). Your card is unchanged; try again shortly.";
-      return json(502, { ok: false, error: message, diagnostic: { stage: "openai_api", httpStatus: response.status, type: errorType, parameter, requestId } });
+      return json(502, { ok: false, error: message, diagnostic: { stage: "grok_api", httpStatus: response.status, type: errorType, parameter, requestId } });
     }
     const output = (result.output || []).flatMap(x => x.content || []).filter(x => x.type === "output_text").map(x => x.text).join("\n");
     let parsed;
@@ -98,7 +98,7 @@ export default async (request) => {
     const usage = result.usage || {};
     const inputTokens = Number(usage.input_tokens || 0);
     const outputTokens = Number(usage.output_tokens || 0);
-    const cost = inputTokens / 1000000 + outputTokens * 5 / 1000000;
+    const cost = inputTokens * 2 / 1000000 + outputTokens * 6 / 1000000;
     const after = {
       calls: before.calls + 1, inputTokens: before.inputTokens + inputTokens,
       outputTokens: before.outputTokens + outputTokens,

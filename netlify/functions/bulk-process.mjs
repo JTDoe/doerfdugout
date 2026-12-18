@@ -6,7 +6,7 @@ function json(status, body) { return new Response(JSON.stringify(body), { status
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
   try {
-    if (!process.env.OPENAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) {
+    if (!process.env.XAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) {
       return json(503, { ok: false, error: "Bulk AI processing is not configured. Check the secure Netlify environment variables." });
     }
     const body = await request.json();
@@ -84,15 +84,15 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
     });
     let response;
     try {
-      response = await fetch("https://api.openai.com/v1/responses", {
+      response = await fetch("https://api.grok.com/v1/responses", {
         method: "POST",
-        headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gpt-6.1-terra", input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 5000 }),
+        headers: { Authorization: "Bearer " + process.env.XAI_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "grok-4.7", reasoning: { effort: "low" }, input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 5000 }),
         signal: AbortSignal.timeout(12 * 60 * 1000)
       });
     } catch (error) {
       const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
-      console.error("OpenAI bulk request transport failure", error?.name || "Error", timedOut ? "timeout" : "network");
+      console.error("Grok bulk request transport failure", error?.name || "Error", timedOut ? "timeout" : "network");
       return json(502, { ok: false, error: timedOut
         ? "Card identification timed out while the AI was processing this photo group. Your photos are still selected; try identifying a smaller batch."
         : "Could not connect to the AI card-identification service. Your photos are still selected; try again shortly.",
@@ -101,7 +101,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
     let result;
     const responseText = await response.text();
     try { result = JSON.parse(responseText); } catch {
-      console.error("OpenAI bulk response was not JSON", response.status, responseText.slice(0, 300));
+      console.error("Grok bulk response was not JSON", response.status, responseText.slice(0, 300));
       return json(502, { ok: false, error: "The AI service returned an unreadable response (HTTP " + response.status + "). Your photos are still selected; try again shortly.",
         diagnostic: { stage: "response", httpStatus: response.status, type: "invalid_json" } });
     }
@@ -111,20 +111,20 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       const errorMessage = String(apiError.message || "No additional details were provided by the AI service.").replace(/[\\r\\n]+/g, " ").slice(0, 360);
       const parameter = String(apiError.param || "").slice(0, 80);
       const requestId = String(response.headers.get("x-request-id") || "").slice(0, 100);
-      console.error("OpenAI bulk processing failed", response.status, errorType, errorMessage, parameter, requestId);
+      console.error("Grok bulk processing failed", response.status, errorType, errorMessage, parameter, requestId);
       let message = "AI card identification failed (HTTP " + response.status + ", " + errorType + "): " + errorMessage + (parameter ? " [parameter: " + parameter + "]" : "");
-      if (response.status === 401) message = "The AI service rejected its API credentials (HTTP 401). The site administrator needs to check the OpenAI API key.";
-      else if (response.status === 429) message = "The AI service rate limit or API spending quota was reached (HTTP 429). Check OpenAI API billing/limits before trying again.";
+      if (response.status === 401) message = "The AI service rejected its API credentials (HTTP 401). The site administrator needs to check the Grok API key.";
+      else if (response.status === 429) message = "The AI service rate limit or API spending quota was reached (HTTP 429). Check Grok API billing/limits before trying again.";
       else if (response.status === 400 && /image|size|payload|token/i.test(String(apiError.message || ""))) message = "The AI service rejected this photo group's image payload (HTTP 400). Try fewer or smaller photos.";
       else if (response.status >= 500) message = "The AI service had a temporary server error (HTTP " + response.status + "). Your photos are still selected; try again shortly.";
-      return json(502, { ok: false, error: message, diagnostic: { stage: "openai_api", httpStatus: response.status, type: errorType, parameter, requestId } });
+      return json(502, { ok: false, error: message, diagnostic: { stage: "grok_api", httpStatus: response.status, type: errorType, parameter, requestId } });
     }
     const outputItems = Array.isArray(result.output) ? result.output : [];
     const outputText = outputItems.flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
     if (!outputText.trim()) {
       const incomplete = result.status === "incomplete";
       const reason = String(result.incomplete_details?.reason || "no_output").slice(0, 80);
-      console.error("OpenAI bulk response contained no output text", result.status || "unknown", reason, result.usage?.output_tokens || 0);
+      console.error("Grok bulk response contained no output text", result.status || "unknown", reason, result.usage?.output_tokens || 0);
       return json(502, { ok: false, error: incomplete && reason === "max_output_tokens"
         ? "The AI ran out of response space while identifying this photo group. Try a smaller batch of cards."
         : "The AI finished without returning a usable identification result. Your photos are still selected; try a smaller batch.",
@@ -134,7 +134,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
     try { processed = JSON.parse(outputText); } catch {
       const incomplete = result.status === "incomplete";
       const reason = String(result.incomplete_details?.reason || "invalid_json").slice(0, 80);
-      console.error("OpenAI bulk output was not valid JSON", result.status || "unknown", reason, result.usage?.output_tokens || 0);
+      console.error("Grok bulk output was not valid JSON", result.status || "unknown", reason, result.usage?.output_tokens || 0);
       return json(502, { ok: false, error: incomplete && reason === "max_output_tokens"
         ? "The AI response was cut off because this photo group needed more response space. Try a smaller batch."
         : "The AI returned an incomplete identification result. Your photos are still selected; try a smaller batch.",
@@ -156,7 +156,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
     if (seen.length !== photos.length || new Set(seen).size !== photos.length) return json(502, { ok: false, error: "The AI could not account for every photo exactly once. Your intake was not changed." });
     const inputTokens = Number(result.usage?.input_tokens || 0);
     const outputTokens = Number(result.usage?.output_tokens || 0);
-    const estimatedCostUsd = inputTokens * 1 / 1000000 + outputTokens * 5 / 1000000;
+    const estimatedCostUsd = inputTokens * 2 / 1000000 + outputTokens * 6 / 1000000;
     const usageAfter = {
       calls: before.calls + 1,
       inputTokens: before.inputTokens + inputTokens,

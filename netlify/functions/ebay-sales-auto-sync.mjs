@@ -107,4 +107,5 @@ export default async () => {
   }
 };
 
-export const config = { schedule: "*/15 * * * *" };
+// Every 4 hours. The on-demand sales sync function is unchanged.
+export const config = { schedule: "0 */4 * * *" };

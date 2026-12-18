@@ -9,7 +9,7 @@ function json(status, body) {
 export default async (request) => {
   if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
   try {
-    if (!process.env.OPENAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) {
+    if (!process.env.XAI_API_KEY || !process.env.DD_APP_ACCESS_CODE) {
       return json(503, { ok: false, error: "AI service is not configured yet. Add the required secure Netlify environment variables first." });
     }
     const body = await request.json();
@@ -32,22 +32,22 @@ export default async (request) => {
 
     const content = [{ type: "input_text", text: prompt }];
     images.forEach(image_url => content.push({ type: "input_image", image_url, detail: "high" }));
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    const response = await fetch("https://api.grok.com/v1/responses", {
       method: "POST",
-      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "gpt-6.1-terra", input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 1400 })
+      headers: { Authorization: "Bearer " + process.env.XAI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "grok-4.7", reasoning: { effort: "low" }, input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 1400 })
     });
     const result = await response.json();
     if (!response.ok) {
-      console.error("OpenAI card analysis failed", response.status, result?.error?.type || "api_error");
-      return json(502, { ok: false, error: response.status === 429 ? "OpenAI rate limit or account quota reached. Check API billing and try later." : "Card analysis could not be completed. Check the API account and try again." });
+      console.error("Grok card analysis failed", response.status, result?.error?.type || "api_error");
+      return json(502, { ok: false, error: response.status === 429 ? "Grok rate limit or account quota reached. Check API billing and try later." : "Card analysis could not be completed. Check the API account and try again." });
     }
     const outputText = (result.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
     let card;
     try { card = JSON.parse(outputText); } catch { return json(502, { ok: false, error: "The AI returned an unreadable result. Please retry with clearer photos." }); }
     const inputTokens = Number(result.usage?.input_tokens || 0);
     const outputTokens = Number(result.usage?.output_tokens || 0);
-    const estimatedCostUsd = inputTokens * 1 / 1000000 + outputTokens * 5 / 1000000;
+    const estimatedCostUsd = inputTokens * 2 / 1000000 + outputTokens * 6 / 1000000;
     const usageAfter = {
       calls: usageBefore.calls + 1,
       inputTokens: usageBefore.inputTokens + inputTokens,
@@ -56,7 +56,7 @@ export default async (request) => {
       updatedAt: new Date().toISOString()
     };
     await usageStore.setJSON(monthKey, usageAfter);
-    return json(200, { ok: true, model: "gpt-6.1-terra", usage: result.usage || null, estimatedCostUsd, monthlyUsage: usageAfter, monthlyCallLimit: callLimit, card });
+    return json(200, { ok: true, model: "grok-4.7", usage: result.usage || null, estimatedCostUsd, monthlyUsage: usageAfter, monthlyCallLimit: callLimit, card });
   } catch (error) {
     console.error("DoerfDugout analysis failed", String(error?.name || "Error"));
     return json(500, { ok: false, error: "Unexpected card-analysis error." });

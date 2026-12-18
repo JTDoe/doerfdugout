@@ -13,8 +13,9 @@ export default async (request) => {
     const store = getStore("doerfdugout-usage");
     const job = await store.get("bulk-job-" + jobId, { type: "json" });
     if (!job) return json(404, { ok: false, error: "Identification job expired or could not be found. Please try again." });
+    if (job.accessCode && job.accessCode !== body.accessCode) return json(401, { ok: false, error: "Workspace access code is incorrect." });
     if (job.status === "complete") return json(200, { ok: true, status: "complete", ...job.result });
-    if (job.status === "failed") return json(200, { ok: false, status: "failed", error: job.error || "Card identification failed.", diagnostic: job.diagnostic });
+    if (job.status === "failed") return json(200, { ok: true, status: "failed", error: job.error || "Card identification failed.", diagnostic: job.diagnostic });
     return json(200, { ok: true, status: job.status || "queued" });
   } catch (error) {
     console.error("DoerfDugout job status lookup failed", error?.name || "Error");

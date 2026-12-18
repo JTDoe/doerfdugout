@@ -21,7 +21,9 @@ export default async (request) => {
       }
       const jobId = crypto.randomUUID();
       const store = getStore("doerfdugout-usage");
-      await store.setJSON("bulk-job-" + jobId, { status: "queued", accessCode: body.accessCode, photos, createdAt: new Date().toISOString() });
+      // Keep the photo payload out of the status record so progress checks stay small and fast.
+      await store.setJSON("bulk-job-photos-" + jobId, { photos });
+      await store.setJSON("bulk-job-" + jobId, { status: "queued", accessCode: body.accessCode, createdAt: new Date().toISOString() });
       const workerUrl = new URL("/.netlify/functions/bulk-process-background", request.url);
       let invoked;
       try {

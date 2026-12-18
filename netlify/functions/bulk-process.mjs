@@ -16,8 +16,8 @@ export default async (request) => {
     // Stage the images in Blobs, then invoke a background worker with only a small job ID.
     if (!body.__runJob) {
       const photos = body.photos;
-      if (!Array.isArray(photos) || photos.length < 1 || photos.length > 6) {
-        return json(400, { ok: false, error: "Select between 1 and 6 photos for one identification group." });
+      if (!Array.isArray(photos) || photos.length < 1 || photos.length > 10) {
+        return json(400, { ok: false, error: "Select between 1 and 10 photos for one identification group." });
       }
       const jobId = crypto.randomUUID();
       const store = getStore("doerfdugout-usage");
@@ -87,7 +87,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       response = await fetch("https://api.grok.com/v1/responses", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.XAI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "grok-4.7", reasoning: { effort: "low" }, input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 5000 }),
+        body: JSON.stringify({ model: "grok-4.7", reasoning: { effort: "low" }, input: [{ role: "user", content }], text: { format: { type: "json_object" } }, max_output_tokens: 7000 }),
         signal: AbortSignal.timeout(12 * 60 * 1000)
       });
     } catch (error) {

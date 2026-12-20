@@ -19,7 +19,7 @@ function makeAspects(card) {
   if (/\b(RC|rookie)\b/i.test(card.title)) aspects["Features"] = ["Rookie"];
   return Object.fromEntries(Object.entries(aspects).filter(([, values]) => values.every(Boolean)));
 }
-async function getEbayAuth() {
+export async function getEbayAuth() {
   const secretStore = getStore("doerfdugout-secrets");
   const saved = await secretStore.get("ebay-oauth", { type: "json" });
   if (!saved?.refresh_token) throw new Error("No saved eBay authorization.");
@@ -53,7 +53,7 @@ async function uploadScheduledPhoto(photoStore, ref, auth) {
   if (!response.ok || !data.imageUrl) throw new Error(data.errors?.[0]?.message || "eBay could not upload a saved card photo.");
   return data.imageUrl;
 }
-async function publishOne(job, auth, offerStore, queueStore, photoStore, key) {
+export async function publishOne(job, auth, offerStore, queueStore, photoStore, key) {
   const card = job.card;
   if (!card || !isSupportedCardCondition(card.condition)) throw new Error("Card condition is missing or unsupported.");
   if (!card.photoRefs?.front || !card.photoRefs?.back) throw new Error("Both saved card photos are required.");

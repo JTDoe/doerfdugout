@@ -53,7 +53,7 @@ main{max-width:1000px;margin:38px auto;padding:0 20px}.intro{text-align:center;m
 </section>
 <section class="panel results" id="results" data-section="add" hidden><div class="step"><span class="num">2</span><h2>Check your cards</h2></div><p class="hint">We’ve grouped the photos into cards. Check anything marked “Please check” before saving.</p><div id="cards"></div><div class="row"><button class="primary" id="save">Save my cards</button><button class="secondary" id="newBatch">Add another stack</button></div><div class="message" id="saved"></div></section>
 <section class="panel" id="savedPanel" data-section="inventory" hidden><div class="step"><span class="num">3</span><h2>Your saved cards</h2></div><p class="hint">Inventory only shows cards not currently scheduled or live on eBay. Manage scheduled and live listings from the Listings page.</p><div class="saved-summary" aria-live="polite"><div><strong id="savedCardCount">0</strong><span>Waiting to list</span></div><div><strong id="savedReviewCount">0</strong><span>Need a check</span></div></div><div id="savedCards"><p class="hint">No cards saved yet. Add your first stack above.</p></div><div class="row" style="margin:12px 0"><button class="secondary" id="syncCheck">Check listing sync</button><button class="secondary" id="storageCheck">Inspect browser card storage</button><button class="secondary" id="storageBackup" disabled>Download safe backup</button></div><p class="hint" id="storageReport" role="status">Read-only check. This will not upgrade, delete, or rewrite records.</p></section>
-<section class="panel" id="schedulePanel" data-section="listings" hidden><div class="step"><span class="num">4</span><h2>Listing schedule & history</h2></div><p class="hint">See what is waiting to list, what is publishing, and which cards are live on eBay. This list is saved on the server, so it stays accurate after refreshes or on another device.</p><div class="row"><button class="secondary" id="refreshSchedule">Refresh schedule</button><span class="hint" id="scheduleUpdated" role="status">Not checked yet.</span></div><div id="scheduleCalendar" class="schedule-calendar" aria-label="Scheduled listing calendar"></div><div class="list-tools"><input id="listingSearch" type="search" placeholder="Search player, card number, team…"><select id="listingFilter" aria-label="Filter listings"><option value="all">All listings</option><option value="scheduled">Scheduled</option><option value="published">Live on eBay</option><option value="failed">Needs attention</option><option value="cancelled">Cancelled</option></select><span class="hint" id="listingCount"></span></div><div id="scheduleList" class="compact-list" aria-live="polite"><p class="hint">Enter your workspace access code and refresh to load your schedule.</p></div></section>
+<section class="panel" id="schedulePanel" data-section="listings" hidden><div class="step"><span class="num">4</span><h2>Listing schedule & history</h2></div><p class="hint">See what is waiting to list, what is publishing, and which cards are live on eBay. This list is saved on the server, so it stays accurate after refreshes or on another device.</p><div class="row"><button class="secondary" id="refreshSchedule" type="button">Refresh schedule</button><button class="secondary" id="recoverOverdue" type="button">Recover overdue cards</button><span class="hint" id="scheduleUpdated" role="status">Not checked yet.</span></div><div id="scheduleCalendar" class="schedule-calendar" aria-label="Scheduled listing calendar"></div><div class="list-tools"><input id="listingSearch" type="search" placeholder="Search player, card number, team…"><select id="listingFilter" aria-label="Filter listings"><option value="all">All listings</option><option value="scheduled">Scheduled</option><option value="published">Live on eBay</option><option value="failed">Needs attention</option><option value="cancelled">Cancelled</option></select><span class="hint" id="listingCount"></span></div><div id="scheduleList" class="compact-list" aria-live="polite"><p class="hint">Enter your workspace access code and refresh to load your schedule.</p></div></section>
 <section class="panel" id="publishingPanel" data-section="settings" hidden><div class="step"><span class="num">5</span><h2>Scheduled publishing</h2></div><p class="hint">Run the eBay account check once, then turn automatic publishing on. It stays on until you pause it; you do not need to keep this page open or log in every day.</p><div class="row"><button class="secondary" id="publishingPreflight">Check eBay setup</button><button class="primary" id="publishingToggle" disabled>Turn on automatic publishing</button></div><p class="hint" id="publishingStatus" role="status">Checking publishing status…</p></section>
 </main>
 <script>
@@ -101,11 +101,15 @@ function renderScheduleCalendar(jobs=[]){
 async function refreshSchedule(){
  const root=$("scheduleList"),button=$("refreshSchedule"),stamp=$("scheduleUpdated");
  releasePhotoUrls(scheduledPhotoUrls);
- if(button)button.disabled=true;
+ if(button){button.disabled=true;button.textContent="Loading schedule…";}
+ stamp.textContent="Contacting server…";
  try{
   const accessCode=$("accessCode").value.trim();
   if(!accessCode)throw new Error("Enter your workspace access code above first.");
-  const response=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,action:"list"})});
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  let response;
+  try{response=await fetch("/.netlify/functions/bulk-publish-queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessCode,action:"list"}),signal:controller.signal});}
+  finally{clearTimeout(timer);}
   const data=await response.json();
   if(!response.ok||!data.ok)throw new Error(data.error||"Could not load the listing schedule.");
   root.replaceChildren();
@@ -167,8 +171,8 @@ async function refreshSchedule(){
   applyListingFilters();
   updateDashboard(jobs);
   stamp.textContent="Updated "+new Date().toLocaleTimeString();
- }catch(error){root.replaceChildren();const p=document.createElement("p");p.className="hint";p.style.color="var(--red)";p.textContent=error.message||"Could not load the listing schedule.";root.append(p);stamp.textContent="Refresh failed";}
- finally{if(button)button.disabled=false;}
+ }catch(error){root.replaceChildren();const p=document.createElement("p");p.className="hint";p.style.color="var(--red)";p.textContent=error.name==="AbortError"?"The schedule request timed out after 20 seconds. Try refresh again.":(error.message||"Could not load the listing schedule.");root.append(p);stamp.textContent="Refresh failed · "+p.textContent;}
+ finally{if(button){button.disabled=false;button.textContent="Refresh schedule";}}
 }
 function applyListingFilters(){
  const root=$("scheduleList");if(!root)return;

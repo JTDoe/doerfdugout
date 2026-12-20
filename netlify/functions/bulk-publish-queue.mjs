@@ -161,11 +161,11 @@ export default async (request) => {
         if (record) records.push(record);
       }
       const selected = ids.map(id => records.find(record => record.id === id));
-      if (selected.some(record => !record || !["scheduled", "retry"].includes(record.status) || (record.scheduleType || "queue") !== "queue")) {
+      if (selected.some(record => !record || !["scheduled", "retry"].includes(record.status) || record.scheduleType === "sunday")) {
         return json(409, { ok: false, error: "One or more selected cards are no longer regular scheduled listings. Refresh the schedule and try again." });
       }
       const dailyLimit = Math.max(1, Math.min(10, Number(body.dailyLimit) || 8));
-      const active = records.filter(record => ["scheduled", "retry"].includes(record.status) && !ids.includes(record.id) && (record.scheduleType || "queue") === "queue");
+      const active = records.filter(record => ["scheduled", "retry"].includes(record.status) && !ids.includes(record.id) && record.scheduleType !== "sunday");
       const counts = new Map();
       for (const record of active) {
         const date = record.scheduledDate || String(record.scheduledAt || "").slice(0, 10);

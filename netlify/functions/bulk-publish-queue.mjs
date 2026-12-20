@@ -184,7 +184,7 @@ export default async (request) => {
         await store.setJSON("job-" + record.id, updated);
         moved.push({ id: updated.id, title: updated.card?.title || updated.card?.name || "Untitled card", scheduledAt: updated.scheduledAt, scheduledDate: updated.scheduledDate });
         counts.set(candidate, (counts.get(candidate) || 0) + 1);
-        candidate = addDateDays(candidate, 1);
+        if ((counts.get(candidate) || 0) >= dailyLimit) candidate = addDateDays(candidate, 1);
       }
       return json(200, { ok: true, recovered: moved.length, jobs: moved, message: "Only the selected overdue regular queue cards were moved into dates with available capacity. Existing schedule entries were left unchanged." });
     }

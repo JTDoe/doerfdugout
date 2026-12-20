@@ -151,6 +151,43 @@ export default async (request) => {
       jobs.sort((a,b)=>String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||"")));
       return json(200, { ok: true, jobs });
     }
+    if (body.action === "recover-overdue") {
+      const ids = Array.isArray(body.ids) ? [...new Set(body.ids.map(id => clean(id, 100)))].slice(0, 40) : [];
+      if (!ids.length) return json(400, { ok: false, error: "Choose the overdue cards to recover." });
+      const { blobs = [] } = await store.list({ prefix: "job-" });
+      const records = [];
+      for (const entry of blobs) {
+        const record = await store.get(entry.key, { type: "json" });
+        if (record) records.push(record);
+      }
+      const selected = ids.map(id => records.find(record => record.id === id));
+      if (selected.some(record => !record || !["scheduled", "retry"].includes(record.status) || (record.scheduleType || "queue") !== "queue")) {
+        return json(409, { ok: false, error: "One or more selected cards are no longer regular scheduled listings. Refresh the schedule and try again." });
+      }
+      const dailyLimit = Math.max(1, Math.min(10, Number(body.dailyLimit) || 8));
+      const active = records.filter(record => ["scheduled", "retry"].includes(record.status) && !ids.includes(record.id) && (record.scheduleType || "queue") === "queue");
+      const counts = new Map();
+      for (const record of active) {
+        const date = record.scheduledDate || String(record.scheduledAt || "").slice(0, 10);
+        if (date) counts.set(date, (counts.get(date) || 0) + 1);
+      }
+      let candidate = addDateDays(new Date().toISOString().slice(0, 10), 1);
+      const moved = [];
+      for (const record of selected) {
+        let found = false;
+        for (let i = 0; i < 120; i++) {
+          if ((counts.get(candidate) || 0) < dailyLimit) { found = true; break; }
+          candidate = addDateDays(candidate, 1);
+        }
+        if (!found) return json(409, { ok: false, error: "No available queue space was found in the next 120 days." });
+        const updated = shiftScheduledRecord(record, candidate);
+        await store.setJSON("job-" + record.id, updated);
+        moved.push({ id: updated.id, title: updated.card?.title || updated.card?.name || "Untitled card", scheduledAt: updated.scheduledAt, scheduledDate: updated.scheduledDate });
+        counts.set(candidate, (counts.get(candidate) || 0) + 1);
+        candidate = addDateDays(candidate, 1);
+      }
+      return json(200, { ok: true, recovered: moved.length, jobs: moved, message: "Only the selected overdue regular queue cards were moved into dates with available capacity. Existing schedule entries were left unchanged." });
+    }
     if (body.action === "update") {
       if (!Array.isArray(body.jobs) || body.jobs.length !== 1) return json(400, { ok: false, error: "Update one scheduled card at a time." });
       let job = safeJob(body.jobs[0]);

@@ -80,7 +80,8 @@ export function scoreChecklistCandidate(card = {}, entry = {}) {
   const hardConflict = conflicts.some(item =>
     item === "year mismatch" ||
     item === "manufacturer mismatch" ||
-    item === "card number mismatch"
+    item === "card number mismatch" ||
+    item === "player mismatch"
   );
 
   return {
@@ -126,11 +127,13 @@ export function matchChecklistCandidates(card = {}, catalog = [], options = {}) 
   const topEvidence = top?.evidence || [];
   const exactPlayer = topEvidence.includes("player exact");
   const exactCardNumber = topEvidence.includes("card number exact");
+  const playerMismatch = top?.conflicts?.includes("player mismatch");
+  const numberMismatch = top?.conflicts?.includes("card number mismatch");
   const playerRequired = Boolean(card.player);
   const numberRequired = Boolean(card.cardNumber);
   // External catalog rows are only confirmed when every supplied identity key
   // agrees exactly. A fuzzy player-only hit must remain a candidate.
-  const identityKeysAgree = (!playerRequired || exactPlayer) && (!numberRequired || exactCardNumber);
+  const identityKeysAgree = (!playerRequired || (exactPlayer && !playerMismatch)) && (!numberRequired || (exactCardNumber && !numberMismatch));
   const matched = Boolean(top && !top.hardConflict && identityKeysAgree && top.score >= minimumMatchScore && clearLead);
 
   return {

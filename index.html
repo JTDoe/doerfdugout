@@ -261,38 +261,20 @@ async function recoverScheduledCardsLocally(jobs){const records=await readDraftR
 const DD_STANDARD_FOOTER="**About This Card**\nPlease review all photos carefully for the card's condition, including corners, edges, surface, and centering. Photos show the exact card you will receive.\n\n**Thanks for looking at DoerfDugout!**\nWe appreciate your interest and support. Your card will be carefully packaged to help ensure it arrives safely. Check out our other listings for more great cards and collectibles, and follow DoerfDugout for future listings.";function withDoerfDugoutFooter(value){const base=String(value||"").split("**About This Card**")[0].trim();return base?base+"\n\n"+DD_STANDARD_FOOTER:DD_STANDARD_FOOTER;}
 function assignPhysicalLocations(records){
  const ordered=[...(records||[])].sort((a,b)=>String(a.savedAt||a.createdAt||"").localeCompare(String(b.savedAt||b.createdAt||""))||String(a.id).localeCompare(String(b.id)));
- const usedByDay=new Map();let changed=false;
- // Preserve every established location. Only allocate a location to a card that has none.
- for(const record of ordered){
-  if(!record||!record.id)continue;
-  const location=record.physicalLocation;
-  if(location&&location.divider&&Number(location.position)>0){
-   const date=String(location.intakeDate||record.savedAt||record.createdAt||"").slice(0,10);
-   const key=date+"|"+String(location.divider);
-   if(!usedByDay.has(key))usedByDay.set(key,new Set());
-   usedByDay.get(key).add(Number(location.position));
-  }
- }
+ const nextPositionByDivider=new Map();let changed=false;
+ // One reusable physical divider per day number: 1A through 31A. Never create B/C overflow labels.
+ // Existing records are processed in saved order and normalized into that single divider.
  for(const record of ordered){
   if(!record||!record.id)continue;
   const existing=record.physicalLocation;
-  if(existing&&existing.divider&&Number(existing.position)>0)continue;
-  const intake=String(record.savedAt||record.createdAt||new Date().toISOString());
+  const intake=String(existing?.intakeDate||record.savedAt||record.createdAt||new Date().toISOString());
   const date=intake.slice(0,10);
   const day=Number(date.slice(8,10))||new Date(intake).getDate();
-  const dayKey=String(day);
-  let count=0,divider=dayKey+"A",position=1;
-  // Place new cards in the first available slot for their intake day, without moving existing cards.
-  while(true){
-   const letter=String.fromCharCode(65+Math.floor(count/10));
-   divider=dayKey+letter;position=(count%10)+1;
-   const key=date+"|"+divider;
-   if(!usedByDay.has(key))usedByDay.set(key,new Set());
-   if(!usedByDay.get(key).has(position)){usedByDay.get(key).add(position);break;}
-   count++;
-  }
-  record.physicalLocation={intakeDate:date,divider,position,capacity:10};
-  changed=true;
+  const divider=String(day)+"A";
+  const position=(nextPositionByDivider.get(divider)||0)+1;
+  nextPositionByDivider.set(divider,position);
+  const location={intakeDate:date,divider,position,capacity:10};
+  if(JSON.stringify(existing||null)!==JSON.stringify(location)){record.physicalLocation=location;changed=true;}
  }
  return {records:ordered,changed};
 }

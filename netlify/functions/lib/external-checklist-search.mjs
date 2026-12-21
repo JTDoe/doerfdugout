@@ -11,6 +11,54 @@ function norm(value) {
   return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+function pathTokens(value) {
+  return norm(value).split(" ").filter(token => token.length > 2);
+}
+
+export function selectChecklistPaths(paths, card = {}, limit = MAX_FILES) {
+  const setTokens = pathTokens(card.set || card.setName);
+  const insertTokens = pathTokens(card.insert || card.insertName);
+  const meaningfulSetTokens = setTokens.filter(token => !["topps", "bowman", "chrome", "baseball", "series", "update", "base"].includes(token));
+  const meaningfulInsertTokens = insertTokens.filter(token => !["topps", "bowman", "chrome", "baseball", "series", "update", "base", "insert"].includes(token));
+  const scored = paths.map(path => {
+    const lower = norm(path.replace(/\.ya?ml$/i, ""));
+    const folder = path.split("/")[2] || "";
+    const file = path.split("/").at(-1) || "";
+    let score = 0;
+    for (const token of meaningfulSetTokens) if (lower.includes(token)) score += 8;
+    for (const token of meaningfulInsertTokens) if (norm(file).includes(token)) score += 12;
+    if (/\/checklists\/base\.ya?ml$/i.test(path)) score += 2;
+    return { path, folder, score };
+  });
+  const hasSetClue = meaningfulSetTokens.length > 0;
+  const hasInsertClue = meaningfulInsertTokens.length > 0;
+  if (hasSetClue || hasInsertClue) {
+    return scored.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, limit).map(item => item.path);
+  }
+
+  // With no reliable set/insert clue, avoid taking the first alphabetic
+  // 24 files from a single product. Spread a small sample across product
+  // families, then fill any remaining slots deterministically.
+  const groups = new Map();
+  for (const item of scored.sort((a, b) => a.path.localeCompare(b.path))) {
+    if (!groups.has(item.folder)) groups.set(item.folder, []);
+    groups.get(item.folder).push(item);
+  }
+  const selected = [];
+  const groupLists = [...groups.values()];
+  for (let depth = 0; selected.length < limit; depth++) {
+    let added = false;
+    for (const group of groupLists) {
+      if (group[depth] && selected.length < limit) {
+        selected.push(group[depth].path);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  return selected;
+}
+
 export function extractChecklistRows(yaml, path) {
   // Parse the project's repeated checklist entry blocks. Capture the first
   // player-like entity and a separate team entity; tolerate YAML quoting.
@@ -90,7 +138,7 @@ export async function searchExternalChecklist(card = {}) {
     // Inspect a bounded sample of year/product files concurrently.
     // Sort paths deterministically by product folder and checklist filename.
     // This still represents a bounded sample, not exhaustive checklist coverage.
-    const selected = [...yearPaths].sort((a, b) => a.localeCompare(b)).slice(0, MAX_FILES);
+    const selected = selectChecklistPaths(yearPaths, card, MAX_FILES);
     const fetched = await Promise.all(selected.map(async path => {
       try {
         const response = await fetch(RAW_ROOT + path, { signal: AbortSignal.timeout(8000) });

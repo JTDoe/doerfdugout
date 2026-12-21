@@ -200,12 +200,14 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
     }
     processed.groups = groups;
 
-    // Add real external checklist evidence after image identification. This is
-    // enrichment only: lookup failures never block card results or listing saves.
-    // Limit per request to protect latency and the source's rate limits.
-    let checklistLookups = 0;
-    for (const group of processed.groups) {
-      if (checklistLookups >= 8) break;
+    // Add real external checklist evidence after image identification.
+    // Run a small capped set concurrently to reduce batch wait time. Every
+    // lookup is enrichment-only; failures never block card results or saves.
+    const lookupGroups = processed.groups.filter(group => {
+      const card = group.card || {};
+      return String(card.year || "").match(/\\d{4}/) && card.manufacturer && (card.player || card.number);
+    }).slice(0, 8);
+    await Promise.all(lookupGroups.map(async group => {
       const card = group.card || {};
       const facts = {
         year: card.year,
@@ -217,8 +219,6 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
         insert: card.cardName,
         parallel: card.parallel,
       };
-      if (!String(facts.year || "").match(/\d{4}/) || !facts.manufacturer || (!facts.player && !facts.cardNumber)) continue;
-      checklistLookups++;
       try {
         const external = await searchExternalChecklist(facts);
         group.checklistResearch = {
@@ -230,21 +230,21 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
           sources: external.sourceUrl ? [{ name: external.source, url: external.sourceUrl }] : [],
           notes: [external.note || "External checklist research returned no note."],
         };
-        // Only overwrite set/card-name when the external catalog returns a
-        // high-confidence exact match; candidate-only results remain suggestions.
+        // Exact catalog matches can enrich fields; candidates never overwrite
+        // the image-derived card identity or listing title.
         if (external.status === "matched" && external.verifiedSet) {
           card.set = external.verifiedSet;
           if (external.verifiedCardName) card.cardName = external.verifiedCardName;
           card.fieldConfidence = { ...(card.fieldConfidence || {}), set: "high" };
         }
-      } catch (lookupError) {
+      } catch {
         group.checklistResearch = {
           ...(group.checklistResearch || blankResearch()),
           status: "not_checked",
           notes: ["External checklist lookup failed; image identification and listing flow are unchanged."],
         };
       }
-    }
+    }));
     if (!processed.groups.length) return json(502, { ok: false, error: "The AI did not return any usable card groups." });
     const inputTokens = Number(result.usage?.input_tokens || 0);
     const outputTokens = Number(result.usage?.output_tokens || 0);

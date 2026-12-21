@@ -217,7 +217,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
         insert: card.cardName,
         parallel: card.parallel,
       };
-      if (!String(facts.year || "").match(/\\d{4}/) || (!facts.player && !facts.cardNumber)) continue;
+      if (!String(facts.year || "").match(/\d{4}/) || !facts.manufacturer || (!facts.player && !facts.cardNumber)) continue;
       checklistLookups++;
       try {
         const external = await searchExternalChecklist(facts);

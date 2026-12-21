@@ -42,4 +42,11 @@ test("ambiguous candidates remain candidates rather than being forced into a mat
 });
 
 
-test("card number normalization preserves alphanumeric prefixes", () => {\n  const result = matchChecklistCandidates(\n    { year: "2026", manufacturer: "Topps", player: "Yoshinobu Yamamoto", cardNumber: "AA-11" },\n    [{ id: "sample", year: "2026", manufacturer: "Topps", player: "Yoshinobu Yamamoto", cardNumber: "AA-11", setName: "Topps Chrome" }]\n  );\n  assert.equal(result.status, "matched");\n  assert.equal(result.candidates[0].cardNumber, "AA-11");\n});\n
+test("card number normalization preserves alphanumeric prefixes", () => {
+  const result = matchChecklistCandidates(
+    { year: "2026", manufacturer: "Topps", player: "Yoshinobu Yamamoto", cardNumber: "AA-11" },
+    [{ id: "sample", year: "2026", manufacturer: "Topps", player: "Yoshinobu Yamamoto", cardNumber: "AA-11", setName: "Topps Chrome" }]
+  );
+  assert.equal(result.status, "matched");
+  assert.equal(result.candidates[0].cardNumber, "AA-11");
+});

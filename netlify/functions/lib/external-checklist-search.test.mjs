@@ -58,3 +58,35 @@ test("spreads an unqualified checklist sample across product families", () => {
   const selected = selectChecklistPaths(paths, {}, 4);
   assert.equal(new Set(selected.map(path => path.split("/")[2])).size, 4);
 });
+
+test("keeps player and team role mapping when entities are in a different order", () => {
+  const yaml = `- number: 42
+  subjects:
+  - entities:
+      - role: team
+        name: Seattle Mariners
+      - role: coach
+        name: Scott Servais
+      - role: player
+        name: Julio Rodriguez
+`;
+  const rows = extractChecklistRows(yaml, "data/baseball/2026-topps-series-1/checklists/base.yaml");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].player, "Julio Rodriguez");
+  assert.equal(rows[0].team, "Seattle Mariners");
+});
+
+test("does not promote a team or other subject to player when no player role exists", () => {
+  const yaml = `- number: T-1
+  subjects:
+  - entities:
+      - role: team
+        name: Seattle Mariners
+      - role: coach
+        name: Scott Servais
+`;
+  const rows = extractChecklistRows(yaml, "data/baseball/2026-topps-series-1/checklists/team-cards.yaml");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].player, "");
+  assert.equal(rows[0].team, "Seattle Mariners");
+});

@@ -110,7 +110,8 @@ export function matchChecklistCandidates(card = {}, catalog = [], options = {}) 
     year: entry.year ?? "",
     manufacturer: entry.manufacturer ?? "",
     set: entry.setName ?? "",
-    cardName: entry.insertName ?? entry.cardName ?? "",
+    cardName: entry.cardName ?? "",
+    checklistName: entry.checklistName ?? "",
     cardNumber: entry.cardNumber ?? "",
     parallel: entry.parallelName ?? "",
     score,
@@ -127,7 +128,7 @@ export function matchChecklistCandidates(card = {}, catalog = [], options = {}) 
   return {
     status: matched ? "matched" : candidates.length ? "multiple_candidates" : "not_found",
     verifiedSet: matched ? String(top.entry.setName ?? "") : "",
-    verifiedCardName: matched ? String(top.entry.insertName ?? top.entry.cardName ?? "") : "",
+    verifiedCardName: matched ? String(top.entry.cardName ?? "") : "",
     candidates,
     note: catalog.length
       ? "Matched against available catalog records only; a missing match is not proof the card or set does not exist."

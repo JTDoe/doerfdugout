@@ -71,3 +71,22 @@ test("checklist filename label is not reported as the card's printed name", () =
   assert.equal(result.candidates[0].cardName, "");
   assert.equal(result.candidates[0].checklistName, "all aces");
 });
+
+test("partial player-name evidence cannot confirm a checklist row", () => {
+  const result = matchChecklistCandidates(
+    { year: "2026", manufacturer: "Topps", player: "Bobby Witt Jr.", cardNumber: "100" },
+    [{ id: "partial", year: "2026", manufacturer: "Topps", player: "Bobby Witt", cardNumber: "100", setName: "Topps Chrome" }],
+    { minimumCandidateScore: 20, minimumMatchScore: 65 }
+  );
+  assert.notEqual(result.status, "matched");
+});
+
+test("exact player and number can confirm a checklist row despite unknown set", () => {
+  const result = matchChecklistCandidates(
+    { year: "2026", manufacturer: "Topps", player: "Bobby Witt Jr.", cardNumber: "100" },
+    [{ id: "exact", year: "2026", manufacturer: "Topps", player: "Bobby Witt Jr.", cardNumber: "100", setName: "Topps Chrome" }],
+    { minimumCandidateScore: 20, minimumMatchScore: 65 }
+  );
+  assert.equal(result.status, "matched");
+  assert.equal(result.verifiedSet, "Topps Chrome");
+});

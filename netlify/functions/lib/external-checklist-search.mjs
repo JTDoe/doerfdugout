@@ -12,19 +12,29 @@ function norm(value) {
 }
 
 function extractChecklistRows(yaml, path) {
-  // This handles the public Open Checklist Project's simple checklist-entry
-  // structure without adding a YAML dependency to the app's deploy bundle.
+  // Parse the project's repeated checklist entry blocks. Capture the first
+  // player-like entity and a separate team entity; tolerate YAML quoting.
   const rows = [];
   const blocks = String(yaml).split(/(?=^[-] number: )/m);
-  const setName = path.split("/").slice(-2, -1)[0].replace(/^\d{4}(?:-\d{2})?-/, "").replace(/-/g, " ");
+  const folder = path.split("/").slice(-2, -1)[0] || "";
+  const setName = folder.replace(/^\\d{4}(?:-\\d{2})?-/, "").replace(/-/g, " ");
+  const year = (path.match(/(?:^|\\/)(\\d{4})(?:-\\d{2})?-/) || [])[1] || "";
   for (const block of blocks) {
-    const number = block.match(/^[-] number:\s*['"]?([^\r\n'"]+)/m)?.[1]?.trim() || "";
-    const player = block.match(/^\s{6}name:\s*([^\r\n]+)/m)?.[1]?.trim() || "";
-    const team = block.match(/^\s{6}name:\s*([^\r\n]+)/gm)?.[2]?.trim() || "";
+    const number = block.match(/^[-] number:\\s*['"]?([^\\r\\n'"]+)/m)?.[1]?.trim() || "";
+    const names = [...block.matchAll(/^\\s{6}name:\\s*['"]?([^\\r\\n'"]+)/gm)].map(match => match[1].trim());
+    const roles = [...block.matchAll(/^\\s{6}role:\\s*['"]?([^\\r\\n'"]+)/gm)].map(match => match[1].trim().toLowerCase());
+    let player = "";
+    let team = "";
+    for (let i = 0; i < names.length; i++) {
+      if (roles[i] === "player" && !player) player = names[i];
+      if (roles[i] === "team" && !team) team = names[i];
+    }
+    if (!player) player = names[0] || "";
+    if (!team && names.length > 1) team = names[1];
     if (!number && !player) continue;
     rows.push({
       id: path + "#" + number,
-      year: (path.match(/(?:^|\/)(\d{4})(?:-\d{2})?-/) || [])[1] || "",
+      year,
       manufacturer: /topps/i.test(path) ? "Topps" : /bowman/i.test(path) ? "Bowman" : "",
       sport: "Baseball",
       player,

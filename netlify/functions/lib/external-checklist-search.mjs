@@ -4,7 +4,7 @@ import { matchChecklistCandidates } from "./card-checklist.mjs";
 const REPO_TREE = "https://api.github.com/repos/cardtechie/open-checklist-project/git/trees/main?recursive=1";
 const RAW_ROOT = "https://raw.githubusercontent.com/cardtechie/open-checklist-project/main/";
 const SOURCE_ROOT = "https://github.com/cardtechie/open-checklist-project/tree/main/";
-const MAX_FILES = 8;
+const MAX_FILES = 24;
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function norm(value) {
@@ -81,17 +81,18 @@ export async function searchExternalChecklist(card = {}) {
   try {
     const paths = await getTree();
     const yearPaths = paths.filter(path => path.includes("/" + year + "-") && path.toLowerCase().includes(maker === "bowman" ? "bowman" : "topps"));
-    const prioritized = yearPaths.filter(path => number && path.toLowerCase().includes(number.replace(/\s/g, "")) || player && path.toLowerCase().includes(player.split(" ")[0]))
-      .slice(0, MAX_FILES);
-    const selected = (prioritized.length ? prioritized : yearPaths).slice(0, MAX_FILES);
-    const rows = [];
-    for (const path of selected) {
+    // Checklist card names are usually in file contents, not filenames.
+    // Avoid filename-based player/card filtering, which misses most entries.
+    // Inspect a bounded sample of year/product files concurrently.
+    const selected = yearPaths.slice(0, MAX_FILES);
+    const fetched = await Promise.all(selected.map(async path => {
       try {
         const response = await fetch(RAW_ROOT + path, { signal: AbortSignal.timeout(8000) });
-        if (!response.ok) continue;
-        rows.push(...extractChecklistRows(await response.text(), path));
-      } catch {}
-    }
+        if (!response.ok) return [];
+        return extractChecklistRows(await response.text(), path);
+      } catch { return []; }
+    }));
+    const rows = fetched.flat();
     const matched = matchChecklistCandidates({
       year, manufacturer: card.manufacturer || "Topps", sport: "Baseball",
       player: card.player || card.cardName, cardNumber: card.cardNumber || card.number,

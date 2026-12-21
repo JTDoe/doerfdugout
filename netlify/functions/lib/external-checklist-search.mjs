@@ -83,7 +83,7 @@ export async function searchExternalChecklist(card = {}) {
 
   try {
     const paths = await getTree();
-    const yearPaths = paths.filter(path => path.includes("/" + year + "-") && path.toLowerCase().includes(maker === "bowman" ? "bowman" : "topps"));
+    const makerToken = maker ? maker.replace(/\\s+/g, "-") : "";\n    const yearPaths = paths.filter(path => path.includes("/" + year + "-") && (!makerToken || path.toLowerCase().includes(makerToken)));
     // Checklist card names are usually in file contents, not filenames.
     // Avoid filename-based player/card filtering, which misses most entries.
     // Inspect a bounded sample of year/product files concurrently.

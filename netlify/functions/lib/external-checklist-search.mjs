@@ -24,8 +24,8 @@ export function extractChecklistRows(yaml, path) {
   const year = (path.match(/(?:^|\/)(\d{4})(?:-\d{2})?-/) || [])[1] || "";
   for (const block of blocks) {
     const number = block.match(/^[-] number:\s*['"]?([^\r\n'"]+)/m)?.[1]?.trim() || "";
-    const names = [...block.matchAll(/^\s{6}name:\s*['"]?([^\r\n'"]+)/gm)].map(match => match[1].trim());
-    const roles = [...block.matchAll(/^\s{6}role:\s*['"]?([^\r\n'"]+)/gm)].map(match => match[1].trim().toLowerCase());
+    const names = [...block.matchAll(/^\s{6,}name:\s*['"]?([^\r\n'"]+)/gm)].map(match => match[1].trim());
+    const roles = [...block.matchAll(/^\s{6,}role:\s*['"]?([^\r\n'"]+)/gm)].map(match => match[1].trim().toLowerCase());
     let player = "";
     let team = "";
     for (let i = 0; i < names.length; i++) {

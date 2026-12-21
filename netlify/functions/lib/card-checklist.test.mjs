@@ -50,3 +50,24 @@ test("card number normalization preserves alphanumeric prefixes", () => {
   assert.equal(result.status, "matched");
   assert.equal(result.candidates[0].cardNumber, "AA-11");
 });
+
+test("checklist filename label is not reported as the card's printed name", () => {
+  const result = matchChecklistCandidates(
+    { year: "2026", manufacturer: "Topps", player: "Yoshinobu Yamamoto", cardNumber: "AA-11" },
+    [{
+      id: "all-aces-row",
+      year: "2026",
+      manufacturer: "Topps",
+      player: "Yoshinobu Yamamoto",
+      cardNumber: "AA-11",
+      setName: "Topps Chrome",
+      insertName: "all aces",
+      checklistName: "all aces",
+    }],
+    { minimumCandidateScore: 20, minimumMatchScore: 65 }
+  );
+  assert.equal(result.status, "matched");
+  assert.equal(result.verifiedCardName, "");
+  assert.equal(result.candidates[0].cardName, "");
+  assert.equal(result.candidates[0].checklistName, "all aces");
+});

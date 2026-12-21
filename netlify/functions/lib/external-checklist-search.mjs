@@ -11,7 +11,7 @@ function norm(value) {
   return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-function extractChecklistRows(yaml, path) {
+export function extractChecklistRows(yaml, path) {
   // Parse the project's repeated checklist entry blocks. Capture the first
   // player-like entity and a separate team entity; tolerate YAML quoting.
   const rows = [];

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extractChecklistRows } from "./external-checklist-search.mjs";
+import { extractChecklistRows, selectChecklistPaths } from "./external-checklist-search.mjs";
 
 test("parses checklist row number, player and team entities, and product metadata", () => {
   const yaml = `- number: AA-11
@@ -33,4 +33,28 @@ test("does not invent player or card number for an empty checklist block", () =>
     "data/baseball/2026-topps-update/checklists/sample.yaml"
   );
   assert.equal(rows.length, 0);
+});
+
+test("prioritizes checklist paths matching the visible set and insert clues", () => {
+  const paths = [
+    "data/baseball/2026-topps-series-1/checklists/base.yaml",
+    "data/baseball/2026-topps-chrome/checklists/base.yaml",
+    "data/baseball/2026-topps-chrome/checklists/ultra-violet.yaml",
+    "data/baseball/2026-topps-update/checklists/base.yaml",
+  ];
+  const selected = selectChecklistPaths(paths, { set: "Topps Chrome", insert: "Ultra Violet" }, 2);
+  assert.ok(selected.includes("data/baseball/2026-topps-chrome/checklists/ultra-violet.yaml"));
+  assert.ok(selected.includes("data/baseball/2026-topps-chrome/checklists/base.yaml"));
+});
+
+test("spreads an unqualified checklist sample across product families", () => {
+  const paths = [
+    "data/baseball/2026-topps-series-1/checklists/base.yaml",
+    "data/baseball/2026-topps-series-1/checklists/inserts.yaml",
+    "data/baseball/2026-topps-chrome/checklists/base.yaml",
+    "data/baseball/2026-topps-update/checklists/base.yaml",
+    "data/baseball/2026-bowman/checklists/base.yaml",
+  ];
+  const selected = selectChecklistPaths(paths, {}, 4);
+  assert.equal(new Set(selected.map(path => path.split("/")[2])).size, 4);
 });

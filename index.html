@@ -260,21 +260,21 @@ async function recoverScheduledCardsLocally(jobs){const records=await readDraftR
 }
 const DD_STANDARD_FOOTER="**About This Card**\nPlease review all photos carefully for the card's condition, including corners, edges, surface, and centering. Photos show the exact card you will receive.\n\n**Thanks for looking at DoerfDugout!**\nWe appreciate your interest and support. Your card will be carefully packaged to help ensure it arrives safely. Check out our other listings for more great cards and collectibles, and follow DoerfDugout for future listings.";function withDoerfDugoutFooter(value){const base=String(value||"").split("**About This Card**")[0].trim();return base?base+"\n\n"+DD_STANDARD_FOOTER:DD_STANDARD_FOOTER;}
 function assignPhysicalLocations(records){
- const ordered=[...(records||[])].sort((a,b)=>String(a.savedAt||a.createdAt||"").localeCompare(String(b.savedAt||b.createdAt||""))||String(a.id).localeCompare(String(b.id)));
- const nextPositionByDivider=new Map();let changed=false;
- // One reusable physical divider per day number: 1A through 31A. Never create B/C overflow labels.
- // Existing records are processed in saved order and normalized into that single divider.
+ const ordered=[...(records||[])];
+ let changed=false;
+ // Intake timestamps are not physical storage locations. Remove the app-generated date/divider
+ // assignments so inventory never claims a card is in a physical divider unless that location
+ // was explicitly entered by the user. Keep the card records, photos, and listing data untouched.
  for(const record of ordered){
   if(!record||!record.id)continue;
-  const existing=record.physicalLocation;
-  const intake=String(existing?.intakeDate||record.savedAt||record.createdAt||new Date().toISOString());
-  const date=intake.slice(0,10);
-  const day=Number(date.slice(8,10))||new Date(intake).getDate();
-  const divider=String(day)+"A";
-  const position=(nextPositionByDivider.get(divider)||0)+1;
-  nextPositionByDivider.set(divider,position);
-  const location={intakeDate:date,divider,position,capacity:10};
-  if(JSON.stringify(existing||null)!==JSON.stringify(location)){record.physicalLocation=location;changed=true;}
+  if(record.physicalLocation&&record.physicalLocation.autoAssignedByApp){
+   delete record.physicalLocation;
+   changed=true;
+  }else if(record.physicalLocation&&/^\\d+[A-Z]$/.test(String(record.physicalLocation.divider||""))){
+   // These legacy day-letter locations were generated from saved dates, not user-confirmed bins.
+   delete record.physicalLocation;
+   changed=true;
+  }
  }
  return {records:ordered,changed};
 }

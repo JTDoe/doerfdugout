@@ -69,11 +69,11 @@ async function getTree() {
 
 export async function searchExternalChecklist(card = {}) {
   const year = String(card.year || "").match(/\d{4}/)?.[0] || "";
-  const maker = norm(card.manufacturer || "Topps");
+  const maker = norm(card.manufacturer || "");
   const player = norm(card.player || card.cardName);
   const number = norm(card.cardNumber || card.number);
-  if (!year || (!player && !number)) {
-    return { status: "not_checked", source: "Open Checklist Project", candidates: [], note: "Need a readable year plus player or card number to search checklist entries." };
+  if (!year || !maker || (!player && !number)) {
+    return { status: "not_checked", source: "Open Checklist Project", candidates: [], note: "Need a readable year, explicit manufacturer, and player or card number to search checklist entries." };
   }
 
   const cacheKey = "search-" + [year, maker, player, number].join("-").replace(/[^a-z0-9-]/g, "").slice(0, 180);
@@ -100,7 +100,7 @@ export async function searchExternalChecklist(card = {}) {
     }));
     const rows = fetched.flat();
     const matched = matchChecklistCandidates({
-      year, manufacturer: card.manufacturer || "Topps", sport: "Baseball",
+      year, manufacturer: card.manufacturer, sport: "Baseball",
       player: card.player || card.cardName, cardNumber: card.cardNumber || card.number,
       setName: card.set, insertName: card.insert, parallelName: card.parallel,
     }, rows, { minimumCandidateScore: 20, minimumMatchScore: 65 });

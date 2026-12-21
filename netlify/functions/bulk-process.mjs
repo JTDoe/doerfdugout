@@ -81,7 +81,7 @@ Return researchTier:
 Do not estimate a dollar value. When uncertain, choose "review", not "skip".
 
 Return ONLY valid JSON in this shape:
-{"groups":[{"photos":[{"index":1,"role":"front"},{"index":2,"role":"back"}],"confidence":"high","reason":"Same player, card number, and design","card":{"cardName":"","year":"","set":"","number":"","team":"","parallel":"","rookie":"","serialNumber":"","fieldConfidence":{"set":"high|medium|low","player":"high|medium|low","number":"high|medium|low","insert":"high|medium|low","parallel":"high|medium|low"},"conditionRecommendation":"Needs review","conditionNotes":"","title":"","description":"","compsQuery":"","confidence":"high","uncertainties":[]},"checklistResearch":{"status":"not_checked","verifiedSet":"","verifiedCardName":"","candidateMatches":[],"sources":[],"odds":{"status":"not_applicable","value":"","configuration":"","sourceUrl":""},"notes":["Checklist research is intentionally deferred until requested."]},"researchTier":"basic","researchReason":"Insert card; verify market"}]}
+{"groups":[{"photos":[{"index":1,"role":"front"},{"index":2,"role":"back"}],"confidence":"high","reason":"Same player, card number, and design","card":{"cardName":"","player":"","manufacturer":"","year":"","set":"","number":"","team":"","parallel":"","rookie":"","serialNumber":"","fieldConfidence":{"set":"high|medium|low","player":"high|medium|low","number":"high|medium|low","insert":"high|medium|low","parallel":"high|medium|low"},"conditionRecommendation":"Needs review","conditionNotes":"","title":"","description":"","compsQuery":"","confidence":"high","uncertainties":[]},"checklistResearch":{"status":"not_checked","verifiedSet":"","verifiedCardName":"","candidateMatches":[],"sources":[],"odds":{"status":"not_applicable","value":"","configuration":"","sourceUrl":""},"notes":["Checklist research is intentionally deferred until requested."]},"researchTier":"basic","researchReason":"Insert card; verify market"}]}
 Use empty strings for unknown text fields. Card and group confidence must be high, medium, or low. Every input photo index must appear exactly once. Do not return markdown or extra commentary.`
     const content = [{ type: "input_text", text: prompt }];
     photos.forEach((image_url, index) => {
@@ -162,7 +162,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
         diagnostic: { stage: "model_output", status: result.status || "unknown", reason, outputTokens: Number(result.usage?.output_tokens || 0) } });
     }
     if (!Array.isArray(processed.groups) || !processed.groups.length) return json(502, { ok: false, error: "The AI did not return any card groups." });
-    const blankCard = note => ({ cardName: "", year: "", set: "", number: "", team: "", parallel: "", rookie: "", serialNumber: "", conditionRecommendation: "Needs review", conditionNotes: "", title: "", description: "", compsQuery: "", confidence: "low", uncertainties: [note] });
+    const blankCard = note => ({ cardName: "", player: "", manufacturer: "", year: "", set: "", number: "", team: "", parallel: "", rookie: "", serialNumber: "", conditionRecommendation: "Needs review", conditionNotes: "", title: "", description: "", compsQuery: "", confidence: "low", uncertainties: [note] });
     const blankResearch = () => ({ status: "not_checked", verifiedSet: "", verifiedCardName: "", candidateMatches: [], sources: [], odds: { status: "unavailable", value: "", configuration: "", sourceUrl: "" }, notes: ["Checklist lookup was not returned."] });
     const seen = new Set();
     const groups = [];
@@ -209,9 +209,9 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       const card = group.card || {};
       const facts = {
         year: card.year,
-        manufacturer: card.manufacturer || "Topps",
+        manufacturer: card.manufacturer || "",
         sport: "Baseball",
-        player: card.player || card.cardName,
+        player: card.player,
         cardNumber: card.number,
         set: card.set,
         insert: card.cardName,

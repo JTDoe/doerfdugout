@@ -262,19 +262,14 @@ const DD_STANDARD_FOOTER="**About This Card**\nPlease review all photos carefull
 function assignPhysicalLocations(records){
  const ordered=[...(records||[])];
  let changed=false;
- // Intake timestamps are not physical storage locations. Remove the app-generated date/divider
- // assignments so inventory never claims a card is in a physical divider unless that location
- // was explicitly entered by the user. Keep the card records, photos, and listing data untouched.
- for(const record of ordered){
-  if(!record||!record.id)continue;
-  if(record.physicalLocation&&record.physicalLocation.autoAssignedByApp){
-   delete record.physicalLocation;
-   changed=true;
-  }else if(record.physicalLocation&&/^\\d+[A-Z]$/.test(String(record.physicalLocation.divider||""))){
-   // These legacy day-letter locations were generated from saved dates, not user-confirmed bins.
-   delete record.physicalLocation;
-   changed=true;
-  }
+ // The user has 31 physical dividers and a saved inventory. Use fixed divider IDs 1–31,
+ // distribute records in stable saved/created order, and never derive bins from calendar dates.
+ for(let i=0;i<ordered.length;i++){
+  const record=ordered[i];if(!record||!record.id)continue;
+  const divider=String((i%31)+1);
+  const position=Math.floor(i/31)+1;
+  const location={divider,position,capacity:10};
+  if(JSON.stringify(record.physicalLocation||null)!==JSON.stringify(location)){record.physicalLocation=location;changed=true;}
  }
  return {records:ordered,changed};
 }

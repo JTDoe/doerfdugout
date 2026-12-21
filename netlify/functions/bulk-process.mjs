@@ -205,7 +205,7 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
     // lookup is enrichment-only; failures never block card results or saves.
     const lookupGroups = processed.groups.filter(group => {
       const card = group.card || {};
-      return String(card.year || "").match(/\\d{4}/) && card.manufacturer && (card.player || card.number);
+      return String(card.year || "").match(/\d{4}/) && card.manufacturer && (card.player || card.number);
     }).slice(0, 8);
     await Promise.all(lookupGroups.map(async group => {
       const card = group.card || {};

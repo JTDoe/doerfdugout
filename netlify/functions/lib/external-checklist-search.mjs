@@ -72,16 +72,25 @@ export function extractChecklistRows(yaml, path) {
   const year = (path.match(/(?:^|\/)(\d{4})(?:-\d{2})?-/) || [])[1] || "";
   for (const block of blocks) {
     const number = block.match(/^[-] number:\s*['"]?([^\r\n'"]+)/m)?.[1]?.trim() || "";
-    const names = [...block.matchAll(/^\s{6,}name:\s*['"]?([^\r\n'"]+)/gm)].map(match => match[1].trim());
-    const roles = [...block.matchAll(/^\s{6,}role:\s*['"]?([^\r\n'"]+)/gm)].map(match => match[1].trim().toLowerCase());
+    // Pair role/name fields inside each entity record instead of collecting
+    // independent arrays (which can shift when optional YAML fields appear).
+    const entities = [...block.matchAll(/^\s{6,}-\s+role:\s*['"]?([^\r\n'"]+)\s*\r?\n((?:^\s{8,}[^\r\n]*\r?\n?)*)/gm)];
     let player = "";
     let team = "";
-    for (let i = 0; i < names.length; i++) {
-      if (roles[i] === "player" && !player) player = names[i];
-      if (roles[i] === "team" && !team) team = names[i];
+    for (const entity of entities) {
+      const role = entity[1].trim().toLowerCase();
+      const name = entity[2].match(/^\s{8,}name:\s*['"]?([^\r\n'"]+)/m)?.[1]?.trim() || "";
+      if (!name) continue;
+      if (role === "player" && !player) player = name;
+      if (role === "team" && !team) team = name;
     }
-    if (!player) player = names[0] || "";
-    if (!team && names.length > 1) team = names[1];
+    // Fall back only for legacy role-free records; don't mistake a team,
+    // coach, or other named subject for the player when roles are present.
+    if (!entities.length) {
+      const names = [...block.matchAll(/^\s{6,}name:\s*['"]?([^\r\n'"]+)/gm)].map(match => match[1].trim());
+      player = names[0] || "";
+      team = names[1] || "";
+    }
     if (!number && !player) continue;
     rows.push({
       id: path + "#" + number,

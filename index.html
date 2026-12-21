@@ -260,16 +260,33 @@ async function recoverScheduledCardsLocally(jobs){const records=await readDraftR
 }
 const DD_STANDARD_FOOTER="**About This Card**\nPlease review all photos carefully for the card's condition, including corners, edges, surface, and centering. Photos show the exact card you will receive.\n\n**Thanks for looking at DoerfDugout!**\nWe appreciate your interest and support. Your card will be carefully packaged to help ensure it arrives safely. Check out our other listings for more great cards and collectibles, and follow DoerfDugout for future listings.";function withDoerfDugoutFooter(value){const base=String(value||"").split("**About This Card**")[0].trim();return base?base+"\n\n"+DD_STANDARD_FOOTER:DD_STANDARD_FOOTER;}
 function assignPhysicalLocations(records){
- const ordered=[...(records||[])];
- let changed=false;
- // The user has 31 physical dividers and a saved inventory. Use fixed divider IDs 1–31,
- // distribute records in stable saved/created order, and never derive bins from calendar dates.
- for(let i=0;i<ordered.length;i++){
-  const record=ordered[i];if(!record||!record.id)continue;
-  const divider=String((i%31)+1);
-  const position=Math.floor(i/31)+1;
-  const location={divider,position,capacity:10};
-  if(JSON.stringify(record.physicalLocation||null)!==JSON.stringify(location)){record.physicalLocation=location;changed=true;}
+ const ordered=[...(records||[])].sort((a,b)=>String(a.savedAt||a.createdAt||"").localeCompare(String(b.savedAt||b.createdAt||""))||String(a.id).localeCompare(String(b.id)));
+ const used=new Map();let changed=false;
+ // Stable location policy: preserve all assigned slots; new cards go into the first free
+ // slot across dividers 1–31, with a hard maximum of 10 cards in each divider.
+ for(const record of ordered){
+  if(!record||!record.id)continue;
+  const loc=record.physicalLocation;
+  const divider=Number(loc?.divider),position=Number(loc?.position);
+  if(Number.isInteger(divider)&&divider>=1&&divider<=31&&Number.isInteger(position)&&position>=1&&position<=10){
+   const key=String(divider);if(!used.has(key))used.set(key,new Set());used.get(key).add(position);
+  }else if(loc){delete record.physicalLocation;changed=true;}
+ }
+ for(const record of ordered){
+  if(!record||!record.id)continue;
+  const loc=record.physicalLocation;
+  if(loc&&Number(loc.divider)>=1&&Number(loc.divider)<=31&&Number(loc.position)>=1&&Number(loc.position)<=10)continue;
+  let assigned=false;
+  for(let divider=1;divider<=31&&!assigned;divider++){
+   const key=String(divider);if(!used.has(key))used.set(key,new Set());
+   for(let position=1;position<=10;position++){
+    if(!used.get(key).has(position)){
+     record.physicalLocation={divider:key,position,capacity:10};
+     used.get(key).add(position);changed=true;assigned=true;break;
+    }
+   }
+  }
+  if(!assigned)throw new Error("All 31 dividers are full (310 cards). Cannot assign a physical location.");
  }
  return {records:ordered,changed};
 }

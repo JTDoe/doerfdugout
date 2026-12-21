@@ -123,7 +123,15 @@ export function matchChecklistCandidates(card = {}, catalog = [], options = {}) 
   const top = ranked[0];
   const second = ranked[1];
   const clearLead = !second || top.score - second.score >= 15;
-  const matched = Boolean(top && !top.hardConflict && top.score >= minimumMatchScore && clearLead);
+  const topEvidence = top?.evidence || [];
+  const exactPlayer = topEvidence.includes("player exact");
+  const exactCardNumber = topEvidence.includes("card number exact");
+  const playerRequired = Boolean(card.player);
+  const numberRequired = Boolean(card.cardNumber);
+  // External catalog rows are only confirmed when every supplied identity key
+  // agrees exactly. A fuzzy player-only hit must remain a candidate.
+  const identityKeysAgree = (!playerRequired || exactPlayer) && (!numberRequired || exactCardNumber);
+  const matched = Boolean(top && !top.hardConflict && identityKeysAgree && top.score >= minimumMatchScore && clearLead);
 
   return {
     status: matched ? "matched" : candidates.length ? "multiple_candidates" : "not_found",

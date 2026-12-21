@@ -90,3 +90,32 @@ test("does not promote a team or other subject to player when no player role exi
   assert.equal(rows[0].player, "");
   assert.equal(rows[0].team, "Seattle Mariners");
 });
+
+test("generic base checklist filename is not represented as a card insert", () => {
+  const rows = extractChecklistRows(
+    `- number: 100
+  subjects:
+  - entities:
+      - role: player
+        name: Bobby Witt Jr.
+`,
+    "data/baseball/2026-topps-chrome/checklists/base.yaml"
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].insertName, "");
+  assert.equal(rows[0].checklistName, "base");
+});
+
+test("named checklist file may provide a possible insert label", () => {
+  const rows = extractChecklistRows(
+    `- number: AA-11
+  subjects:
+  - entities:
+      - role: player
+        name: Yoshinobu Yamamoto
+`,
+    "data/baseball/2026-topps-chrome/checklists/all-aces.yaml"
+  );
+  assert.equal(rows[0].insertName, "all aces");
+  assert.equal(rows[0].checklistName, "all aces");
+});

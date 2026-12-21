@@ -116,6 +116,20 @@ test("named checklist file may provide a possible insert label", () => {
 `,
     "data/baseball/2026-topps-chrome/checklists/all-aces.yaml"
   );
-  assert.equal(rows[0].insertName, "all aces");
+  assert.equal(rows[0].insertName, "");
+  assert.equal(rows[0].checklistName, "all aces");
+});
+
+test("specific checklist filename remains source metadata, not insert proof", () => {
+  const rows = extractChecklistRows(
+    `- number: AA-11
+  subjects:
+  - entities:
+      - role: player
+        name: Yoshinobu Yamamoto
+`,
+    "data/baseball/2026-topps-chrome/checklists/all-aces.yaml"
+  );
+  assert.equal(rows[0].insertName, "");
   assert.equal(rows[0].checklistName, "all aces");
 });

@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { searchExternalChecklist } from "./lib/external-checklist-search.mjs";
 
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 function json(status, body) { return new Response(JSON.stringify(body), { status, headers }); }
@@ -198,6 +199,52 @@ Use empty strings for unknown text fields. Card and group confidence must be hig
       groups.push({ photos: [{ index, role: "detail" }], confidence: "low", reason: "This photo was not grouped.", card: blankCard("This photo was not grouped. Please check it before saving."), researchTier: "review", checklistResearch: blankResearch() });
     }
     processed.groups = groups;
+
+    // Add real external checklist evidence after image identification. This is
+    // enrichment only: lookup failures never block card results or listing saves.
+    // Limit per request to protect latency and the source's rate limits.
+    let checklistLookups = 0;
+    for (const group of processed.groups) {
+      if (checklistLookups >= 8) break;
+      const card = group.card || {};
+      const facts = {
+        year: card.year,
+        manufacturer: card.manufacturer || "Topps",
+        sport: "Baseball",
+        player: card.player || card.cardName,
+        cardNumber: card.number,
+        set: card.set,
+        insert: card.cardName,
+        parallel: card.parallel,
+      };
+      if (!String(facts.year || "").match(/\\d{4}/) || (!facts.player && !facts.cardNumber)) continue;
+      checklistLookups++;
+      try {
+        const external = await searchExternalChecklist(facts);
+        group.checklistResearch = {
+          ...(group.checklistResearch || blankResearch()),
+          status: external.status || "not_checked",
+          verifiedSet: external.verifiedSet || "",
+          verifiedCardName: external.verifiedCardName || "",
+          candidateMatches: external.candidates || [],
+          sources: external.sourceUrl ? [{ name: external.source, url: external.sourceUrl }] : [],
+          notes: [external.note || "External checklist research returned no note."],
+        };
+        // Only overwrite set/card-name when the external catalog returns a
+        // high-confidence exact match; candidate-only results remain suggestions.
+        if (external.status === "matched" && external.verifiedSet) {
+          card.set = external.verifiedSet;
+          if (external.verifiedCardName) card.cardName = external.verifiedCardName;
+          card.fieldConfidence = { ...(card.fieldConfidence || {}), set: "high" };
+        }
+      } catch (lookupError) {
+        group.checklistResearch = {
+          ...(group.checklistResearch || blankResearch()),
+          status: "not_checked",
+          notes: ["External checklist lookup failed; image identification and listing flow are unchanged."],
+        };
+      }
+    }
     if (!processed.groups.length) return json(502, { ok: false, error: "The AI did not return any usable card groups." });
     const inputTokens = Number(result.usage?.input_tokens || 0);
     const outputTokens = Number(result.usage?.output_tokens || 0);

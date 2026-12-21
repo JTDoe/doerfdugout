@@ -23,7 +23,7 @@ test("parses checklist row number, player and team entities, and product metadat
   assert.equal(rows[0].team, "Los Angeles Dodgers");
   assert.equal(rows[0].cardNumber, "AA-11");
   assert.equal(rows[0].setName, "topps chrome");
-  assert.equal(rows[0].insertName, "all aces");
+  assert.equal(rows[0].insertName, "");
   assert.match(rows[0].source, /all-aces\.yaml#?$/);
 });
 
@@ -132,4 +132,12 @@ test("specific checklist filename remains source metadata, not insert proof", ()
   );
   assert.equal(rows[0].insertName, "");
   assert.equal(rows[0].checklistName, "all aces");
+});
+
+test("known card number widens the checklist sample beyond the default limit", () => {
+  const paths = Array.from({ length: 100 }, (_, i) =>
+    "data/baseball/2026-topps-product-" + String(i).padStart(3, "0") + "/checklists/base.yaml"
+  );
+  assert.equal(selectChecklistPaths(paths, { cardNumber: "100" }, 80).length, 80);
+  assert.equal(selectChecklistPaths(paths, {}, 24).length, 24);
 });

@@ -40,7 +40,7 @@ function extractChecklistRows(yaml, path) {
       player,
       cardNumber: number,
       setName,
-      insertName: setName,
+      insertName: checklistName,
       team,
       source: SOURCE_ROOT + path,
     });
@@ -84,7 +84,9 @@ export async function searchExternalChecklist(card = {}) {
     // Checklist card names are usually in file contents, not filenames.
     // Avoid filename-based player/card filtering, which misses most entries.
     // Inspect a bounded sample of year/product files concurrently.
-    const selected = yearPaths.slice(0, MAX_FILES);
+    // Sort paths deterministically by product folder and checklist filename.
+    // This still represents a bounded sample, not exhaustive checklist coverage.
+    const selected = [...yearPaths].sort((a, b) => a.localeCompare(b)).slice(0, MAX_FILES);
     const fetched = await Promise.all(selected.map(async path => {
       try {
         const response = await fetch(RAW_ROOT + path, { signal: AbortSignal.timeout(8000) });

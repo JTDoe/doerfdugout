@@ -5,6 +5,7 @@ const REPO_TREE = "https://api.github.com/repos/cardtechie/open-checklist-projec
 const RAW_ROOT = "https://raw.githubusercontent.com/cardtechie/open-checklist-project/main/";
 const SOURCE_ROOT = "https://github.com/cardtechie/open-checklist-project/tree/main/";
 const MAX_FILES = 24;
+const MAX_FILES_WITH_NUMBER = 80;
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function norm(value) {
@@ -155,7 +156,8 @@ export async function searchExternalChecklist(card = {}) {
     // Inspect a bounded sample of year/product files concurrently.
     // Sort paths deterministically by product folder and checklist filename.
     // This still represents a bounded sample, not exhaustive checklist coverage.
-    const selected = selectChecklistPaths(yearPaths, card, MAX_FILES);
+    const searchLimit = number ? MAX_FILES_WITH_NUMBER : MAX_FILES;
+    const selected = selectChecklistPaths(yearPaths, card, searchLimit);
     const fetched = await Promise.all(selected.map(async path => {
       try {
         const response = await fetch(RAW_ROOT + path, { signal: AbortSignal.timeout(8000) });
@@ -176,7 +178,7 @@ export async function searchExternalChecklist(card = {}) {
       candidates: matched.candidates,
       verifiedSet: matched.verifiedSet,
       verifiedCardName: matched.verifiedCardName,
-      note: matched.note + " External source coverage is incomplete; the search checks up to " + MAX_FILES + " relevant checklist files.",
+      note: matched.note + " External source coverage is incomplete; the search checks up to " + searchLimit + " relevant checklist files.",
     };
     await store.setJSON(cacheKey, { savedAt: new Date().toISOString(), result });
     return result;

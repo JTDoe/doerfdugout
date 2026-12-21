@@ -266,11 +266,11 @@ function assignPhysicalLocations(records){
   if(!record||!record.id)continue;
   const intake=String(record.savedAt||record.createdAt||new Date().toISOString());
   const date=intake.slice(0,10);
-  const key=date;
+  const day=Number(date.slice(8,10))||new Date(intake).getDate();
+  const key=String(day);
   const count=dayCounts.get(key)||0;
   const groupLetter=String.fromCharCode(65+Math.floor(count/10));
   const position=(count%10)+1;
-  const day=Number(date.slice(8,10))||new Date(intake).getDate();
   const location={intakeDate:date,divider:String(day)+groupLetter,position,capacity:10};
   if(JSON.stringify(record.physicalLocation||null)!==JSON.stringify(location)){record.physicalLocation=location;changed=true;}
   dayCounts.set(key,count+1);

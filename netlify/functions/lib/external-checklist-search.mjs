@@ -69,8 +69,8 @@ export function extractChecklistRows(yaml, path) {
   const fileName = parts.at(-1)?.replace(/\.ya?ml$/i, "") || "";
   const setName = productFolder.replace(/^\d{4}(?:-\d{2})?-/, "").replace(/-/g, " ").trim();
   const checklistName = fileName.replace(/-/g, " ").trim();
-  const genericChecklistFiles = new Set(["base", "checklist", "checklists", "all", "inserts", "variations", "rookies", "parallels"]);
-  const cardInsertName = genericChecklistFiles.has(norm(checklistName)) ? "" : checklistName;
+  // File names describe checklist buckets, not necessarily printed card inserts.
+  // Keep the label as source metadata and never score it as card-level evidence.
   const year = (path.match(/(?:^|\/)(\d{4})(?:-\d{2})?-/) || [])[1] || "";
   for (const block of blocks) {
     const number = block.match(/^[-] number:\s*['"]?([^\r\n'"]+)/m)?.[1]?.trim() || "";
@@ -102,8 +102,8 @@ export function extractChecklistRows(yaml, path) {
       player,
       cardNumber: number,
       setName,
-      // Filename labels are source metadata, not always a printed insert.
-      insertName: cardInsertName,
+      // A filename category is not proof of the card's printed insert.
+      insertName: "",
       checklistName,
       team,
       source: SOURCE_ROOT + path,

@@ -137,7 +137,11 @@ export async function searchExternalChecklist(card = {}) {
     return { status: "not_checked", source: "Open Checklist Project", candidates: [], note: "Need a readable year, explicit manufacturer, and player or card number to search checklist entries." };
   }
 
-  const cacheKey = "search-" + [year, maker, player, number].join("-").replace(/[^a-z0-9-]/g, "").slice(0, 180);
+  // Cache results by both identity and search clues: set/insert clues alter
+  // which bounded source files are fetched, so they must not share a cache key.
+  const setClue = norm(card.set || card.setName);
+  const insertClue = norm(card.insert || card.insertName);
+  const cacheKey = "search-" + [year, maker, player, number, setClue, insertClue].join("-").replace(/[^a-z0-9-]/g, "").slice(0, 220);
   const store = getStore("doerfdugout-checklists");
   const cached = await store.get(cacheKey, { type: "json" });
   if (cached?.savedAt && Date.now() - Date.parse(cached.savedAt) < CACHE_TTL_MS) return cached.result;

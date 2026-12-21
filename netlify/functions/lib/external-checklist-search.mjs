@@ -16,8 +16,11 @@ function extractChecklistRows(yaml, path) {
   // player-like entity and a separate team entity; tolerate YAML quoting.
   const rows = [];
   const blocks = String(yaml).split(/(?=^[-] number: )/m);
-  const folder = path.split("/").slice(-2, -1)[0] || "";
-  const setName = folder.replace(/^\d{4}(?:-\d{2})?-/, "").replace(/-/g, " ");
+  const parts = path.split("/");
+  const productFolder = parts[parts.indexOf("baseball") + 1] || "";
+  const fileName = parts.at(-1)?.replace(/\.ya?ml$/i, "") || "";
+  const setName = productFolder.replace(/^\d{4}(?:-\d{2})?-/, "").replace(/-/g, " ").trim();
+  const checklistName = fileName.replace(/-/g, " ").trim();
   const year = (path.match(/(?:^|\/)(\d{4})(?:-\d{2})?-/) || [])[1] || "";
   for (const block of blocks) {
     const number = block.match(/^[-] number:\s*['"]?([^\r\n'"]+)/m)?.[1]?.trim() || "";

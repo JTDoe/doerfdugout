@@ -90,3 +90,23 @@ test("exact player and number can confirm a checklist row despite unknown set", 
   assert.equal(result.status, "matched");
   assert.equal(result.verifiedSet, "Topps Chrome");
 });
+
+test("candidate with same player but wrong card number cannot verify set", () => {
+  const result = matchChecklistCandidates(
+    { year: "2026", manufacturer: "Topps", player: "Bobby Witt Jr.", cardNumber: "100" },
+    [{ id: "wrong-number", year: "2026", manufacturer: "Topps", player: "Bobby Witt Jr.", cardNumber: "101", setName: "Topps Chrome" }],
+    { minimumCandidateScore: 20, minimumMatchScore: 65 }
+  );
+  assert.notEqual(result.status, "matched");
+  assert.equal(result.verifiedSet, "");
+});
+
+test("candidate with same number but wrong player cannot verify set", () => {
+  const result = matchChecklistCandidates(
+    { year: "2026", manufacturer: "Topps", player: "Bobby Witt Jr.", cardNumber: "100" },
+    [{ id: "wrong-player", year: "2026", manufacturer: "Topps", player: "Julio Rodriguez", cardNumber: "100", setName: "Topps Chrome" }],
+    { minimumCandidateScore: 20, minimumMatchScore: 65 }
+  );
+  assert.notEqual(result.status, "matched");
+  assert.equal(result.verifiedSet, "");
+});

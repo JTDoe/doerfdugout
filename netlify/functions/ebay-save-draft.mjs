@@ -52,6 +52,7 @@ export default async (request) => {
       description: clean(input.description, 4000), condition: clean(input.condition, 40),
       format: clean(input.format, 20).toUpperCase(), price: Number(input.price),
       duration: clean(input.duration, 20), weight: clean(input.weight, 30) || "3 oz",
+      divider: clean(input.divider, 10),
       photoUrls: input.photoUrls || {}
     };
     if (!card.id || !card.name || !card.title || !card.description || !card.year || !card.set || !card.number || !card.team) {
@@ -68,8 +69,9 @@ export default async (request) => {
       return json(400, { ok: false, error: "Upload both the front and back photos to eBay before saving this draft." });
     }
 
-    const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-32);
-    const sku = "DD-" + (suffix || Date.now().toString());
+    const suffix = card.id.replace(/[^A-Za-z0-9-]/g, "").slice(-28);
+    const dividerPart = (card.divider || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const sku = dividerPart ? `DD-${dividerPart}-${suffix || Date.now().toString()}` : `DD-${suffix || Date.now().toString()}`;
     stage = "check_existing_offer";
     const offerStore = getStore("doerfdugout-ebay-offers");
     const recorded = await offerStore.get(sku, { type: "json" });

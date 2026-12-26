@@ -123,6 +123,19 @@ export default async (request) => {
           shippingFulfillments: shippingFulfillments.filter(item => item.lineItems.some(entry => entry.lineItemId === String(line.lineItemId || ""))),
           syncedAt
         };
+
+        // Release divider slot if this is a completed sale of a known card
+        if (card && card.divider && ["Paid", "Shipped", "Sold"].includes(status) && !isCancelled) {
+          try {
+            const dividerStore = getStore("doerfdugout-dividers");
+            const occ = (await dividerStore.get("occupancy", { type: "json" })) || {};
+            const d = String(card.divider).toUpperCase();
+            if ((occ[d] || 0) > 0) {
+              occ[d] -= 1;
+              await dividerStore.setJSON("occupancy", occ);
+            }
+          } catch (e) { /* non-fatal */ }
+        }
         await salesStore.setJSON(key, sale);
         savedSales.push(sale);
         if (card) matchedCount++;
@@ -136,8 +149,6 @@ export default async (request) => {
       const record = await salesStore.get(entry.key, { type: "json" });
       if (record) records.push(record);
     }
-    // Include records written in this invocation even if the blob listing has not
-    // surfaced them yet. Merge by stable order/line-item ID to avoid duplicates.
     const merged = new Map(records.map(record => [record.id, record]));
     for (const sale of savedSales) merged.set(sale.id, sale);
     const finalSales = [...merged.values()].sort((a,b)=>String(b.saleDate||"").localeCompare(String(a.saleDate||"")));
